@@ -171,17 +171,43 @@
 - name: Run the pending handlers before flashing
   ansible.builtin.meta: flush_handlers
 
-# Only on an upgrade: a first install has nothing to flash yet. Runs in the background;
-# the unit fails (and run verify reports it) if any device didn't take the update.
-- name: Flash the devices with the new ESPHome
-  ansible.builtin.systemd_service:
-    name: esphome-update-devices.service
-    state: started
-    no_block: true
+# Only on an upgrade: a first install has nothing to flash yet. The marker keeps the
+# flash owed until a run that isn't nightly starts it: the unit stops the dashboard
+# for longer than the nightly verify waits, and nobody watches the devices at night.
+- name: Mark the devices for flashing
+  ansible.builtin.copy:
+    content: "{{ esphome_version_after.stdout }}\n"
+    dest: "{{ esphome_flash_pending }}"
+    mode: "0644"
   when:
     - esphome_update_devices | bool
     - not ansible_check_mode
     - esphome_version_before.rc == 0
     - esphome_version_after.rc == 0
     - esphome_version_before.stdout != esphome_version_after.stdout
-  changed_when: true
+
+- name: Check for a flash that is owed
+  ansible.builtin.stat:
+    path: "{{ esphome_flash_pending }}"
+  register: esphome_flash_owed
+
+# Runs in the background; the unit fails (and run verify reports it) if any device
+# didn't take the update.
+- name: Flash the devices with the new ESPHome
+  when:
+    - esphome_update_devices | bool
+    - not ansible_check_mode
+    - esphome_flash_owed.stat.exists
+    - not nightly | default(false) | bool
+  block:
+    - name: Start the device update
+      ansible.builtin.systemd_service:
+        name: esphome-update-devices.service
+        state: started
+        no_block: true
+      changed_when: true
+
+    - name: Clear the flash marker
+      ansible.builtin.file:
+        path: "{{ esphome_flash_pending }}"
+        state: absent

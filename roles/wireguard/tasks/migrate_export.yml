@@ -28,5 +28,5 @@
     tasks_from: dir_export
   vars:
     data_copy_name: wireguard-dashboard
-    data_copy_path: "{{ wireguard_legacy_src }}"
+    data_copy_path: "{{ wireguard_dashboard_data }}"
     data_copy_include: [db, plugins, wg-dashboard.ini, wg-dashboard-oidc-providers.json]

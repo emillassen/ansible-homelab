@@ -168,9 +168,14 @@ pbs.hjem.sh {
 	}
 }
 
+# Not :8080: BentoPDF only redirects there, to :8443 on the same name, which Caddy doesn't serve.
 pdf.hjem.sh {
 	import lan_only
-	reverse_proxy 192.168.1.113:8080
+	reverse_proxy https://192.168.1.113:8443 {
+		transport http {
+			tls_insecure_skip_verify
+		}
+	}
 }
 
 pve.hjem.sh {

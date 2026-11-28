@@ -393,7 +393,7 @@ pveum user token remove ansible@pve provision
 pveum user token add ansible@pve provision --privsep 0 --comment "controller 113"
 ```
 
-Then on the laptop, `.venv/bin/ansible-vault edit inventory/group_vars/all/vault.yml`, commit, push, and `ssh ansible-controller sync`.
+Then on the laptop, `.venv/bin/ansible-vault edit inventory/group_vars/all/vault.yml`, commit, push, `ssh ansible-controller sync` and `ssh ansible-controller run apply --limit ansible-controller` (the nightly deploy reads the token from `~/.nightly.json`, which only the controller role writes).
 
 ### Vault password
 
@@ -711,7 +711,7 @@ The backups are still on Holocron. Rebuild in this order:
 
 1. The controller key is root on every LXC and passwordless-sudo `emil` on every VM. Whoever holds `113` holds the fleet. SSH to `113` is key-only, from `.103`, `.42`, `.102` and `.225`.
 1. The vault password sits in plain text in `/home/ansible/.vault-pass` (0600). It and the controller key reach Holocron in `113`'s nightly backup.
-1. The `207` key has no passphrase. It can run `sync`, `check` and `apply`, not `provision` or `migrate`. With `207`'s account-wide `gh` token, an agent can't push to `main` (the ruleset requires a PR with a passing `lint`), but it can open and merge its own PR and then apply it; "I merge" is a process rule, not a technical one.
+1. The `207` key has no passphrase. It can run `sync`, `check`, `apply`, `verify`, `held` and `nightly --dry-run`, not `provision`, `migrate`, `hold` or `release`. With `207`'s account-wide `gh` token, an agent can't push to `main` (the ruleset requires a PR with a passing `lint`), but it can open and merge its own PR and then apply it; "I merge" is a process rule, not a technical one.
 1. New guests' host keys are trusted on first scan, over the LAN, right after creation.
 1. The token's `VM.Allocate` on the pool can delete pool guests. No task uses `state: absent`.
 1. The firewalls are inside the guests (UFW, and DOCKER-USER for published Docker ports), so root on a guest can turn its own off. Jellyfin, Mosquitto, AdGuard's DNS, Caddy, WireGuard's UDP port and Talk's TURN port stay open to the whole flat LAN, for the clients that use them directly.
@@ -720,7 +720,7 @@ The backups are still on Holocron. Rebuild in this order:
 1. Nextcloud AIO updates itself daily at 05:00 on the beta channel, as upstream recommends, outside Renovate's delay and review.
 1. The repo is public: IPs, MACs and public keys are visible, and the vault files can be attacked offline. The vault password must be long and random.
 1. Python packages are pinned by version, not hash. Galaxy collections are not signature-checked.
-1. Caddy's Go and xcaddy downloads and the AdGuard Home download are checked against the checksums upstream publishes, fetched at apply time over HTTPS, not pinned in the repo. A compromised upstream release passes, and an outage blocks that apply.
+1. Caddy's Go and xcaddy downloads and the AdGuard Home download are checked against the checksums upstream publishes, fetched at apply time over HTTPS, not pinned in the repo. A compromised upstream release passes, and an outage blocks that apply. The other GitHub release downloads (WGDashboard, Uptime Kuma, Homepage, Zigbee2MQTT, MySpeed, BentoPDF) are trusted on HTTPS alone.
 1. A merged Renovate PR goes live at the next 04:30 deploy, breaking changes included. Minor, patch and digest updates merge without review; `lint` checks syntax and style, not whether the new version works.
 1. A nightly deploy that breaks a guest is held and alerted, not rolled back; the guest stays broken until you fix it. The report shows which commits it broke on, not why.
 1. OS updates have no automatic rollback. Last night's 23:30 backup, taken before the 01:00 updates, is the rollback; restore it by hand.
