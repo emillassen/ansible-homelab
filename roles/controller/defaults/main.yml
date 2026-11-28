@@ -3,7 +3,7 @@
 # empty. The token is the last part of the monitor's push URL.
 controller_verify_push_token: "{{ vault_kuma_verify_push_token | default('') }}"
 controller_verify_push_url: "http://{{ hostvars['uptime-kuma'].ansible_host }}:3001/api/push/{{ controller_verify_push_token }}"
-# After the 02:00 reboots, the 05:00 updates and the morning unattended-upgrades run.
+# After the 01:00 unattended-upgrades run, the 02:00 reboots and the 05:00 updates.
 controller_verify_time: "07:30"
 
 # Nightly app deploy (scripts/nightly). The settings file is always written, so

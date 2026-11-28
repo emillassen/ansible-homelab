@@ -32,10 +32,12 @@
         owner: "{{ ansible_user }}"
         mode: "0700"
 
+    # Never the old guest's own .migrated: unpacked early, it would mark a half-done
+    # import as finished on the new one.
     - name: Pack {{ data_copy_path }}
       ansible.builtin.command:
         cmd: >-
-          tar -C {{ data_copy_path }}
+          tar -C {{ data_copy_path }} --exclude=./.migrated
           {% if data_copy_keep_owners %}--numeric-owner {% endif %}
           {% for e in data_copy_exclude %}--exclude=./{{ e | quote }} {% endfor %}
           -czf {{ data_copy_archive }}

@@ -8,5 +8,3 @@ adguard_dist: /opt/AdGuardHome-dist
 # lists are downloaded again). The web UI writes the yaml, so it isn't templated.
 adguard_data: /var/lib/adguardhome
 adguard_marker: "{{ adguard_data }}/.migrated"
-# Where the old community-scripts guest keeps it all.
-adguard_legacy_dir: /opt/AdGuardHome

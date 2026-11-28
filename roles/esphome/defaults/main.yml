@@ -2,12 +2,12 @@
 esphome_home: /var/lib/esphome
 esphome_config: /var/lib/esphome/config
 esphome_venv: /opt/esphome/venv
-# Where the old community-scripts guest keeps the YAML; only migrate_export reads it.
-esphome_legacy_config: /root/config
 # The password is in the vault.
 esphome_dashboard_username: emil
 esphome_dashboard_password: "{{ vault_esphome_dashboard_password }}"
 # After an ESPHome upgrade, flash every device in esphome_config with it.
 esphome_update_devices: true
+# Written when an upgrade still has to be flashed (nightly runs leave it for a run by hand).
+esphome_flash_pending: /etc/esphome-flash-pending
 # Device YAML files flashed after all others, and only if those all succeeded.
 esphome_update_last: []

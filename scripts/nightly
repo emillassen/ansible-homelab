@@ -27,7 +27,6 @@ from pathlib import Path
 from urllib.parse import quote
 
 import requests
-import urllib3
 
 HOME = Path("/home/ansible")
 SRC = HOME / "src"
@@ -37,8 +36,7 @@ STATE, HELD, RUNS, TREES, LOGS = N / "state.json", N / "held", N / "runs", N / "
 NEXTCLOUD = "nextcloud"
 LOCK_FLAG = "/run/nightly-nextcloud-lock.held"
 CAP = 200_000  # bytes kept per saved log
-
-urllib3.disable_warnings()
+PVE_CA = "/opt/ansible/files/pve-root-ca.pem"  # the CA provision.yml checks the API with
 
 
 def now():
@@ -188,7 +186,7 @@ class PVE:
         self.node = None
 
     def get(self, path, **params):
-        r = requests.get(self.base + path, headers=self.auth, params=params, verify=False, timeout=30)
+        r = requests.get(self.base + path, headers=self.auth, params=params, verify=PVE_CA, timeout=30)
         r.raise_for_status()
         return r.json()["data"]
 
@@ -331,12 +329,14 @@ def order(hosts, c, state):
 
 
 def docker_state(t, guest):
-    rc, out = on_guest(t, guest, "docker inspect $(docker ps -aq) 2>/dev/null || echo []")
-    try:
-        return {x["Name"].lstrip("/"): f"{x['Config']['Image']} {x['Image'][7:19]} {x['State']['Status']}"
-                for x in json.loads(out or "[]")}
-    except (ValueError, KeyError, TypeError):
+    # Only these fields: a full inspect holds the containers' environment (passwords),
+    # and the module's result goes into the Ansible log. raw: the -a argument is templated.
+    fmt = "{% raw %}{{.Name}} {{.Config.Image}} {{.Image}} {{.State.Status}}{% endraw %}"
+    rc, out = on_guest(t, guest, f"docker inspect --format '{fmt}' $(docker ps -aq) 2>/dev/null; true")
+    if rc != 0:
         return {}
+    rows = (line.split() for line in out.splitlines())
+    return {r[0].lstrip("/"): f"{r[1]} {r[2][7:19]} {r[3]}" for r in rows if len(r) == 4}
 
 
 def evidence(t, guest, since, is_docker, logdir):

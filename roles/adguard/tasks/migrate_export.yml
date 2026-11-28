@@ -8,7 +8,7 @@
   block:
     - name: Stop AdGuard Home on the old guest
       ansible.builtin.service:
-        name: AdGuardHome
+        name: adguardhome
         state: stopped
 
     - name: Pack and fetch
@@ -17,10 +17,10 @@
         tasks_from: dir_export
       vars:
         data_copy_name: adguard
-        data_copy_path: "{{ adguard_legacy_dir }}"
+        data_copy_path: "{{ adguard_data }}"
         data_copy_include: [AdGuardHome.yaml, data/stats.db, data/sessions.db]
   always:
     - name: Start AdGuard Home on the old guest again
       ansible.builtin.service:
-        name: AdGuardHome
+        name: adguardhome
         state: started

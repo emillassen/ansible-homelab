@@ -1,7 +1,7 @@
 ---
 - name: Stop ESPHome on the old guest
   ansible.builtin.service:
-    name: esphome-device-builder
+    name: esphome
     state: stopped
 
 # .esphome/build is build output (hundreds of MB) and is recreated on the next compile.
@@ -12,5 +12,5 @@
     tasks_from: dir_export
   vars:
     data_copy_name: esphome
-    data_copy_path: "{{ esphome_legacy_config }}"
+    data_copy_path: "{{ esphome_config }}"
     data_copy_exclude: [.esphome/build]
