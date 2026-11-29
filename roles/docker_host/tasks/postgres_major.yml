@@ -8,78 +8,78 @@
 # The old directory is left in the volume: going back to the old tag uses it as it was.
 #
 # Vars:
-#   pg_project     Compose project directory (its basename is the project name)
-#   pg_volume      the Postgres volume's name in the compose file
-#   pg_service     the Postgres service in the compose file
-#   pg_container   its container_name
-#   pg_user, pg_db POSTGRES_USER and POSTGRES_DB
-#   pg_version     the image tag now in the compose file, e.g. "19.0-alpine"
-#   pg_app_containers  containers to stop before the dump
+#   docker_host_pg_project     Compose project directory (its basename is the project name)
+#   docker_host_pg_volume      the Postgres volume's name in the compose file
+#   docker_host_pg_service     the Postgres service in the compose file
+#   docker_host_pg_container   its container_name
+#   docker_host_pg_user, docker_host_pg_db POSTGRES_USER and POSTGRES_DB
+#   docker_host_pg_version     the image tag now in the compose file, e.g. "19.0-alpine"
+#   docker_host_pg_app_containers  containers to stop before the dump
 
 - name: Find the Postgres majors in the volume
   ansible.builtin.find:
-    paths: "/var/lib/docker/volumes/{{ pg_project | basename }}_{{ pg_volume }}/_data"
+    paths: "/var/lib/docker/volumes/{{ docker_host_pg_project | basename }}_{{ docker_host_pg_volume }}/_data"
     patterns: PG_VERSION
     recurse: true
     depth: 3
-  register: pg_found
+  register: docker_host_pg_found
 
 - name: Decide whether Postgres needs a new major
   ansible.builtin.set_fact:
-    pg_target: "{{ pg_version.split('.')[0] | int }}"
-    pg_old: >-
-      {{ pg_found.files | map(attribute='path') | map('regex_search', '/(\d+)/docker/PG_VERSION$', '\1')
-         | select | map('first') | map('int') | select('lt', pg_version.split('.')[0] | int)
+    docker_host_pg_target: "{{ docker_host_pg_version.split('.')[0] | int }}"
+    docker_host_pg_old: >-
+      {{ docker_host_pg_found.files | map(attribute='path') | map('regex_search', '/(\d+)/docker/PG_VERSION$', '\1')
+         | select | map('first') | map('int') | select('lt', docker_host_pg_version.split('.')[0] | int)
          | max | default(0) }}
-    pg_marker: "{{ pg_project }}/.postgres-{{ pg_version.split('.')[0] }}"
-    pg_dump: "{{ pg_project }}/postgres-upgrade.dump"
+    docker_host_pg_marker: "{{ docker_host_pg_project }}/.postgres-{{ docker_host_pg_version.split('.')[0] }}"
+    docker_host_pg_dumpfile: "{{ docker_host_pg_project }}/postgres-upgrade.dump"
 
 - name: Check for an earlier upgrade to this major
   ansible.builtin.stat:
-    path: "{{ pg_marker }}"
-  register: pg_upgraded
+    path: "{{ docker_host_pg_marker }}"
+  register: docker_host_pg_upgraded
 
-- name: Upgrade Postgres {{ pg_old }} to {{ pg_target }}
+- name: Upgrade Postgres {{ docker_host_pg_old }} to {{ docker_host_pg_target }}
   when:
-    - pg_old | int > 0
-    - not pg_upgraded.stat.exists
+    - docker_host_pg_old | int > 0
+    - not docker_host_pg_upgraded.stat.exists
     - not ansible_check_mode
   block:
     - name: Check for a dump from an interrupted upgrade
       ansible.builtin.stat:
-        path: "{{ pg_dump }}"
-      register: pg_dump_file
+        path: "{{ docker_host_pg_dumpfile }}"
+      register: docker_host_pg_dump_file
 
     # The old container is still running the old major; the compose file change
     # hasn't been applied to it yet.
     - name: Stop the apps and dump the old database
-      when: not pg_dump_file.stat.exists
+      when: not docker_host_pg_dump_file.stat.exists
       block:
         - name: Stop the apps
-          ansible.builtin.command: docker stop {{ pg_app_containers | join(' ') }}
+          ansible.builtin.command: docker stop {{ docker_host_pg_app_containers | join(' ') }}
           changed_when: true
 
         - name: Dump the old database
           ansible.builtin.shell:
             cmd: >-
               set -o pipefail &&
-              docker exec {{ pg_container }} pg_dump -U {{ pg_user }} -d {{ pg_db }} --format=custom
-              > {{ pg_dump }}.part && mv {{ pg_dump }}.part {{ pg_dump }}
+              docker exec {{ docker_host_pg_container }} pg_dump -U {{ docker_host_pg_user }} -d {{ docker_host_pg_db }} --format=custom
+              > {{ docker_host_pg_dumpfile }}.part && mv {{ docker_host_pg_dumpfile }}.part {{ docker_host_pg_dumpfile }}
             executable: /bin/bash
           changed_when: true
 
     - name: Start the new Postgres
       community.docker.docker_compose_v2:
-        project_src: "{{ pg_project }}"
-        services: ["{{ pg_service }}"]
+        project_src: "{{ docker_host_pg_project }}"
+        services: ["{{ docker_host_pg_service }}"]
         pull: missing
         state: present
 
     # Over TCP: the image's first-run setup server only listens on the socket.
     - name: Wait for the new Postgres
-      ansible.builtin.command: docker exec {{ pg_container }} pg_isready -h 127.0.0.1 -U {{ pg_user }} -d {{ pg_db }}
-      register: pg_ready
-      until: pg_ready.rc == 0
+      ansible.builtin.command: docker exec {{ docker_host_pg_container }} pg_isready -h 127.0.0.1 -U {{ docker_host_pg_user }} -d {{ docker_host_pg_db }}
+      register: docker_host_pg_ready
+      until: docker_host_pg_ready.rc == 0
       retries: 30
       delay: 2
       changed_when: false
@@ -88,17 +88,17 @@
     - name: Restore the dump into the new database
       ansible.builtin.shell:
         cmd: >-
-          docker exec -i {{ pg_container }} pg_restore -U {{ pg_user }} -d {{ pg_db }}
-          --clean --if-exists --no-owner --exit-on-error < {{ pg_dump }}
+          docker exec -i {{ docker_host_pg_container }} pg_restore -U {{ docker_host_pg_user }} -d {{ docker_host_pg_db }}
+          --clean --if-exists --no-owner --exit-on-error < {{ docker_host_pg_dumpfile }}
       changed_when: true
 
     - name: Mark the upgrade done
       ansible.builtin.copy:
-        content: "Restored from Postgres {{ pg_old }}; its data is still in the volume under {{ pg_old }}/.\n"
-        dest: "{{ pg_marker }}"
+        content: "Restored from Postgres {{ docker_host_pg_old }}; its data is still in the volume under {{ docker_host_pg_old }}/.\n"
+        dest: "{{ docker_host_pg_marker }}"
         mode: "0644"
 
     - name: Delete the dump
       ansible.builtin.file:
-        path: "{{ pg_dump }}"
+        path: "{{ docker_host_pg_dumpfile }}"
         state: absent

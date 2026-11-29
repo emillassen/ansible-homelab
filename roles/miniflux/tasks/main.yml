@@ -49,14 +49,14 @@
     name: docker_host
     tasks_from: postgres_major
   vars:
-    pg_project: "{{ miniflux_project }}"
-    pg_volume: miniflux-db
-    pg_service: db
-    pg_container: db
-    pg_user: miniflux
-    pg_db: miniflux
-    pg_version: "{{ miniflux_postgres_version }}"
-    pg_app_containers: [miniflux]
+    docker_host_pg_project: "{{ miniflux_project }}"
+    docker_host_pg_volume: miniflux-db
+    docker_host_pg_service: db
+    docker_host_pg_container: db
+    docker_host_pg_user: miniflux
+    docker_host_pg_db: miniflux
+    docker_host_pg_version: "{{ miniflux_postgres_version }}"
+    docker_host_pg_app_containers: [miniflux]
   when: miniflux_migrated.stat.exists
 
 - name: Run Miniflux once its database is restored

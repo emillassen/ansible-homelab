@@ -38,14 +38,14 @@
     name: docker_host
     tasks_from: postgres_major
   vars:
-    pg_project: "{{ paperless_project }}"
-    pg_volume: pgdata
-    pg_service: db
-    pg_container: postgres
-    pg_user: paperless
-    pg_db: paperless
-    pg_version: "{{ paperless_postgres_version }}"
-    pg_app_containers: [paperless-ngx]
+    docker_host_pg_project: "{{ paperless_project }}"
+    docker_host_pg_volume: pgdata
+    docker_host_pg_service: db
+    docker_host_pg_container: postgres
+    docker_host_pg_user: paperless
+    docker_host_pg_db: paperless
+    docker_host_pg_version: "{{ paperless_postgres_version }}"
+    docker_host_pg_app_containers: [paperless-ngx]
 
 # A fresh install: nothing is copied from the old VM. The first sign-up becomes the admin (README).
 - name: Run Paperless
