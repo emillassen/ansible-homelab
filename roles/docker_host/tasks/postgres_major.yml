@@ -39,7 +39,7 @@
     path: "{{ docker_host_pg_marker }}"
   register: docker_host_pg_upgraded
 
-- name: Upgrade Postgres {{ docker_host_pg_old }} to {{ docker_host_pg_target }}
+- name: Upgrade Postgres to {{ docker_host_pg_target }}
   when:
     - docker_host_pg_old | int > 0
     - not docker_host_pg_upgraded.stat.exists
