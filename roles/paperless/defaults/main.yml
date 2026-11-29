@@ -1,9 +1,9 @@
 ---
 # renovate: datasource=docker depName=ghcr.io/paperless-ngx/paperless-ngx
 paperless_version: "3.5.1"
-# A major bump needs a dump and restore, not just a new image (renovate.json holds majors back).
+# A major bump is dumped and restored by docker_host/tasks/postgres_major.yml (renovate.json holds majors back).
 # renovate: datasource=docker depName=postgres
-paperless_postgres_version: "18.7"
+paperless_postgres_version: "19.0"
 # renovate: datasource=docker depName=valkey/valkey
 paperless_valkey_version: "9.2.1-alpine"
 # renovate: datasource=docker depName=gotenberg/gotenberg

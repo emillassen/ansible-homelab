@@ -1,6 +1,6 @@
 # paperless
 
-Paperless-ngx with Postgres, Valkey, Gotenberg and Tika in Docker Compose, images pinned in `defaults/main.yml` (Renovate updates them; Postgres majors wait for approval, as they need a dump and restore). The web UI is on 8000; Caddy serves it as `paperless.hjem.sh`, and `PAPERLESS_TRUSTED_PROXIES` trusts its `X-Forwarded-For`, so DOCKER-USER lets only Caddy reach 8000. Logs go to Loki through the Docker driver (`docker_host`).
+Paperless-ngx with Postgres, Valkey, Gotenberg and Tika in Docker Compose, images pinned in `defaults/main.yml` (Renovate updates them; Postgres majors wait for approval, as they need a dump and restore, which `docker_host/tasks/postgres_major.yml` does on the next apply; see the Miniflux README; the old cluster is in `/var/lib/docker/volumes/paperless_pgdata/_data/18`). The web UI is on 8000; Caddy serves it as `paperless.hjem.sh`, and `PAPERLESS_TRUSTED_PROXIES` trusts its `X-Forwarded-For`, so DOCKER-USER lets only Caddy reach 8000. Logs go to Loki through the Docker driver (`docker_host`).
 
 The database password and `PAPERLESS_SECRET_KEY` are `vault_paperless_db_password` and `vault_paperless_secret_key`, written to `.env` (0600). Postgres only reads the password when it creates the database, so changing it in the vault later locks Paperless out until the database's password is changed too.
 

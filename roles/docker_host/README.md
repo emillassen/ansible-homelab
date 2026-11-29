@@ -18,3 +18,7 @@ Hosts with `docker_loki_default: false` use `json-file` instead (the Loki VM its
 
 1. https://docs.docker.com/engine/install/ubuntu/
 1. https://grafana.com/docs/loki/latest/send-data/docker-driver/configuration/
+
+## Postgres majors
+
+`tasks/postgres_major.yml` moves a Compose project's Postgres to a new major by dump and restore; Miniflux and Paperless include it after writing their compose files. The official image keeps each major in its own directory in the volume (`<major>/docker`), so the new major would otherwise start on an empty cluster. It dumps from the still-running old container, starts the new one, restores, and writes `.postgres-<major>` in the project directory. The old directory stays as a way back; delete it by hand once the new major has run fine.
