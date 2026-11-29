@@ -159,6 +159,29 @@
     - docker_user_filter | length > 0
     - not ansible_check_mode or (docker_user_unit is not changed and docker_user_rules is not changed)
 
+- name: Write the image prune service and timer
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - docker-image-prune.service
+    - docker-image-prune.timer
+  register: docker_prune_units
+  when: docker_present
+
+- name: Run the image prune timer
+  ansible.builtin.systemd_service:
+    name: docker-image-prune.timer
+    state: started
+    enabled: true
+    daemon_reload: "{{ docker_prune_units is changed }}"
+  when:
+    - docker_present
+    - not ansible_check_mode or docker_prune_units is not changed
+
 # A handler would wait for the end of the play; the service roles need the new
 # settings before they create containers.
 - name: Apply a changed daemon.json now
