@@ -1,0 +1,10 @@
+# Managed by Ansible (roles/docker_host). Removes every image no container uses, running
+# or stopped, so each Renovate bump doesn't leave the old image behind.
+[Unit]
+Description=Remove Docker images no container uses
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker image prune --all --force

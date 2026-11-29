@@ -1,0 +1,12 @@
+# Managed by Ansible (roles/docker_host). Sunday afternoon, clear of the 23:30 backup,
+# the night's apt runs and deploy, AIO's 05:00 update and PBS's 12:00-13:00 jobs: an
+# image pulled but not yet started would be removed.
+[Unit]
+Description=Weekly removal of unused Docker images
+
+[Timer]
+OnCalendar=Sun *-*-* 14:00:00
+Persistent=false
+
+[Install]
+WantedBy=timers.target
