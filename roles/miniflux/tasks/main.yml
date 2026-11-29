@@ -44,6 +44,21 @@
     - not miniflux_migrated.stat.exists
     - not ansible_check_mode or (docker_present and miniflux_compose is not changed)
 
+- name: Move Postgres to a new major
+  ansible.builtin.include_role:
+    name: docker_host
+    tasks_from: postgres_major
+  vars:
+    docker_host_pg_project: "{{ miniflux_project }}"
+    docker_host_pg_volume: miniflux-db
+    docker_host_pg_service: db
+    docker_host_pg_container: db
+    docker_host_pg_user: miniflux
+    docker_host_pg_db: miniflux
+    docker_host_pg_version: "{{ miniflux_postgres_version }}"
+    docker_host_pg_app_containers: [miniflux]
+  when: miniflux_migrated.stat.exists
+
 - name: Run Miniflux once its database is restored
   community.docker.docker_compose_v2:
     project_src: "{{ miniflux_project }}"
