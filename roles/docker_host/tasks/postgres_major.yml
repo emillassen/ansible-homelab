@@ -1,11 +1,17 @@
 ---
+- name: Locate the Postgres volume
+  ansible.builtin.set_fact:
+    docker_host_pg_volume_dir: "/var/lib/docker/volumes/{{ docker_host_pg_project | basename }}_{{ docker_host_pg_volume }}"
+
 # Moves a Compose project's Postgres to a new major by dump and restore. Include it
 # after the compose file is written and before the project is started.
 #
 # The official image keeps each major in its own directory (/var/lib/postgresql/<major>/docker),
-# so the new major starts on an empty cluster next to the old one. This dumps the old
-# cluster from the still-running old container, starts the new one and restores into it.
-# The old directory is left in the volume: going back to the old tag uses it as it was.
+# and refuses to start a new major while an older one is in the volume
+# (docker-library/postgres#1259). This dumps the old cluster from the still-running old
+# container, moves its directory out of the mount to postgres-<old> next to _data,
+# starts the new major on an empty cluster and restores into it. Moving postgres-<old>
+# back and putting the old tag back returns to the old cluster as it was.
 #
 # Vars:
 #   docker_host_pg_project     Compose project directory (its basename is the project name)
@@ -18,7 +24,7 @@
 
 - name: Find the Postgres majors in the volume
   ansible.builtin.find:
-    paths: "/var/lib/docker/volumes/{{ docker_host_pg_project | basename }}_{{ docker_host_pg_volume }}/_data"
+    paths: "{{ docker_host_pg_volume_dir }}/_data"
     patterns: PG_VERSION
     recurse: true
     depth: 3
@@ -39,25 +45,29 @@
     path: "{{ docker_host_pg_marker }}"
   register: docker_host_pg_upgraded
 
+# Once the old cluster has been moved out, only the dump shows an upgrade is unfinished.
+- name: Check for a dump from an interrupted upgrade
+  ansible.builtin.stat:
+    path: "{{ docker_host_pg_dumpfile }}"
+  register: docker_host_pg_dump_file
+
+- name: Decide whether an upgrade is pending
+  ansible.builtin.set_fact:
+    docker_host_pg_pending: >-
+      {{ not docker_host_pg_upgraded.stat.exists
+         and (docker_host_pg_old | int > 0 or docker_host_pg_dump_file.stat.exists) }}
+
 # Shows in check mode too, so a check run tells what the next apply will do.
 - name: Report the planned upgrade
   ansible.builtin.debug:
     msg: "Postgres {{ docker_host_pg_old }} to {{ docker_host_pg_target }}: dump and restore on apply"
-  when:
-    - docker_host_pg_old | int > 0
-    - not docker_host_pg_upgraded.stat.exists
+  when: docker_host_pg_pending | bool
 
 - name: Upgrade Postgres to {{ docker_host_pg_target }}
   when:
-    - docker_host_pg_old | int > 0
-    - not docker_host_pg_upgraded.stat.exists
+    - docker_host_pg_pending | bool
     - not ansible_check_mode
   block:
-    - name: Check for a dump from an interrupted upgrade
-      ansible.builtin.stat:
-        path: "{{ docker_host_pg_dumpfile }}"
-      register: docker_host_pg_dump_file
-
     # The old container is still running the old major; the compose file change
     # hasn't been applied to it yet.
     - name: Stop the apps and dump the old database
@@ -75,6 +85,17 @@
               > {{ docker_host_pg_dumpfile }}.part && mv {{ docker_host_pg_dumpfile }}.part {{ docker_host_pg_dumpfile }}
             executable: /bin/bash
           changed_when: true
+
+    # The old one, or the new one stuck refusing to start next to the old cluster.
+    - name: Stop Postgres
+      ansible.builtin.command: docker stop {{ docker_host_pg_container }}
+      changed_when: true
+
+    - name: Move the old cluster out of the mount
+      ansible.builtin.command:
+        cmd: mv {{ docker_host_pg_volume_dir }}/_data/{{ docker_host_pg_old }} {{ docker_host_pg_volume_dir }}/postgres-{{ docker_host_pg_old }}
+        creates: "{{ docker_host_pg_volume_dir }}/postgres-{{ docker_host_pg_old }}"
+      when: docker_host_pg_old | int > 0
 
     - name: Start the new Postgres
       community.docker.docker_compose_v2:
@@ -102,7 +123,7 @@
 
     - name: Mark the upgrade done
       ansible.builtin.copy:
-        content: "Restored from Postgres {{ docker_host_pg_old }}; its data is still in the volume under {{ docker_host_pg_old }}/.\n"
+        content: "Restored from a dump of the old major; its cluster is in {{ docker_host_pg_volume_dir }}/postgres-<major>.\n"
         dest: "{{ docker_host_pg_marker }}"
         mode: "0644"
 
