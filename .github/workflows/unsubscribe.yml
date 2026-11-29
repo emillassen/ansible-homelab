@@ -1,0 +1,29 @@
+# When a PR is merged or closed, ignore its notification thread (no more notifications
+# from it) and mark it done. GITHUB_TOKEN can't touch a user's notifications, so this
+# needs NOTIFICATIONS_TOKEN: a classic PAT with only the "notifications" scope.
+# Without the secret, the job does nothing.
+name: unsubscribe
+on:
+  pull_request:
+    types: [closed]
+permissions: {}
+jobs:
+  unsubscribe:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Ignore and mark done
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.NOTIFICATIONS_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_URL: ${{ github.event.pull_request.url }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "No NOTIFICATIONS_TOKEN; skipping."; exit 0; fi
+          ids=$(gh api --paginate "repos/$REPO/notifications?all=true" \
+            --jq ".[] | select(.subject.url == \"$PR_URL\") | .id")
+          if [ -z "$ids" ]; then echo "No notification thread for $PR_URL."; exit 0; fi
+          for id in $ids; do
+            gh api -X PUT "notifications/threads/$id/subscription" -F ignored=true >/dev/null
+            gh api -X DELETE "notifications/threads/$id"
+            echo "Ignored and marked done: thread $id"
+          done
