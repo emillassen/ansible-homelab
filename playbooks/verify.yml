@@ -14,7 +14,8 @@
 # With -e verify_poll=true (the nightly deploy) units, HTTP, TCP and containers are
 # retried every 10 s, verify_wait / 10 times each (longer if each try times out), and a
 # container still starting is not ready yet. Without it every check runs once.
-# Every guest also gets: no failed units, local disks under verify_disk_max_pct, no
+# Every guest also gets: no failed units, local disks under verify_disk_max_pct, NFS
+# shares (Holocron) under verify_nfs_max_pct and readable, no
 # reboot pending for over a day, no service left on replaced libraries (needrestart), and (Docker hosts) every container running and not unhealthy,
 # every published port in docker_user_filter or docker_published_open, and DOCKER-USER
 # holding exactly those rules, entered first from FORWARD.
@@ -23,6 +24,8 @@
   gather_facts: false
   vars:
     verify_disk_max_pct: 80
+    # An array is meant to run fuller than a guest disk.
+    verify_nfs_max_pct: 90
     # unattended-upgrades reboots at 02:00, so a newer request is expected, not a problem.
     verify_reboot_max_age_h: 26
     # Not verify_wait itself: play vars would override host_vars.
@@ -51,6 +54,30 @@
       register: verify_df
       changed_when: false
       check_mode: false
+
+    # The shares in fstab (nfs_automount; df mounts an idle automount) and the NFS mounts
+    # an LXC gets from the host (Jellyfin's mp0/mp1). All shares sit on one array, so this
+    # also catches a full PBS datastore. A share that doesn't answer in 30 s is reported;
+    # a hard mount stuck on a dead server can hang df past that, so the task timeout
+    # fails the host instead.
+    - name: Measure NFS shares
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -o pipefail
+          { awk '$1 !~ /^#/ && $3 ~ /^nfs/ {print $2}' /etc/fstab
+            awk '$3 ~ /^nfs/ {print $2}' /proc/mounts; } | sort -u |
+          while read -r p; do
+            if out=$(timeout -k 5 30 df --output=pcent "$p" 2>/dev/null | tail -n 1); then
+              echo "$out $p"
+            else
+              echo "unreadable $p"
+            fi
+          done
+      register: verify_nfs
+      changed_when: false
+      check_mode: false
+      timeout: 120
 
     - name: Look for a pending reboot
       ansible.builtin.stat:
@@ -156,6 +183,14 @@
         verify_problems: "{{ verify_problems + ['disk ' ~ item.split()[1] ~ ': ' ~ item.split()[0]] }}"
       loop: "{{ verify_df.stdout_lines[1:] }}"
       when: (item.split()[0] | replace('%', '') | int) >= verify_disk_max_pct
+
+    - name: Note full or unreadable NFS shares
+      ansible.builtin.set_fact:
+        verify_problems: "{{ verify_problems + ['NFS ' ~ item.split()[1] ~ ': ' ~ item.split()[0]] }}"
+      loop: "{{ verify_nfs.stdout_lines }}"
+      when: >-
+        item.split()[0] == 'unreadable' or
+        (item.split()[0] | replace('%', '') | int) >= verify_nfs_max_pct
 
     - name: Note a pending reboot
       ansible.builtin.set_fact:

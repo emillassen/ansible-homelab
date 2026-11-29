@@ -26,7 +26,7 @@ ssh ansible-controller run migrate --check --limit mosquitto,mosquitto-old
 
 `run verify` (`playbooks/verify.yml`) checks that every guest is healthy, not only that its config matches. It changes nothing. A host fails with a list of everything wrong on it:
 
-1. Every guest: no failed systemd units, local disks under 80%, no reboot pending for over 26 hours (unattended-upgrades reboots at 02:00).
+1. Every guest: no failed systemd units, local disks under 80%, NFS shares on Holocron under 90% and answering within 30 s, no reboot pending for over 26 hours (unattended-upgrades reboots at 02:00).
 1. Docker hosts: every container running and not unhealthy, except those in `verify_docker_exited_ok`.
 1. From `host_vars`: `verify_units` must be active, `verify_http` must answer on the guest with its `status` (default 200, redirects not followed), `verify_tcp` ports must accept a connection, `verify_interfaces` must be up.
 
