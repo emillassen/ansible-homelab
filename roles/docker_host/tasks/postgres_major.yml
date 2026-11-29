@@ -39,6 +39,14 @@
     path: "{{ docker_host_pg_marker }}"
   register: docker_host_pg_upgraded
 
+# Shows in check mode too, so a check run tells what the next apply will do.
+- name: Report the planned upgrade
+  ansible.builtin.debug:
+    msg: "Postgres {{ docker_host_pg_old }} to {{ docker_host_pg_target }}: dump and restore on apply"
+  when:
+    - docker_host_pg_old | int > 0
+    - not docker_host_pg_upgraded.stat.exists
+
 - name: Upgrade Postgres to {{ docker_host_pg_target }}
   when:
     - docker_host_pg_old | int > 0
