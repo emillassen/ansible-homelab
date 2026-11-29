@@ -1,30 +1,45 @@
-# When a PR is merged or closed, unsubscribe from its notification thread (as the
-# Unsubscribe button does: a later comment or @mention subscribes you again) and mark
-# it done. GITHUB_TOKEN can't touch a user's notifications, so this needs
-# NOTIFICATIONS_TOKEN: a classic PAT with only the "notifications" scope.
-# Without the secret, the job does nothing.
+# Unsubscribes from this repo's merged and closed PRs, as the Unsubscribe button does (a
+# later comment or @mention subscribes you again). Runs when a PR closes, or by hand.
+# The author is subscribed from the start but has no notification thread until someone
+# else acts on the PR, so this goes by the PR (GraphQL), not by thread. It looks at the
+# 100 most recently updated closed PRs, which also picks up any a failed run missed.
+# GITHUB_TOKEN can't touch a user's subscriptions: NOTIFICATIONS_TOKEN is a classic PAT
+# with only the "notifications" scope. Without the secret, the job does nothing.
 name: unsubscribe
 on:
   pull_request:
     types: [closed]
+  workflow_dispatch:
 permissions: {}
 jobs:
   unsubscribe:
     runs-on: ubuntu-26.04
     steps:
-      - name: Unsubscribe and mark done
+      - name: Unsubscribe from closed PRs
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.NOTIFICATIONS_TOKEN }}
-          REPO: ${{ github.repository }}
-          PR_URL: ${{ github.event.pull_request.url }}
+          OWNER: ${{ github.repository_owner }}
+          NAME: ${{ github.event.repository.name }}
         run: |
           if [ -z "$GH_TOKEN" ]; then echo "No NOTIFICATIONS_TOKEN; skipping."; exit 0; fi
-          ids=$(gh api --paginate "repos/$REPO/notifications?all=true" \
-            --jq ".[] | select(.subject.url == \"$PR_URL\") | .id")
-          if [ -z "$ids" ]; then echo "No notification thread for $PR_URL."; exit 0; fi
-          for id in $ids; do
-            gh api -X DELETE "notifications/threads/$id/subscription"
-            gh api -X DELETE "notifications/threads/$id"
-            echo "Unsubscribed and marked done: thread $id"
-          done
+          prs=$(gh api graphql -f owner="$OWNER" -f name="$NAME" -f query='
+            query($owner: String!, $name: String!) {
+              repository(owner: $owner, name: $name) {
+                pullRequests(states: [MERGED, CLOSED], first: 100,
+                             orderBy: {field: UPDATED_AT, direction: DESC}) {
+                  nodes { id number viewerSubscription }
+                }
+              }
+            }' --jq '.data.repository.pullRequests.nodes[]
+                     | select(.viewerSubscription == "SUBSCRIBED") | "\(.id) \(.number)"')
+          if [ -z "$prs" ]; then echo "Not subscribed to any closed PR."; exit 0; fi
+          while read -r id number; do
+            gh api graphql -f id="$id" -f query='
+              mutation($id: ID!) {
+                updateSubscription(input: {subscribableId: $id, state: UNSUBSCRIBED}) {
+                  clientMutationId
+                }
+              }' >/dev/null
+            echo "Unsubscribed from #$number"
+          done <<< "$prs"
