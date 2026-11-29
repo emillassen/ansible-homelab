@@ -1,6 +1,7 @@
 # When a PR is merged or closed, unsubscribe from its notification thread (as the
-# Unsubscribe button does: a later comment or @mention subscribes you again) and mark it done. GITHUB_TOKEN can't touch a user's notifications, so this
-# needs NOTIFICATIONS_TOKEN: a classic PAT with only the "notifications" scope.
+# Unsubscribe button does: a later comment or @mention subscribes you again) and mark
+# it done. GITHUB_TOKEN can't touch a user's notifications, so this needs
+# NOTIFICATIONS_TOKEN: a classic PAT with only the "notifications" scope.
 # Without the secret, the job does nothing.
 name: unsubscribe
 on:
