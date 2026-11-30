@@ -4,3 +4,14 @@
     project_src: "{{ loki_project }}"
     state: restarted
   when: not ansible_check_mode
+
+# Only Alloy: a syslog config change shouldn't interrupt Loki's ingestion.
+- name: Restart alloy
+  community.docker.docker_compose_v2:
+    project_src: "{{ loki_project }}"
+    services:
+      - alloy
+    # Without this, Compose restarts Loki too (Alloy depends_on it).
+    dependencies: false
+    state: restarted
+  when: not ansible_check_mode
