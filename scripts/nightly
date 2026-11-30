@@ -8,9 +8,10 @@
   ansible-nightly hold GUEST REASON... skip GUEST until released
   ansible-nightly release GUEST
   ansible-nightly held
-  ansible-nightly weekly [--push]      what waits for you: held guests, open PRs, dashboard
+  ansible-nightly weekly               what waits for you: held guests, open PRs, dashboard
                                        approvals, the week's nights that didn't deploy all;
-                                       --push (Sunday timer) sends it to Uptime Kuma
+                                       prints it and pushes it to Uptime Kuma (Sunday timer,
+                                       or by hand to clear the monitor after a fix)
 
 Runs as ansible on 113 and holds run.lock throughout. Settings and secrets come from
 ~/.nightly.json (controller role). Everything it writes is under ~/nightly/.
@@ -697,10 +698,14 @@ def dashboard_section(body, title):
 
 def incomplete_nights(t, days=7):
     """(day, what) for each of the last nights whose last attempt didn't deploy all.
-    Held guests are left out: the list has its own line for them."""
+    Held guests are left out: the list has its own line for them. Days before the
+    first run on record don't count: the job didn't exist yet."""
     out = []
+    first = min((p.stem for p in RUNS.glob("????-??-??.json")), default=None)
     for n in range(days, 0, -1):
         day = (t - dt.timedelta(days=n - 1)).strftime("%Y-%m-%d")
+        if first is None or day < first:
+            continue
         rec = read_json(RUNS / f"{day}.json", {"attempts": []})
         a = rec["attempts"][-1] if rec["attempts"] else None
         if day == t.strftime("%Y-%m-%d") and a is None and t.hour < 7:
@@ -721,7 +726,7 @@ def incomplete_nights(t, days=7):
     return out
 
 
-def weekly(push_it):
+def weekly():
     c, t = conf(), now()
     lines, short = [], []
     h = held()
@@ -749,8 +754,7 @@ def weekly(push_it):
         short.append("nights: " + ", ".join(d[5:] for d, _ in nights) + " (run weekly)")
     msg = "; ".join(short) or "nothing waiting"
     print("\n".join(lines) or "Nothing waiting.")
-    if push_it:
-        push(c.get("weekly_url"), "down" if short else "up", msg)
+    push(c.get("weekly_url"), "down" if short else "up", msg)
     return 0
 
 
@@ -772,8 +776,8 @@ def main(argv):
         (HELD / argv[2]).unlink(missing_ok=True)
         print(f"{argv[2]} released; the next night deploys main to it")
         return 0
-    if cmd == "weekly" and argv[2:] in ([], ["--push"]):
-        return weekly(argv[2:] == ["--push"])
+    if cmd == "weekly" and len(argv) == 2:
+        return weekly()
     if cmd == "held" and len(argv) == 2:
         for k, v in held().items():
             print(f"{k}: {v.get('reason', '')} (since {v.get('since', '?')}, {held_for(v)})")
