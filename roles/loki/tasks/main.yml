@@ -27,6 +27,15 @@
     mode: "0644"
   notify: Restart loki
 
+- name: Write the Alloy config
+  ansible.builtin.template:
+    src: config.alloy.j2
+    dest: "{{ loki_project }}/config/config.alloy"
+    owner: emil
+    group: emil
+    mode: "0644"
+  notify: Restart alloy
+
 - name: Write the compose file
   ansible.builtin.template:
     src: docker-compose.yml.j2

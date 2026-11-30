@@ -5,3 +5,7 @@ loki_version: "3.7.10"
 loki_project: /home/emil/loki
 # The image runs as 10001.
 loki_uid: 10001
+# Alloy receives the UCG-Fiber's syslog on 1514/udp and pushes it to Loki.
+# renovate: datasource=docker depName=grafana/alloy
+alloy_version: "v1.22.0"
+alloy_syslog_port: 1514
