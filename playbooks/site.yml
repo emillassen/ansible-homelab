@@ -12,6 +12,20 @@
 
     - name: Gather facts
       ansible.builtin.setup:
+
+    # Nothing here belongs on the Proxmox host, and no guest has /etc/pve. A failed host
+    # drops out of every later play.
+    - name: Look for /etc/pve
+      ansible.builtin.stat:
+        path: /etc/pve
+      register: site_pve
+      check_mode: false
+
+    - name: Refuse to run on the Proxmox host
+      ansible.builtin.assert:
+        that: not site_pve.stat.exists
+        fail_msg: "{{ inventory_hostname }} has /etc/pve: this is the Proxmox host, not a guest. Nothing was changed."
+        quiet: true
   roles:
     - base
 

@@ -214,15 +214,18 @@ Skip this on a rebuild: the reservation is already there.
 
 ### `113`: bootstrap
 
+On the Proxmox host. Every line runs inside `113` through `pct exec`, so nothing lands on the host. Paste one line at a time: the second asks for the vault password and would take the next pasted line as the answer. The script and `site.yml` also refuse to run on the Proxmox host.
+
 ```sh
-pct enter 113
-export TERM=xterm-256color
-apt update && apt install -y git
-rm -rf /root/ansible
-git clone https://github.com/emillassen/ansible-homelab.git /root/ansible
-/root/ansible/bootstrap-controller.sh https://github.com/emillassen/ansible-homelab.git
-rm -rf /root/ansible
-exit
+pct exec 113 -- bash -c 'apt update && apt install -y git && rm -rf /root/ansible && git clone https://github.com/emillassen/ansible-homelab.git /root/ansible'
+```
+
+```sh
+pct exec 113 -- /root/ansible/bootstrap-controller.sh https://github.com/emillassen/ansible-homelab.git
+```
+
+```sh
+pct exec 113 -- rm -rf /root/ansible
 ```
 
 It upgrades the image, asks for the vault password, applies `site.yml` to itself, then runs `check` over SSH. The last recap must show `changed=0`. It is safe to re-run after a failure. Then reboot onto the upgraded packages and check from the laptop:
@@ -404,10 +407,10 @@ Then on the laptop, `.venv/bin/ansible-vault edit inventory/group_vars/all/vault
 .venv/bin/ansible-vault rekey inventory/group_vars/all/vault.yml roles/controller/files/*.vault
 ```
 
-Commit and push, then on `113` as root:
+Commit and push, then on the Proxmox host (it runs inside `113`):
 
 ```sh
-/home/ansible/src/bootstrap-controller.sh https://github.com/emillassen/ansible-homelab.git --reset-vault-pass
+pct exec 113 -- /home/ansible/src/bootstrap-controller.sh https://github.com/emillassen/ansible-homelab.git --reset-vault-pass
 ```
 
 ### Controller key
