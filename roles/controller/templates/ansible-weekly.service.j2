@@ -1,0 +1,9 @@
+[Unit]
+Description=Push what waits for you to Uptime Kuma
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ansible
+ExecStart=/usr/local/sbin/ansible-nightly weekly --push

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # run check|apply|verify [--limit PATTERN]
 # run provision|migrate [--check] --limit PATTERN
-# run nightly [--dry-run|--now] | hold GUEST REASON... | release GUEST | held
+# run nightly [--dry-run|--now] | hold GUEST REASON... | release GUEST | held | weekly
 set -Eeuo pipefail
 
 if [ "$(id -u)" -eq 0 ]; then
@@ -11,7 +11,7 @@ fi
 usage() {
   echo "usage: run check|apply|verify [--limit PATTERN]" >&2
   echo "       run provision|migrate [--check] --limit PATTERN" >&2
-  echo "       run nightly [--dry-run|--now] | hold GUEST REASON... | release GUEST | held" >&2
+  echo "       run nightly [--dry-run|--now] | hold GUEST REASON... | release GUEST | held | weekly" >&2
   exit 64
 }
 
@@ -35,6 +35,7 @@ case "$verb" in
     esac
     ;;
   hold | release | held) exec /usr/local/sbin/ansible-nightly "$verb" "$@" ;;
+  weekly) [ $# -eq 0 ] || usage; exec /usr/local/sbin/ansible-nightly weekly ;;
 esac
 
 limit=""

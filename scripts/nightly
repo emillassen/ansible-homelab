@@ -8,6 +8,9 @@
   ansible-nightly hold GUEST REASON... skip GUEST until released
   ansible-nightly release GUEST
   ansible-nightly held
+  ansible-nightly weekly [--push]      what waits for you: held guests, open PRs, dashboard
+                                       approvals, the week's nights that didn't deploy all;
+                                       --push (Sunday timer) sends it to Uptime Kuma
 
 Runs as ansible on 113 and holds run.lock throughout. Settings and secrets come from
 ~/.nightly.json (controller role). Everything it writes is under ~/nightly/.
@@ -673,6 +676,84 @@ def ran_check():
     return 1
 
 
+# --- the weekly list --------------------------------------------------------------
+
+
+def gh_get(c, path, **params):
+    r = requests.get(f"https://api.github.com/repos/{c['repo']}{path}", params=params, timeout=30,
+                     headers={"Accept": "application/vnd.github+json"})
+    r.raise_for_status()
+    return r.json()
+
+
+def dashboard_section(body, title):
+    """The update names under one '## title' of Renovate's dependency dashboard."""
+    m = re.search(rf"^## {re.escape(title)}\s*$(.*?)(?=^## |\Z)", body, re.M | re.S)
+    if not m:
+        return []
+    items = re.findall(r"^\s*- \[ \] (?:<!--.*?-->)?(.+)$", m.group(1), re.M)
+    return [re.sub(r"^chore\(deps\): (update )?", "", i).strip() for i in items]
+
+
+def incomplete_nights(t, days=7):
+    """(day, what) for each of the last nights whose last attempt didn't deploy all.
+    Held guests are left out: the list has its own line for them."""
+    out = []
+    for n in range(days, 0, -1):
+        day = (t - dt.timedelta(days=n - 1)).strftime("%Y-%m-%d")
+        rec = read_json(RUNS / f"{day}.json", {"attempts": []})
+        a = rec["attempts"][-1] if rec["attempts"] else None
+        if day == t.strftime("%Y-%m-%d") and a is None and t.hour < 7:
+            continue  # tonight's run may still be ahead
+        if a is None:
+            out.append((day, "no run"))
+        elif a.get("skipped"):
+            out.append((day, "skipped: " + a["skipped"]))
+        elif not a.get("finished"):
+            out.append((day, "didn't finish"))
+        else:
+            by = {}
+            for g in a["guests"]:
+                if g["result"] not in ("deployed", "held"):
+                    by.setdefault(g["result"], []).append(g["guest"])
+            if by:
+                out.append((day, "; ".join(f"{k}: {', '.join(v)}" for k, v in by.items())))
+    return out
+
+
+def weekly(push_it):
+    c, t = conf(), now()
+    lines, short = [], []
+    h = held()
+    if h:
+        lines += ["Held guests (run apply --limit GUEST, then run release GUEST):"]
+        lines += [f"  {k}: {v.get('reason', '')} ({held_for(v)})" for k, v in h.items()]
+        short.append("held: " + ", ".join(h))
+    try:
+        prs = [p for p in gh_get(c, "/pulls", state="open", per_page=50)
+               if t - dt.datetime.fromisoformat(p["created_at"].replace("Z", "+00:00")) > dt.timedelta(days=1)]
+        if prs:
+            lines += ["Open PRs, over a day old:"] + [f"  #{p['number']} {p['title']}" for p in prs]
+            short.append("PRs: " + ", ".join(f"#{p['number']}" for p in prs))
+        body = gh_get(c, "/issues/1").get("body") or ""
+        approve = dashboard_section(body, "Pending Approval")
+        if approve:
+            lines += ["Renovate dashboard #1, pending approval:"] + [f"  {u}" for u in approve]
+            short.append("approve: " + ", ".join(approve))
+    except (requests.RequestException, ValueError, KeyError) as e:
+        lines.append(f"Couldn't read GitHub: {e}")
+        short.append("GitHub unreadable")
+    nights = incomplete_nights(t)
+    if nights:
+        lines += ["Nights that didn't deploy everything:"] + [f"  {d}: {w}" for d, w in nights]
+        short.append("nights: " + ", ".join(d[5:] for d, _ in nights) + " (run weekly)")
+    msg = "; ".join(short) or "nothing waiting"
+    print("\n".join(lines) or "Nothing waiting.")
+    if push_it:
+        push(c.get("weekly_url"), "down" if short else "up", msg)
+    return 0
+
+
 def main(argv):
     cmd = argv[1] if len(argv) > 1 else ""
     guest_ok = len(argv) > 2 and re.fullmatch(r"[a-z0-9-]+", argv[2]) \
@@ -691,6 +772,8 @@ def main(argv):
         (HELD / argv[2]).unlink(missing_ok=True)
         print(f"{argv[2]} released; the next night deploys main to it")
         return 0
+    if cmd == "weekly" and argv[2:] in ([], ["--push"]):
+        return weekly(argv[2:] == ["--push"])
     if cmd == "held" and len(argv) == 2:
         for k, v in held().items():
             print(f"{k}: {v.get('reason', '')} (since {v.get('since', '?')}, {held_for(v)})")

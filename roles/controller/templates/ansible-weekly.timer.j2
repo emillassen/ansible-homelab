@@ -1,0 +1,10 @@
+[Unit]
+Description=Push what waits for you to Uptime Kuma
+
+[Timer]
+OnCalendar={{ controller_weekly_time }}
+# Missed while 113 was down: push once it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
