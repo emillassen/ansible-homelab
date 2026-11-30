@@ -57,9 +57,12 @@ ssh ansible-controller run apply --limit immich      # after fixing the cause
 ssh ansible-controller run release immich            # the next night deploys main to it
 ssh ansible-controller run nightly --dry-run         # preflight and the plan, changes nothing
 ssh ansible-controller run nightly --now             # a real run outside the window (90 min)
+ssh ansible-controller run weekly                    # what waits for you (below)
 ```
 
 Reports are in `/home/ansible/nightly/runs/<date>.md` on `113`, logs in `nightly/logs/`. Two Uptime Kuma push monitors alert in Discord: `Nightly result` (down with a summary when anything wasn't deployed) and `Nightly ran` (06:30; down if no run finished). To set them up, make both as for `Ansible verify` above (heartbeat interval `90000`), add `vault_kuma_nightly_result_push_token` and `vault_kuma_nightly_ran_push_token` to the vault, then `run apply --limit ansible-controller`. Without both, the timers stay off.
+
+On Sundays at 08:00, `ansible-weekly.timer` pushes what waits for you to a third monitor, `Weekly todo`: held guests, open PRs over a day old, updates under "Pending Approval" on Renovate's dashboard (#1), and the last 7 nights that didn't deploy everything (held guests aside). It is up when nothing waits and down with a short list when something does; `run weekly` prints the full list. To set it up, make a push monitor `Weekly todo` with heartbeat interval `691200` (8 days, so a missed Sunday also alerts), retries `0`, "Resend Notification if Down X times consecutively" `1` (so every Sunday with work alerts, not only the first) and the Discord notification, add `vault_kuma_weekly_push_token` to the vault, then `run apply --limit ansible-controller`. Without the token, the timer stays off.
 
 ## Bootstrap
 
@@ -721,7 +724,7 @@ The backups are still on Holocron. Rebuild in this order:
 
 1. The controller key is root on every LXC and passwordless-sudo `emil` on every VM. Whoever holds `113` holds the fleet. SSH to `113` is key-only, from `.103`, `.42`, `.102` and `.225`.
 1. The vault password sits in plain text in `/home/ansible/.vault-pass` (0600). It and the controller key reach Holocron in `113`'s nightly backup.
-1. The `207` key has no passphrase. It can run `sync`, `check`, `apply`, `verify`, `held` and `nightly --dry-run`, not `provision`, `migrate`, `hold` or `release`. With `207`'s account-wide `gh` token, an agent can't push to `main` (the ruleset requires a PR with a passing `lint`), but it can open and merge its own PR and then apply it; "I merge" is a process rule, not a technical one.
+1. The `207` key has no passphrase. It can run `sync`, `check`, `apply`, `verify`, `held`, `weekly` and `nightly --dry-run`, not `provision`, `migrate`, `hold` or `release`. With `207`'s account-wide `gh` token, an agent can't push to `main` (the ruleset requires a PR with a passing `lint`), but it can open and merge its own PR and then apply it; "I merge" is a process rule, not a technical one.
 1. New guests' host keys are trusted on first scan, over the LAN, right after creation.
 1. The token's `VM.Allocate` on the pool can delete pool guests. No task uses `state: absent`.
 1. The firewalls are inside the guests (UFW, and DOCKER-USER for published Docker ports), so root on a guest can turn its own off. Jellyfin, Mosquitto, AdGuard's DNS, Caddy, WireGuard's UDP port and Talk's TURN port stay open to the whole flat LAN, for the clients that use them directly.

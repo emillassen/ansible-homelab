@@ -4,6 +4,7 @@
   "proxmox_secret": proxmox_api_token_secret,
   "result_url": controller_kuma_push_base ~ controller_nightly_result_push_token if controller_nightly_result_push_token else "",
   "ran_url": controller_kuma_push_base ~ controller_nightly_ran_push_token if controller_nightly_ran_push_token else "",
+  "weekly_url": controller_kuma_push_base ~ controller_weekly_push_token if controller_weekly_push_token else "",
   "dns_server": hostvars["adguard"].ansible_host,
   "nfs_host": controller_nightly_nfs_host,
   "repo": controller_nightly_repo,

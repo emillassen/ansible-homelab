@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Forced command for the ansible user's SSH keys.
-# agent-shell human: sync, run check|apply|verify|provision|migrate|nightly|hold|release|held
-# agent-shell agent: sync, run check|apply|verify|held, run nightly --dry-run
+# agent-shell human: sync, run check|apply|verify|provision|migrate|nightly|hold|release|held|weekly
+# agent-shell agent: sync, run check|apply|verify|held|weekly, run nightly --dry-run
 set -Eeuo pipefail
 
 who="${1:-agent}"
@@ -13,7 +13,7 @@ read -r -a args <<< "$cmd"
 
 refuse() {
   echo "allowed: sync | run check|apply|verify [--limit PATTERN]" >&2
-  echo "         run held | run nightly --dry-run" >&2
+  echo "         run held | run weekly | run nightly --dry-run" >&2
   [ "$who" != human ] || echo "         run provision|migrate [--check] --limit PATTERN | run nightly [--now] | run hold|release GUEST" >&2
   exit 64
 }
@@ -31,7 +31,7 @@ case "${args[0]}" in
   run)
     [ "${#args[@]}" -ge 2 ] || refuse
     case "${args[1]}" in
-      check | apply | verify | held) ;;
+      check | apply | verify | held | weekly) ;;
       nightly) [ "$who" = human ] || [ "${args[*]:2}" = --dry-run ] || refuse ;;
       provision | migrate | hold | release) [ "$who" = human ] || refuse ;;
       *) refuse ;;
