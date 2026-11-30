@@ -475,10 +475,11 @@ PBS is set up by hand from these steps and is not managed by this repo: the cont
 | VM                      | `217`, name `pbs`, 2 cores, 4 GB RAM, 32 GB disk                                       |
 | Address                 | `pbs.hjem.sh`, `192.168.1.122`, MAC `BC:24:11:B4:B5:EA`                                |
 | Web UI                  | `https://pbs.hjem.sh` (through Caddy) or `https://192.168.1.122:8007`, user `root@pam` |
+| Login                   | `root@pam` with TOTP 2FA (step 11); the VM console and SSH ask only for the password   |
 | Datastore               | `homelab` at `/mnt/pbs/homelab`, on Holocron's `proxmox-backup-server` share           |
 | Proxmox storage         | `pbs`, token `pve@pbs!pve`                                                             |
 | Retention               | 14 daily, 8 weekly, 6 monthly                                                          |
-| In the password manager | PBS root password, token secret, PBS fingerprint                                       |
+| In the password manager | PBS root password, TOTP recovery keys, token secret, PBS fingerprint                   |
 
 The steps below set it up from scratch. After losing the Proxmox host, follow them too, with the changes in "After losing the Proxmox host".
 
@@ -636,7 +637,7 @@ pvesh get /cluster/backup
 
 PBS is updated by hand: Administration → Updates → Upgrade in the web UI, then a reboot if a new kernel came in, outside 23:30 and 12:00–13:00. PBS only mails about pending updates with a subscription, so a timer asks for it at 05:00.
 
-1. Configuration → Notifications: disable `mail-to-root` and `default-matcher`. Add an SMTP target `fastmail` (`smtp.fastmail.com`, TLS, your username and app password, from `pbs@<your domain>`, recipient `root@pam`) and a matcher `fastmail-matcher` (match all, target `fastmail`).
+1. Configuration → Notifications: disable `mail-to-root` and `default-matcher`. Add an SMTP target `fastmail` (`smtp.fastmail.com`, TLS, your username and app password, from `pbs@<your domain>`, recipient `root@pam`) and a matcher `fastmail-matcher` (target `fastmail`) that drops the daily success mails. Its rules: "All rules match", Match Field `type` = `gc`, `prune`, `verify`, Match Severity `info`, and tick "Invert match". Failed prune, GC and verify jobs (severity `error`) and everything else, such as update notices, still get mailed.
 1. Configuration → Access Control → User Management → `root@pam` → E-Mail: your address. Then Test on the `fastmail` target.
 1. In the shell, the daily check. It runs `apt update` and mails each new package version once:
 
@@ -668,6 +669,15 @@ PBS is updated by hand: Administration → Updates → Upgrade in the web UI, th
    ```
 
    The status must show `TASK OK` and `status=0/SUCCESS`.
+
+### 11. PBS: two-factor login
+
+Configuration → Access Control → Two Factor Authentication:
+
+1. Add → TOTP: scan the code into the authenticator app, enter a code and the root password.
+1. Add → Recovery Keys: save them in the password manager. PBS shows them once.
+
+TOTP, not a YubiKey: WebAuthn is bound to one address, and the UI is reached as both `pbs.hjem.sh` and `192.168.1.122:8007`. The backup job logs in with the token, which 2FA doesn't touch. Locked out: log in on `217`'s console in Proxmox (password only), `proxmox-backup-manager user tfa list root@pam`, then `proxmox-backup-manager user tfa delete root@pam <id>`.
 
 ### After losing the Proxmox host
 
