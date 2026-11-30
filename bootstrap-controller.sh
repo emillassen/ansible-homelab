@@ -16,6 +16,12 @@ reset_vault_pass=""
 home=/home/ansible
 
 [ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }
+# Never on the Proxmox host: there its first apply tried to purge postfix, which takes
+# proxmox-ve with it (2026-11-30, stopped only by pve-apt-hook). Checked before any change.
+if [ -e /etc/pve ] || command -v pveversion >/dev/null 2>&1; then
+  echo "refusing: this is the Proxmox host. Run it inside 113 (README \"113: bootstrap\")." >&2
+  exit 1
+fi
 # shellcheck source=/dev/null
 . /etc/os-release
 [ "$VERSION_CODENAME" = trixie ] || { echo "expects Debian 13 (trixie)" >&2; exit 1; }
@@ -92,7 +98,7 @@ cat <<'DONE'
 
 Bootstrap finished. The recap above must show changed=0.
 Next:
-  rm -rf /root/ansible
+  On the Proxmox host: pct exec 113 -- rm -rf /root/ansible
   From the laptop: ssh ansible-controller run check --limit ansible-controller
   From 207:        ssh ansible-controller run check --limit ansible-controller
 DONE
