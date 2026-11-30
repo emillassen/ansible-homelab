@@ -2,7 +2,7 @@
 // UniFi sends CEF, not strict RFC3164, so lines are stored as received (raw).
 loki.source.syslog "unifi" {
   listener {
-    address       = "0.0.0.0:{{ alloy_syslog_port }}"
+    address       = "0.0.0.0:{{ loki_alloy_syslog_port }}"
     protocol      = "udp"
     syslog_format = "raw"
     labels        = { job = "unifi", source = "ucg-fiber" }
