@@ -18,6 +18,7 @@
     owner: root
     group: root
     mode: "0755"
+  register: drtv_dl_home_created
 
 - name: Copy the pinned requirements and the yt-dlp patches
   ansible.builtin.copy:
@@ -55,7 +56,10 @@
     executable: /bin/bash
   vars:
     drtv_dl_build_stamp: "{{ query('ansible.builtin.file', *drtv_dl_build_files) | join | hash('sha1') }}"
-  when: drtv_dl_built_from.stdout != drtv_dl_build_stamp
+  # Under --check on a fresh guest the directory isn't there to change into.
+  when: >-
+    drtv_dl_built_from.stdout != drtv_dl_build_stamp
+    and (not ansible_check_mode or drtv_dl_home_created is not changed)
   changed_when: true
 
 # The strict mode and PATH are what Nix's writeShellApplication wraps the script in
