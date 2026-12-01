@@ -1,0 +1,21 @@
+# Managed by Ansible. Started by drtv-dl.timer; start it by hand to run now:
+# systemctl start --no-block drtv-dl && journalctl -fu drtv-dl
+[Unit]
+Description=Download the DRTV shows listed under {{ drtv_dl_root }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/drtv-dl-all {{ drtv_dl_root }}
+# yt-dlp's cache; /root is hidden below.
+CacheDirectory=drtv-dl
+Environment=XDG_CACHE_HOME=%C/drtv-dl
+# Days of new episodes after a gap take hours; a hung download must not block the next day.
+TimeoutStartSec=12h
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ drtv_dl_root }}

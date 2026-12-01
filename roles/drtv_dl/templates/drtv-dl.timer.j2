@@ -1,0 +1,9 @@
+# Managed by Ansible.
+[Unit]
+Description=Download new DRTV episodes daily
+
+[Timer]
+OnCalendar={{ drtv_dl_on_calendar }}
+
+[Install]
+WantedBy=timers.target

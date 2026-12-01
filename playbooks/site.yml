@@ -91,6 +91,11 @@
   roles:
     - jellyfin
 
+- name: DRTV downloads
+  hosts: managed:&drtv-dl
+  roles:
+    - drtv_dl
+
 - name: WireGuard
   hosts: managed:&wireguard
   roles:

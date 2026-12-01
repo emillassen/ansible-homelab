@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Managed by Ansible. Runs drtv-dl in every library under ROOT: each directory that
+# holds a drtv-series.txt. A failed library doesn't stop the others; the run fails at
+# the end if any did, so the unit fails and verify reports it.
+set -uo pipefail
+
+root="${1:?usage: drtv-dl-all ROOT}"
+shopt -s nullglob
+lists=("$root"/*/drtv-series.txt)
+if [[ ${#lists[@]} -eq 0 ]]; then
+  echo "drtv-dl-all: no */drtv-series.txt under $root (is the bind mount there?)" >&2
+  exit 1
+fi
+
+rc=0
+for list in "${lists[@]}"; do
+  lib="$(dirname "$list")"
+  echo "drtv-dl-all: $lib"
+  if ! drtv-dl -d "$lib" </dev/null; then
+    echo "drtv-dl-all: $lib failed" >&2
+    rc=1
+  fi
+done
+exit "$rc"

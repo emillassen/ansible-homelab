@@ -70,6 +70,11 @@
       "matchUpdateTypes": ["minor", "major"]
     },
     {
+      "description": "yt-dlp for drtv-dl: its two DRTV patches are rebased onto each version (in nix-conf, then copied), so it merges by hand",
+      "matchFileNames": ["roles/drtv_dl/files/requirements.txt"],
+      "automerge": false
+    },
+    {
       "description": "Gotenberg follows the version Paperless's upstream Compose file uses (8.x); move the limit by hand when it does",
       "matchPackageNames": ["gotenberg/gotenberg"],
       "allowedVersions": "<9"

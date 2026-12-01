@@ -1,0 +1,3 @@
+# Pinned for the drtv-dl venv. The two patches beside this file are rebased onto this
+# version, so Renovate's PR for it is merged by hand (see the README).
+yt-dlp[default]==2026.11.23
