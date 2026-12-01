@@ -1,0 +1,106 @@
+---
+- name: Install Python and the tools drtv-dl calls
+  ansible.builtin.apt:
+    name:
+      - python3
+      - python3-venv
+      - patch
+      - ffmpeg
+      - jq
+      - curl
+      - gawk
+    state: present
+
+- name: Create the drtv-dl directory
+  ansible.builtin.file:
+    path: "{{ drtv_dl_home }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Copy the pinned requirements and the yt-dlp patches
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ drtv_dl_home }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ drtv_dl_build_files }}"
+
+# The stamp is written only after a build succeeds, so a build that failed halfway is
+# tried again on the next apply, not left patched by half.
+- name: Read what yt-dlp was last built from
+  ansible.builtin.command:
+    cmd: cat {{ drtv_dl_home }}/.built-from
+  register: drtv_dl_built_from
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# A clean reinstall each time, so the patches always apply to an unpatched yt-dlp.
+- name: Install yt-dlp into the venv and patch it
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      rm -rf {{ drtv_dl_venv }}
+      python3 -m venv {{ drtv_dl_venv }}
+      {{ drtv_dl_venv }}/bin/pip install --quiet --disable-pip-version-check -r requirements.txt
+      site="$({{ drtv_dl_venv }}/bin/python -c 'import os, yt_dlp; print(os.path.dirname(os.path.dirname(yt_dlp.__file__)))')"
+      patch -d "$site" -p1 --forward --batch < fix-drtv-season-metadata.patch
+      patch -d "$site" -p1 --forward --batch < fix-drtv-jpeg-images.patch
+      {{ drtv_dl_venv }}/bin/yt-dlp --version
+      echo {{ drtv_dl_build_stamp | quote }} > .built-from
+    chdir: "{{ drtv_dl_home }}"
+    executable: /bin/bash
+  vars:
+    drtv_dl_build_stamp: "{{ query('ansible.builtin.file', *drtv_dl_build_files) | join | hash('sha1') }}"
+  when: drtv_dl_built_from.stdout != drtv_dl_build_stamp
+  changed_when: true
+
+# The strict mode and PATH are what Nix's writeShellApplication wraps the script in
+# on the laptop; the script itself is nix-conf's, unchanged.
+- name: Install drtv-dl
+  ansible.builtin.copy:
+    content: |
+      #!/usr/bin/env bash
+      # Managed by Ansible: roles/drtv_dl/files/drtv-dl.sh, a copy of nix-conf's
+      # pkgs/drtv-dl/drtv-dl.sh (see the role's README).
+      set -o errexit
+      set -o nounset
+      set -o pipefail
+      export PATH={{ drtv_dl_venv }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      {{ lookup('ansible.builtin.file', 'drtv-dl.sh') }}
+    dest: /usr/local/bin/drtv-dl
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the runner for all libraries
+  ansible.builtin.copy:
+    src: drtv-dl-all
+    dest: /usr/local/sbin/drtv-dl-all
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - drtv-dl.service
+    - drtv-dl.timer
+  register: drtv_dl_units
+
+# Under --check on a fresh guest the units aren't written yet.
+- name: Run the daily timer
+  ansible.builtin.systemd_service:
+    name: drtv-dl.timer
+    state: started
+    enabled: true
+    daemon_reload: "{{ drtv_dl_units is changed }}"
+  when: not ansible_check_mode or drtv_dl_units is not changed

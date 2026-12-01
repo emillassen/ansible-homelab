@@ -1,0 +1,17 @@
+---
+vmid: 126
+cores: 2
+memory: 1024
+disk_gb: 8
+mac_temp: "BC:24:11:9A:4B:F5"
+mac_production: "BC:24:11:3D:AD:31"
+ip_production: 192.168.1.104
+ip_static: false
+startup: ""
+# A new guest with no old one to replace: on its production MAC from the start.
+net_production: true
+ansible_host: 192.168.1.104
+
+# run verify (playbooks/verify.yml). The service itself is a oneshot; a failed run
+# shows up as a failed unit.
+verify_units: [drtv-dl.timer]

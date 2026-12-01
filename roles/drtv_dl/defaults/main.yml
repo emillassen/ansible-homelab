@@ -1,0 +1,12 @@
+---
+# The DRTV libraries' folder on Holocron, bind-mounted here from the Proxmox host (see
+# the README). Each directory under it with a drtv-series.txt is a library drtv-dl keeps current.
+drtv_dl_root: /mnt/drtv
+drtv_dl_home: /opt/drtv-dl
+drtv_dl_venv: "{{ drtv_dl_home }}/venv"
+drtv_dl_on_calendar: "*-*-* 10:00"
+# The files yt-dlp is installed and patched from; a change to any of them rebuilds it.
+drtv_dl_build_files:
+  - requirements.txt
+  - fix-drtv-season-metadata.patch
+  - fix-drtv-jpeg-images.patch
