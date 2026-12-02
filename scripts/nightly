@@ -10,7 +10,7 @@
   ansible-nightly held
   ansible-nightly weekly               what waits for you: held guests, open PRs, dashboard
                                        approvals, the week's nights that didn't deploy all;
-                                       prints it and pushes it to Uptime Kuma (Sunday timer,
+                                       prints it and pushes it to Gatus (Sunday timer,
                                        or by hand to clear the monitor after a fix)
 
 Runs as ansible on 113 and holds run.lock throughout. Settings and secrets come from
@@ -373,13 +373,16 @@ def lock(wait_s):
             time.sleep(30)
 
 
-def push(url, status, msg):
-    if not url:
+def push(c, name, status, msg):
+    """Report to the Gatus external endpoint `ansible_<name>` (roles/gatus)."""
+    if not c.get("push_token"):
         return
     try:
-        requests.get(url, params={"status": status, "msg": msg[:250], "ping": ""}, timeout=30).raise_for_status()
+        requests.post(f"{c['push_base']}{name}/external",
+                      params={"success": "true" if status == "up" else "false", "error": msg[:250]},
+                      headers={"Authorization": f"Bearer {c['push_token']}"}, timeout=30).raise_for_status()
     except requests.RequestException as e:
-        print(f"push to Uptime Kuma failed: {e}", file=sys.stderr)
+        print(f"push to Gatus failed: {e}", file=sys.stderr)
 
 
 def summary(guests):
@@ -511,7 +514,7 @@ def night(now_flag):
     # The run record is only touched with the lock held, so two starts can't share an attempt.
     if not lock(600):
         msg = "night skipped: run.lock busy for 10 min"
-        push(c.get("result_url"), "down", msg)
+        push(c, "nightly-result", "down", msg)
         print(msg, file=sys.stderr)
         return 75
     day = start.strftime("%Y-%m-%d")
@@ -534,7 +537,7 @@ def night(now_flag):
             if held():
                 msg += "; still held: " + ", ".join(held())
         good = msg == "all deployed"
-        push(c.get("result_url"), "up" if good else "down", msg)
+        push(c, "nightly-result", "up" if good else "down", msg)
         print(f"{a['id']}: {msg}")
         return 0 if good else 1
 
@@ -671,9 +674,9 @@ def ran_check():
     rec = read_json(RUNS / f"{now():%Y-%m-%d}.json", {"attempts": []})
     a = rec["attempts"][-1] if rec["attempts"] else None
     if a and a.get("finished"):
-        push(c.get("ran_url"), "up", f"{a['id']} finished {a['finished'][11:16]}")
+        push(c, "nightly-ran", "up", f"{a['id']} finished {a['finished'][11:16]}")
         return 0
-    push(c.get("ran_url"), "down", "no nightly run today" if not a else f"{a['id']} didn't finish")
+    push(c, "nightly-ran", "down", "no nightly run today" if not a else f"{a['id']} didn't finish")
     return 1
 
 
@@ -754,7 +757,7 @@ def weekly():
         short.append("nights: " + ", ".join(d[5:] for d, _ in nights) + " (run weekly)")
     msg = "; ".join(short) or "nothing waiting"
     print("\n".join(lines) or "Nothing waiting.")
-    push(c.get("weekly_url"), "down" if short else "up", msg)
+    push(c, "weekly-todo", "down" if short else "up", msg)
     return 0
 
 

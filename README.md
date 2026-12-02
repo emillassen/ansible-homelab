@@ -32,17 +32,9 @@ ssh ansible-controller run migrate --check --limit mosquitto,mosquitto-old
 
 Run it after any `apply`, rebuild or Renovate merge, and whenever something seems off.
 
-`ansible-verify.timer` on `113` runs it every morning at 07:30 and pushes the result to Uptime Kuma: up, or down with the failing hosts in the message. If it is busy behind another `sync` or `run`, it waits up to half an hour. The output is in `journalctl -u ansible-verify` on `113`. To set it up:
+`ansible-verify.timer` on `113` runs it every morning at 07:30 and pushes the result to Gatus (`roles/gatus`), endpoint `Verify` in group `Ansible`: up, or down with the failing hosts in the Discord alert. It also goes down if nothing arrives for 25 hours. If it is busy behind another `sync` or `run`, it waits up to half an hour. The output is in `journalctl -u ansible-verify` on `113`.
 
-1. In Uptime Kuma, add a monitor of type Push named `Ansible verify`, heartbeat interval `90000` seconds (25 hours, so a missed night also alerts), retries `0`, with the Discord notification. Copy the token from the push URL: the part after `/api/push/` and before `?`.
-1. On the laptop, add it to the vault, then commit, push, sync and apply:
-
-   ```sh
-   .venv/bin/ansible-vault edit inventory/group_vars/all/vault.yml   # vault_kuma_verify_push_token: "<token>"
-   ssh ansible-controller run apply --limit ansible-controller
-   ```
-
-   Without the token, the controller role leaves the timer out.
+The controller's pushes all use one bearer token, `vault_gatus_push_token`, which the gatus role also gets. Without it, the controller role leaves the verify, nightly and weekly timers off. The monitors themselves are in `roles/gatus/defaults/main.yml`, so nothing is set up by hand in a UI.
 
 ## Nightly deploy
 
@@ -60,9 +52,9 @@ ssh ansible-controller run nightly --now             # a real run outside the wi
 ssh ansible-controller run weekly                    # what waits for you; pushes it too (below)
 ```
 
-Reports are in `/home/ansible/nightly/runs/<date>.md` on `113`, logs in `nightly/logs/`. Two Uptime Kuma push monitors alert in Discord: `Nightly result` (down with a summary when anything wasn't deployed) and `Nightly ran` (06:30; down if no run finished). To set them up, make both as for `Ansible verify` above (heartbeat interval `90000`), add `vault_kuma_nightly_result_push_token` and `vault_kuma_nightly_ran_push_token` to the vault, then `run apply --limit ansible-controller`. Without both, the timers stay off.
+Reports are in `/home/ansible/nightly/runs/<date>.md` on `113`, logs in `nightly/logs/`. Two Gatus push endpoints alert in Discord: `Nightly result` (down with a summary when anything wasn't deployed) and `Nightly ran` (06:30; down if no run finished). Both also go down if nothing arrives for 25 hours.
 
-On Sundays at 08:00, `ansible-weekly.timer` pushes what waits for you to a third monitor, `Weekly todo`: held guests, open PRs over a day old, updates under "Pending Approval" on Renovate's dashboard (#1), and the last 7 nights that didn't deploy everything (held guests aside). It is up when nothing waits and down with a short list when something does. `run weekly` prints the full list and pushes it too, so after fixing what it listed, run it to turn the monitor green. Days before the first nightly run on record don't count. To set it up, make a push monitor `Weekly todo` with heartbeat interval `691200` (8 days, so a missed Sunday also alerts), retries `0`, "Resend Notification if Down X times consecutively" `1` (so every Sunday with work alerts, not only the first) and the Discord notification, add `vault_kuma_weekly_push_token` to the vault, then `run apply --limit ansible-controller`. Without the token, the timer stays off.
+On Sundays at 08:00, `ansible-weekly.timer` pushes what waits for you to a third endpoint, `Weekly todo`: held guests, open PRs over a day old, updates under "Pending Approval" on Renovate's dashboard (#1), and the last 7 nights that didn't deploy everything (held guests aside). It is up when nothing waits and down with a short list when something does. `run weekly` prints the full list and pushes it too, so after fixing what it listed, run it to turn the endpoint green. Days before the first nightly run on record don't count. It alerts again every Sunday it is still down, not only the first, and goes down if nothing arrives for 8 days.
 
 ## Bootstrap
 
@@ -388,7 +380,7 @@ Every password, token and key that Ansible writes comes from the vault (`invento
 
 Add one with `.venv/bin/ansible-vault edit inventory/group_vars/all/vault.yml`; a random value comes from `openssl rand -base64 32 | tr -d '/+=' | cut -c1-32`. Then commit, push, sync and apply.
 
-Left with the app's data (PBS backups and `run migrate` bring them back), because the app writes and rewrites them itself: users and passwords inside an app's database (Uptime Kuma, Immich, Nextcloud, Jellyfin, Audiobookshelf, Grafana, AdGuard's `AdGuardHome.yaml`), WireGuard's `wg0.conf` (server key and peers), ESPHome's `secrets.yaml`, Linkding's `secretkey.txt` (losing it only signs everyone out) and Nextcloud AIO's own passwords.
+Left with the app's data (PBS backups and `run migrate` bring them back), because the app writes and rewrites them itself: users and passwords inside an app's database (Immich, Nextcloud, Jellyfin, Audiobookshelf, Grafana, AdGuard's `AdGuardHome.yaml`), WireGuard's `wg0.conf` (server key and peers), ESPHome's `secrets.yaml`, Linkding's `secretkey.txt` (losing it only signs everyone out) and Nextcloud AIO's own passwords.
 
 ## Rotate secrets
 
@@ -736,12 +728,12 @@ The backups are still on Holocron. Rebuild in this order:
 1. Nextcloud AIO updates itself daily at 05:00 on the beta channel, as upstream recommends, outside Renovate's delay and review.
 1. The repo is public: IPs, MACs and public keys are visible, and the vault files can be attacked offline. The vault password must be long and random.
 1. Python packages are pinned by version, not hash. Galaxy collections are not signature-checked.
-1. Caddy's Go and xcaddy downloads and the AdGuard Home download are checked against the checksums upstream publishes, fetched at apply time over HTTPS, not pinned in the repo. A compromised upstream release passes, and an outage blocks that apply. The other GitHub release downloads (WGDashboard, Uptime Kuma, Homepage, Zigbee2MQTT, MySpeed, BentoPDF) are trusted on HTTPS alone.
+1. Caddy's and Gatus's Go and xcaddy downloads and the AdGuard Home download are checked against the checksums upstream publishes, fetched at apply time over HTTPS, not pinned in the repo. A compromised upstream release passes, and an outage blocks that apply. The other GitHub downloads (the Gatus source, WGDashboard, Homepage, Zigbee2MQTT, MySpeed, BentoPDF) are trusted on HTTPS alone.
 1. A merged Renovate PR goes live at the next 04:30 deploy, breaking changes included. Minor, patch and digest updates merge without review; `lint` checks syntax and style, not whether the new version works.
 1. A nightly deploy that breaks a guest is held and alerted, not rolled back; the guest stays broken until you fix it. The report shows which commits it broke on, not why.
 1. OS updates have no automatic rollback. Last night's 23:30 backup, taken before the 01:00 updates, is the rollback; restore it by hand.
-1. If the Proxmox host is down, nothing alerts (Uptime Kuma runs on it). You notice the outage itself.
-1. Uptime Kuma (`124`) is the one guest allowed past the LAN's DNS block, to `9.9.9.9`, so its alerts still go out when AdGuard is down.
+1. If the Proxmox host is down, nothing alerts (Gatus runs on it). You notice the outage itself.
+1. Gatus (`124`) is the one guest allowed past the LAN's DNS block, to `9.9.9.9`, so its alerts still go out when AdGuard is down.
 1. Third-party apt repos (Docker, Jellyfin, NodeSource) can ship a major through unattended-upgrades, outside Renovate.
 1. Backups are on Holocron, in the same house, with no off-site copy. PBS doesn't encrypt them; Holocron's disk encryption covers stolen or discarded disks, not access to the running Holocron or the share.
 1. PBS doesn't hold the NFS-backed app data (Immich library, Nextcloud data, books) or Jellyfin's media; backing those up is Holocron's job.

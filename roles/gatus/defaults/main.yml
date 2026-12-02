@@ -1,0 +1,63 @@
+---
+# Built from source on the guest: Gatus publishes no binaries, only a container image.
+# renovate: datasource=github-releases depName=TwiN/gatus
+gatus_version: "5.38.0"
+# Gatus needs a newer Go than Debian 13 has. Checked against go.dev's published checksum.
+# renovate: datasource=golang-version depName=go
+gatus_go_version: "1.27.4"
+
+gatus_build_dir: /opt/gatus-build
+gatus_bin: /usr/local/bin/gatus
+gatus_config_dir: /etc/gatus
+# SQLite history (data.db). Copied by `run migrate`.
+gatus_data: /var/lib/gatus
+gatus_port: 8080
+
+# Alerts go to this Discord webhook.
+gatus_discord_webhook: "{{ vault_gatus_discord_webhook }}"
+# Bearer token for the controller's pushes (verify, nightly, weekly); the controller
+# role reads the same vault value.
+gatus_push_token: "{{ vault_gatus_push_token }}"
+
+# A second resolver that doesn't go through AdGuard, so alerts still reach Discord when
+# AdGuard is down. The gateway lets only this host reach it on port 53. "" turns it off.
+gatus_fallback_dns: 9.9.9.9
+
+# Checked every minute; down after 3 failures in a row, up again after 1 success.
+# Any status under 300 after redirects is up. insecure: skip the certificate check.
+gatus_endpoints:
+  - {group: Apps, name: Jellyfin, url: "http://192.168.1.115:8096"}
+  - {group: Apps, name: Immich, url: "http://192.168.1.111:2283"}
+  - {group: Apps, name: Nextcloud, url: "https://nextcloud.indud.io"}
+  - {group: Apps, name: Audiobookshelf, url: "http://192.168.1.116:13378"}
+  - {group: Apps, name: Paperless, url: "https://paperless.hjem.sh/dashboard"}
+  - {group: Apps, name: Miniflux, url: "http://192.168.1.114"}
+  - {group: Apps, name: Linkding, url: "http://192.168.1.114:9090"}
+  - {group: Apps, name: Change Detection, url: "http://192.168.1.112:5000"}
+  - {group: Apps, name: BentoPDF, url: "http://192.168.1.113:8080"}
+  - {group: Apps, name: Homepage, url: "http://192.168.1.108:3000"}
+  - {group: Apps, name: MeshMonitor, url: "http://192.168.1.201:8080"}
+  - {group: Home, name: Home Assistant, url: "http://192.168.1.104:8123"}
+  - {group: Home, name: Zigbee2MQTT, url: "http://192.168.1.106:8081"}
+  - {group: Home, name: ESPHome, url: "http://192.168.1.107:6052"}
+  - {group: Home, name: TubesZB, url: "http://192.168.1.21"}
+  - {group: Infrastructure, name: Proxmox, url: "https://192.168.1.100:8006", insecure: true}
+  - {group: Infrastructure, name: Proxmox Backup Server, url: "https://192.168.1.122:8007", insecure: true}
+  - {group: Infrastructure, name: Holocron, url: "https://192.168.1.30", insecure: true}
+  - {group: Infrastructure, name: Duplicacy, url: "http://192.168.1.30:3875"}
+  - {group: Infrastructure, name: AdGuard Home, url: "http://192.168.1.101"}
+  - {group: Infrastructure, name: WGDashboard, url: "http://192.168.1.102:10086"}
+  - {group: Infrastructure, name: Smokeping, url: "http://192.168.1.109/smokeping/smokeping.cgi"}
+  - {group: Infrastructure, name: MySpeed, url: "http://192.168.1.110:5216"}
+  - {group: Infrastructure, name: Grafana, url: "https://grafana.hjem.sh/"}
+  # Only Caddy may reach Loki's port, so this goes through it.
+  - {group: Infrastructure, name: Loki, url: "https://loki.hjem.sh/ready"}
+
+# Pushed by the controller to /api/v1/endpoints/ansible_<name>/external (lower case,
+# spaces as -). Down at once on a failed push, or when nothing arrives for `heartbeat`.
+gatus_push_endpoints:
+  - {name: Verify, heartbeat: 25h}
+  - {name: Nightly result, heartbeat: 25h}
+  - {name: Nightly ran, heartbeat: 25h}
+  # Alerts again every Sunday it is still down, not only the first.
+  - {name: Weekly todo, heartbeat: 192h, reminder: 24h}

@@ -1,0 +1,14 @@
+---
+# Stopping first flushes the SQLite WAL into data.db.
+- name: Stop Gatus on the old guest
+  ansible.builtin.service:
+    name: gatus
+    state: stopped
+
+- name: Export the data directory
+  ansible.builtin.include_role:
+    name: data_copy
+    tasks_from: dir_export
+  vars:
+    data_copy_name: gatus
+    data_copy_path: "{{ gatus_data }}"

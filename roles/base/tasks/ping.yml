@@ -1,5 +1,5 @@
 ---
-# Services that ping as their own user (Uptime Kuma, Homepage) need ICMP sockets, and an
+# Services that ping as their own user (Homepage) need ICMP sockets, and an
 # unprivileged container leaves ping_group_range at 65534 65534. Open it to every GID the
 # container maps; systemd's usual 0 2147483647 is rejected outside the GID map.
 - name: Allow unprivileged ping

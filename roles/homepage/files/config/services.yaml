@@ -127,8 +127,8 @@
         description: A Privacy First PDF Toolkit.
         icon: bentopdf
         ping: https://bentopdf.hjem.sh
-    - Uptime Kuma:
+    - Gatus:
         href: https://uptime.hjem.sh
-        description: A fancy self-hosted monitoring tool.
-        icon: uptime-kuma
+        description: Automated developer-oriented status page.
+        icon: gatus
         ping: https://uptime.hjem.sh

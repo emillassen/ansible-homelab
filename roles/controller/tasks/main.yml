@@ -109,13 +109,15 @@
     - src: nightly
       dest: ansible-nightly
 
-- name: Nightly verify to Uptime Kuma
-  when: controller_verify_push_token != ""
+- name: Nightly verify to Gatus
+  when: controller_push_token != ""
   block:
     # Root-only; systemd reads it before dropping to ansible.
-    - name: Write the push URL
+    - name: Write the push URL and token
       ansible.builtin.copy:
-        content: "KUMA_PUSH_URL={{ controller_verify_push_url }}\n"
+        content: |
+          PUSH_URL={{ controller_push_base }}verify/external
+          PUSH_TOKEN={{ controller_push_token }}
         dest: /etc/ansible-verify.env
         owner: root
         group: root
@@ -143,7 +145,7 @@
       when: not (ansible_check_mode and controller_verify_units is changed)
 
 - name: Remove the nightly verify without a token
-  when: controller_verify_push_token == ""
+  when: controller_push_token == ""
   block:
     - name: Look for the verify timer
       ansible.builtin.stat:
@@ -172,7 +174,7 @@
         daemon_reload: true
       when: controller_verify_removed is changed
 
-# The Proxmox token and the push URLs; readable by ansible like the vault password.
+# The Proxmox token and the push token; readable by ansible like the vault password.
 - name: Write the nightly deploy settings
   ansible.builtin.template:
     src: nightly.json.j2
@@ -197,12 +199,12 @@
     - ansible-weekly.timer
   register: controller_nightly_units
 
-# Off until both Kuma push tokens are in the vault.
+# Off until the push token is in the vault.
 - name: Start or stop the nightly deploy timers
   ansible.builtin.systemd_service:
     name: "{{ item }}"
-    enabled: "{{ controller_nightly_enabled | bool }}"
-    state: "{{ 'started' if controller_nightly_enabled | bool else 'stopped' }}"
+    enabled: "{{ controller_push_token != '' }}"
+    state: "{{ 'started' if controller_push_token != '' else 'stopped' }}"
     daemon_reload: "{{ controller_nightly_units is changed }}"
   loop:
     - ansible-nightly.timer
@@ -210,12 +212,12 @@
   # Check mode doesn't write the units, so on a first install there are no timers yet.
   when: not (ansible_check_mode and controller_nightly_units is changed)
 
-# Off until its Kuma push token is in the vault.
+# Off until the push token is in the vault.
 - name: Start or stop the weekly list timer
   ansible.builtin.systemd_service:
     name: ansible-weekly.timer
-    enabled: "{{ controller_weekly_push_token != '' }}"
-    state: "{{ 'started' if controller_weekly_push_token != '' else 'stopped' }}"
+    enabled: "{{ controller_push_token != '' }}"
+    state: "{{ 'started' if controller_push_token != '' else 'stopped' }}"
     daemon_reload: "{{ controller_nightly_units is changed }}"
   when: not (ansible_check_mode and controller_nightly_units is changed)
 

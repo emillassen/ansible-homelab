@@ -59,10 +59,11 @@
   roles:
     - myspeed
 
-- name: Uptime Kuma
+# Gatus, on the guest that ran Uptime Kuma (hence the host name).
+- name: Gatus
   hosts: managed:&uptime-kuma
   roles:
-    - uptime_kuma
+    - gatus
 
 - name: BentoPDF
   hosts: managed:&bentopdf

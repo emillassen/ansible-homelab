@@ -24,6 +24,16 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
        already in Christmas (23 folders, as two DR entries are pairs); new are Den Store
        Julefortælling and Selmas saga.
 
+1. [ ] Gatus replaces Uptime Kuma on `124` (branch `gatus`). Before merging: add
+       `vault_gatus_discord_webhook` and `vault_gatus_push_token` to the vault and remove
+       the four `vault_kuma_*_push_token`. Right after merging (not left to the nightly,
+       which would build at 1 GB and fail): `pct resize 124 rootfs 8G` in the Proxmox
+       shell, then `sync`, `run provision --limit uptime-kuma`, and `run apply --limit`
+       `uptime-kuma`, then `caddy`, `ansible-controller` and `homepage`. Check
+       https://uptime.hjem.sh and that a test alert reaches Discord (`run weekly`).
+1. [ ] A week after Gatus is live: delete `/opt/uptime-kuma` on `124` (Kuma's code and
+       `kuma.db` with the old history) and `apt purge nodejs npm` there.
+
 ## On hold (user's call)
 
 1. [ ] Remove the temporary keys (README "Temporary laptop key"). Kept on purpose: the
@@ -33,8 +43,11 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 
 ## Untested, watch when it happens
 
-1. Uptime Kuma's fallback DNS (`9.9.9.9`, UniFi rule for `.117`): not yet tested with
+1. Gatus's fallback DNS (`9.9.9.9`, UniFi rule for `.117`): not yet tested with
    AdGuard stopped or after a reboot.
+1. Gatus heartbeats: the 25 h / 8 day "nothing arrived" checks restart their clock when
+   Gatus restarts (an apply that changes its config), so a missed push right after one
+   alerts late. `Nightly ran` still pushes down on its own when no run finished.
 1. `data_copy` fixes after the migration: the next rebuild is their first real run.
 1. Renovate release dates (PR #68, 2026-12-02): Docker Hub hides tags past 1000, so
    Loki, its driver and Grafana now follow GitHub releases, and postgres is
@@ -56,16 +69,12 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
        up; unclear whether blocklist URLs sync; no Caddy in front of the console, each
        node needs its own cert; per-client rules need the Advanced Blocking app). Its
        recursive resolution is no reason to switch, see "Decided".
-1. Uptime Kuma → Gatus: monitors as YAML in the repo instead of in Kuma's database.
-       The verify/nightly/weekly push monitors become Gatus external endpoints; update the
-       scripts and README to match. Tidiness, not a fix: Kuma works.
 1. Alerts: Discord → something else. Candidates: Pushover (~$5 one-time per platform,
        runs off-site), self-hosted ntfy or Gotify, Signal (signal-cli-rest-api) or a
-       Telegram bot; Kuma supports all of them. A self-hosted one runs on the host it
-       watches, and iOS ntfy goes through ntfy.sh anyway. The work: add the notification
-       in Kuma, attach it to the four push monitors (Ansible verify, Nightly result,
-       Nightly ran, Weekly todo) and any others, update "Discord" in the README and the
-       comment in `roles/uptime_kuma/defaults/main.yml`. Research 2026-11-30: no
+       Telegram bot; Gatus supports all of them. A self-hosted one runs on the host it
+       watches, and iOS ntfy goes through ntfy.sh anyway. The work: swap the `custom`
+       provider in `roles/gatus/templates/config.yaml.j2` (keep `[RESULT_ERRORS]` in the
+       message) and the vault value, and update "Discord" in the READMEs. Research 2026-11-30: no
        webhook changes at Discord; the push is age verification (live 2026-09-23) and
        ads ahead of an IPO.
 
@@ -73,7 +82,7 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 
 - No outside dead-man alert for the Proxmox host: the user notices an outage.
 - Off-site backups live in the `homelab` repo, not here.
-- Homepage, Zigbee2MQTT, Uptime Kuma and MySpeed stay native on their LXCs, not Docker.
+- Homepage, Zigbee2MQTT, Gatus and MySpeed stay native on their LXCs, not Docker.
 - Home Assistant OS (VM `200`) stays outside Ansible; PBS is its restore path.
 - The migration code and the `legacy` groups stay, for rebuilds.
 - DNS forwards upstream over DoH/DoT, privacy first; no recursive resolution, as that

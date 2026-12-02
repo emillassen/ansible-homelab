@@ -11,7 +11,7 @@ ufw_allow:
     from: "{{ web_client_sources }}"
 ```
 
-`from` is one address or a list. `web_client_sources` (Caddy, Uptime Kuma, the admin laptop) is the usual one for a web UI; LAN clients reach it through Caddy.
+`from` is one address or a list. `web_client_sources` (Caddy, Gatus, the admin laptop) is the usual one for a web UI; LAN clients reach it through Caddy.
 
 On the Docker VMs only SSH is in UFW: Docker's published ports skip the INPUT chain, so they are limited by `docker_user_filter` instead (roles/docker_host).
 
