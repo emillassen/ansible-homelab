@@ -3,7 +3,8 @@
 Managed by Ansible (roles/drtv_dl). Each directory under DRTV_ROOT with a
 drtv-series.txt is a library. Adding a link appends it to one list; removing one
 comments its line out ("# removed <date>: <url>"), so nothing is lost. The daily
-drtv-dl run does the downloading; "Download now" starts that run early.
+drtv-dl run does the downloading; "Download now" starts that run early. "New library"
+makes a folder under DRTV_ROOT with an empty list (or adds a list to a folder that has none).
 
 Show titles, DR's show ID and brand, and whether DR still has a show come from DR's
 API and are cached in DRTV_CACHE, refreshed in the background. A show is only listed
@@ -34,6 +35,7 @@ API = ("https://production-cdn.dr-massive.com/api/page?device=web_browser"
        "&item_detail_expand=all&lang=da&max_list_prefetch=3&path=")
 URL_RE = re.compile(r"^https://www\.dr\.dk/drtv/(serie|saeson|program)/[\w-]+_\d+$")
 LINE_URL_RE = re.compile(r"^\s*(https://www\.dr\.dk/drtv/\S+)")
+LIBRARY_RE = re.compile(r"^\w[\w .-]{0,39}$")
 VIDEO_EXT = (".mp4", ".mkv", ".m4v", ".webm")
 REFRESH_SECONDS = 6 * 3600
 
@@ -328,6 +330,30 @@ def remove():
     return redirect(url_for("index", msg=f"Removed from {library}. Files already downloaded stay."))
 
 
+@app.post("/library")
+def new_library():
+    name = request.form.get("name", "").strip()
+    if not LIBRARY_RE.match(name) or name.endswith((".", " ")):
+        return redirect(url_for("index", msg="A library name is letters, digits, spaces, dots and dashes."))
+    with write_lock:
+        existing = libraries()
+        if name.casefold() in (lib.casefold() for lib in existing):
+            return redirect(url_for("index", msg=f"There's already a library called {name}."))
+        folder, path = os.path.join(ROOT, name), os.path.join(ROOT, name, LIST)
+        # New folders and lists get the owner and mode of an existing library, so the share's
+        # permissions (and Jellyfin's read access) match the others.
+        ref = os.path.join(ROOT, existing[0]) if existing else None
+        os.makedirs(folder, exist_ok=True)
+        with open(path, "x", encoding="utf-8") as f:
+            f.write(f"# {name}: one DRTV link per line, managed from drtv-web.\n")
+        if ref:
+            for new, old in ((folder, ref), (path, os.path.join(ref, LIST))):
+                st = os.stat(old)
+                os.chown(new, st.st_uid, st.st_gid)
+                os.chmod(new, st.st_mode & 0o7777)
+    return redirect(url_for("index", msg=f"Made the library {name}. Add links to it from Check."))
+
+
 @app.post("/run")
 def run():
     subprocess.run(["systemctl", "start", "--no-block", UNIT], check=False)
@@ -392,7 +418,11 @@ PAGE = "<!doctype html><title>DRTV downloads</title>" + STYLE + """
 </tr>{% endfor %}
 </table></section>
 {% endfor %}
-<form method="post" action="/refresh" class="row muted" style="margin-top:1rem">
+<form method="post" action="/library" class="row muted" style="margin-top:1rem">
+  <label for="name">New library</label><input id="name" name="name" required maxlength="40"
+    pattern="\\w[\\w .\\-]*" style="padding:.35rem;font:inherit;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px">
+  <button>Make</button></form>
+<form method="post" action="/refresh" class="row muted" style="margin-top:.5rem">
   DR checked {{ refreshed | default(0) | int | timestamp }}. <button>Check now</button></form>
 """
 
