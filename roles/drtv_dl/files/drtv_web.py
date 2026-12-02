@@ -36,7 +36,7 @@ VIDEO_EXT = (".mp4", ".mkv", ".m4v", ".webm")
 REFRESH_SECONDS = 6 * 3600
 
 app = Flask(__name__)
-write_lock = threading.Lock()
+write_lock = threading.RLock()  # re-entered by add(), around its duplicate check
 cache_lock = threading.Lock()
 cache = {"shows": {}, "folders": {}, "refreshed": 0}
 
@@ -268,9 +268,11 @@ def add():
     library = request.form.get("library", "")
     if not url or library not in libraries():
         abort(400)
-    if url in all_urls():
-        return redirect(url_for("index", msg="Already listed."))
-    rewrite(library, lambda lines: lines + [url])
+    # One lock across the check and the write, so two adds of a link can't both get in.
+    with write_lock:
+        if url in all_urls():
+            return redirect(url_for("index", msg="Already listed."))
+        rewrite(library, lambda lines: lines + [url])
     threading.Thread(target=refresh, args=([url],), daemon=True).start()
     return redirect(url_for("index", msg=f"Added to {library}. It downloads at the next run."))
 

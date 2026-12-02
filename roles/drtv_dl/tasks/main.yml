@@ -32,8 +32,8 @@
     mode: "0644"
   loop: "{{ drtv_dl_build_files }}"
 
-# The stamp is written only after a build succeeds, so a build that failed halfway is
-# tried again on the next apply, not left patched by half.
+# The stamp is removed before a build and written only after one succeeds, so a build
+# that failed is tried again on every apply until one works (even after a revert).
 - name: Read what yt-dlp was last built from
   ansible.builtin.command:
     cmd: cat {{ drtv_dl_home }}/.built-from
@@ -47,6 +47,7 @@
   ansible.builtin.shell:
     cmd: |
       set -euo pipefail
+      rm -f .built-from
       rm -rf {{ drtv_dl_venv }}
       python3 -m venv {{ drtv_dl_venv }}
       {{ drtv_dl_venv }}/bin/pip install --quiet --disable-pip-version-check -r requirements.txt
