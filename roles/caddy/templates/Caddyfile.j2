@@ -74,6 +74,11 @@ esphome.hjem.sh {
 	reverse_proxy 192.168.1.107:6052
 }
 
+gatus.hjem.sh {
+	import lan_only
+	reverse_proxy 192.168.1.117:8080
+}
+
 grafana.hjem.sh {
 	import lan_only
 	reverse_proxy 192.168.1.118:3000
@@ -198,11 +203,6 @@ smokeping.hjem.sh {
 	# behind the proxy answers with an http:// Location.
 	redir / /smokeping/smokeping.cgi
 	reverse_proxy 192.168.1.109:80
-}
-
-uptime.hjem.sh {
-	import lan_only
-	reverse_proxy 192.168.1.117:8080
 }
 
 wgd.hjem.sh {

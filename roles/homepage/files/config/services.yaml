@@ -128,7 +128,7 @@
         icon: bentopdf
         ping: https://bentopdf.hjem.sh
     - Gatus:
-        href: https://uptime.hjem.sh
+        href: https://gatus.hjem.sh
         description: Automated developer-oriented status page.
         icon: gatus
-        ping: https://uptime.hjem.sh
+        ping: https://gatus.hjem.sh
