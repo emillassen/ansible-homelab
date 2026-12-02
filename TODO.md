@@ -30,7 +30,7 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 1. [ ] Discord → Pushover, the rest (Gatus, healthchecks.io, Unraid and ARM done
        2026-12-02, PR #77; every Discord webhook deleted):
        - Home Assistant: done 2026-12-02. No automation calls the removed Discord bot;
-         water leak and critical sensors offline are priority 1 (high), the rest 0. The
+         water leak is priority 2 (emergency), critical sensors offline 1, the rest 0. The
          dehumidifier's dead-humidity-sensor report was dropped. Old configs in the notes
          archive (`ha-automations-before-pushover-2026-12-02/`).
        - changedetection.io: password cleared 2026-12-02 (it was rejected; backup
