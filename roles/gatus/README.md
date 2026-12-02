@@ -1,6 +1,6 @@
 # gatus
 
-[Gatus](https://github.com/TwiN/gatus) checks the homelab every minute and alerts in Discord. It replaced Uptime Kuma on `124` in December 2026, so the monitors are YAML in this repo instead of rows in a database.
+[Gatus](https://github.com/TwiN/gatus) checks the homelab every minute and alerts through Pushover. It replaced Uptime Kuma on `124` in December 2026, so the monitors are YAML in this repo instead of rows in a database.
 
 ## Monitors
 
@@ -11,15 +11,16 @@
 
   The pushed message goes into the alert's JSON with only quotes escaped, so `scripts/nightly` flattens it to one line without backslashes. Keep messages that way.
 
-Alerts post straight to the Discord webhook as a custom request, not through Gatus's Discord provider, which leaves out the pushed message (failing hosts, held guests, open PRs). They read `🔴 Down: **Name** <message>` and `🟢 Up: **Name**`.
+Alerts post straight to Pushover's API as a custom request, not through Gatus's Pushover provider, which leaves out the pushed message (failing hosts, held guests, open PRs). They read `🔴 Down: Name <message>` and `🟢 Up: Name`, in plain text (no `html=1`, which would mangle a message with `<` or `&`). Pushover cuts messages at 1,024 characters; pushed messages are at most 250. Discord was replaced in December 2026 (age verification and ads); ntfy lost on iPhone reliability and has no iOS critical alerts.
 
 The dashboard has no login; it is read-only and only reachable on the LAN through Caddy (`gatus.hjem.sh`). Pushes need the bearer token.
 
 ## Secrets
 
-Both come from the vault, written to `/etc/gatus/env` (root, 0600) and read into the config from the environment:
+All three come from the vault, written to `/etc/gatus/env` (root, 0600) and read into the config from the environment:
 
-- `vault_gatus_discord_webhook`: the Discord webhook URL.
+- `vault_gatus_pushover_token`: the API token of a Pushover application (pushover.net → Create an Application, named Gatus).
+- `vault_gatus_pushover_user`: your Pushover user key, from the pushover.net dashboard.
 - `vault_gatus_push_token`: the token the controller sends on every push; any random string (`openssl rand -base64 32 | tr -d '/+=' | cut -c1-32`).
 
 ## Build

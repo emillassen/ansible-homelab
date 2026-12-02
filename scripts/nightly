@@ -377,8 +377,8 @@ def push(c, name, status, msg):
     """Report to the Gatus external endpoint `ansible_<name>` (roles/gatus)."""
     if not c.get("push_token"):
         return
-    # Gatus puts the message into the Discord JSON escaping only quotes, so a newline or a
-    # backslash (sync's stderr, a crash repr) would make Discord drop the alert.
+    # Gatus puts the message into the Pushover JSON escaping only quotes, so a newline or a
+    # backslash (sync's stderr, a crash repr) would make Pushover reject the alert.
     msg = " ".join(msg.split()).replace("\\", "/")
     try:
         requests.post(f"{c['push_base']}{name}/external",

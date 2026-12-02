@@ -27,6 +27,13 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
        already in Christmas (23 folders, as two DR entries are pairs); new are Den Store
        Julefortælling and Selmas saga.
 
+1. [ ] Gatus alerts: Discord → Pushover (research 2026-12-02: Reddit switchers go ntfy →
+       Pushover over iPhone delivery; ntfy has no iOS critical alerts). After merge
+       (the PR carries `vault_gatus_pushover_token` and `vault_gatus_pushover_user`):
+       apply `--limit uptime-kuma`, stop BentoPDF for 4 minutes and check Down and Up
+       arrive. Then drop
+       `vault_gatus_discord_webhook` from the vault and delete the Discord webhook.
+
 ## On hold (user's call)
 
 1. [ ] Remove the temporary keys (README "Temporary laptop key"). Kept on purpose: the
@@ -60,14 +67,6 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
        up; unclear whether blocklist URLs sync; no Caddy in front of the console, each
        node needs its own cert; per-client rules need the Advanced Blocking app). Its
        recursive resolution is no reason to switch, see "Decided".
-1. Alerts: Discord → something else. Candidates: Pushover (~$5 one-time per platform,
-       runs off-site), self-hosted ntfy or Gotify, Signal (signal-cli-rest-api) or a
-       Telegram bot; Gatus supports all of them. A self-hosted one runs on the host it
-       watches, and iOS ntfy goes through ntfy.sh anyway. The work: swap the `custom`
-       provider in `roles/gatus/templates/config.yaml.j2` (keep `[RESULT_ERRORS]` in the
-       message) and the vault value, and update "Discord" in the READMEs. Research 2026-11-30: no
-       webhook changes at Discord; the push is age verification (live 2026-09-23) and
-       ads ahead of an IPO.
 
 ## Decided, don't re-suggest
 
