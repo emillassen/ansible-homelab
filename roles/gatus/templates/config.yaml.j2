@@ -36,7 +36,9 @@ endpoints:
     client:
       insecure: true
 {% endif %}
+    # A failed connection has status 0, which passes "< 300" on its own.
     conditions:
+      - "[CONNECTED] == true"
       - "[STATUS] < 300"
     alerts:
       - type: custom

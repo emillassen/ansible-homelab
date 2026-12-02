@@ -24,7 +24,8 @@ gatus_push_token: "{{ vault_gatus_push_token }}"
 gatus_fallback_dns: 9.9.9.9
 
 # Checked every minute; down after 3 failures in a row, up again after 1 success.
-# Any status under 300 after redirects is up. insecure: skip the certificate check.
+# Up is a connection and any status under 300 after redirects. insecure: skip the
+# certificate check.
 gatus_endpoints:
   - {group: Apps, name: Jellyfin, url: "http://192.168.1.115:8096"}
   - {group: Apps, name: Immich, url: "http://192.168.1.111:2283"}
@@ -34,7 +35,7 @@ gatus_endpoints:
   - {group: Apps, name: Miniflux, url: "http://192.168.1.114"}
   - {group: Apps, name: Linkding, url: "http://192.168.1.114:9090"}
   - {group: Apps, name: Change Detection, url: "http://192.168.1.112:5000"}
-  - {group: Apps, name: BentoPDF, url: "http://192.168.1.113:8080"}
+  - {group: Apps, name: BentoPDF, url: "http://192.168.1.113:8080", insecure: true}
   - {group: Apps, name: Homepage, url: "http://192.168.1.108:3000"}
   - {group: Apps, name: MeshMonitor, url: "http://192.168.1.201:8080"}
   - {group: Home, name: Home Assistant, url: "http://192.168.1.104:8123"}
