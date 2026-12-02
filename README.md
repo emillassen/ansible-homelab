@@ -54,7 +54,7 @@ ssh ansible-controller run weekly                    # what waits for you; pushe
 
 Reports are in `/home/ansible/nightly/runs/<date>.md` on `113`, logs in `nightly/logs/`. Two Gatus push endpoints alert in Discord: `Nightly result` (down with a summary when anything wasn't deployed) and `Nightly ran` (06:30; down if no run finished). Both also go down if nothing arrives for 25 hours.
 
-On Sundays at 08:00, `ansible-weekly.timer` pushes what waits for you to a third endpoint, `Weekly todo`: held guests, open PRs over a day old, updates under "Pending Approval" on Renovate's dashboard (#1), and the last 7 nights that didn't deploy everything (held guests aside). It is up when nothing waits and down with a short list when something does. `run weekly` prints the full list and pushes it too, so after fixing what it listed, run it to turn the endpoint green. Days before the first nightly run on record don't count. It alerts again every Sunday it is still down, not only the first, and goes down if nothing arrives for 8 days.
+On Sundays at 08:00, `ansible-weekly.timer` pushes what waits for you to a third endpoint, `Weekly todo`: held guests, open PRs over a day old, updates under "Pending Approval" on Renovate's dashboard (#1), and the last 7 nights that didn't deploy everything (held guests aside). It is up when nothing waits and down with a short list when something does. `run weekly` prints the full list and pushes it too, so after fixing what it listed, run it to turn the endpoint green. Days before the first nightly run on record don't count. Every down push alerts, not only the first, and it goes down if nothing arrives for 8 days (checked once per 8 days, see `roles/gatus/README.md`).
 
 ## Bootstrap
 

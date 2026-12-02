@@ -30,6 +30,8 @@
   vars:
     gatus_spec: "gatus {{ gatus_version }}\ngo {{ gatus_go_version }}\n"
 
+# Unpacked on every build, not skipped when a file is already there, so an interrupted
+# unpack can't leave a half tree that every later build fails on.
 - name: Build Gatus
   when: gatus_build
   block:
@@ -71,7 +73,6 @@
         dest: "{{ gatus_build_dir }}/go-{{ gatus_go_version }}"
         remote_src: true
         extra_opts: [--strip-components=1]
-        creates: "{{ gatus_build_dir }}/go-{{ gatus_go_version }}/bin/go"
       when: not ansible_check_mode
 
     - name: Unpack the source of Gatus {{ gatus_version }}
@@ -80,7 +81,6 @@
         dest: "{{ gatus_build_dir }}/gatus-{{ gatus_version }}"
         remote_src: true
         extra_opts: [--strip-components=1]
-        creates: "{{ gatus_build_dir }}/gatus-{{ gatus_version }}/go.mod"
       when: not ansible_check_mode
 
     # Static, like upstream's image: SQLite is the pure-Go driver.
