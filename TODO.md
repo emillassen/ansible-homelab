@@ -55,8 +55,6 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 
 ## Optional, not started
 
-1. drtv-web (https://drtv.hjem.sh, on `126`): search DR's catalogue from the page, if
-       pasting links is a pain.
 1. Auto rollback (CI/CD phase 3, `cicd-plan-v4.md` in the notes archive "Auto rollback").
 1. Hermes `207` access: set `hermes_ssh_key` (README "Hermes `207`").
 1. Second DNS resolver, only if AdGuard outages actually bite. Smallest: a second AdGuard
