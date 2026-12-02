@@ -1,0 +1,389 @@
+"""drtv-web: add and remove DRTV shows in drtv-dl's lists from a browser.
+
+Managed by Ansible (roles/drtv_dl). Each directory under DRTV_ROOT with a
+drtv-series.txt is a library. Adding a link appends it to one list; removing one
+comments its line out ("# removed <date>: <url>"), so nothing is lost. The daily
+drtv-dl run does the downloading; "Download now" starts that run early.
+
+Show titles, DR's brand and whether DR still has a show come from DR's API and are
+cached in DRTV_CACHE, refreshed in the background.
+"""
+
+import datetime
+import json
+import os
+import re
+import subprocess
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from flask import Flask, abort, redirect, render_template_string, request, url_for
+
+ROOT = os.environ.get("DRTV_ROOT", "/mnt/drtv")
+CACHE = os.environ.get("DRTV_CACHE", "/var/cache/drtv-web/cache.json")
+FILM_LIBRARY = os.environ.get("DRTV_FILM_LIBRARY", "Film")
+UNIT = "drtv-dl.service"
+LIST = "drtv-series.txt"
+API = ("https://production-cdn.dr-massive.com/api/page?device=web_browser"
+       "&item_detail_expand=all&lang=da&max_list_prefetch=3&path=")
+URL_RE = re.compile(r"^https://www\.dr\.dk/drtv/(serie|saeson|program)/[\w-]+_\d+$")
+LINE_URL_RE = re.compile(r"^\s*(https://www\.dr\.dk/drtv/\S+)")
+VIDEO_EXT = (".mp4", ".mkv", ".m4v", ".webm")
+REFRESH_SECONDS = 6 * 3600
+
+app = Flask(__name__)
+write_lock = threading.RLock()  # re-entered by add(), around its duplicate check
+cache_lock = threading.Lock()
+cache = {"shows": {}, "folders": {}, "refreshed": 0}
+
+
+# ---- lists -----------------------------------------------------------------
+
+def libraries():
+    try:
+        names = sorted(os.listdir(ROOT))
+    except OSError:
+        return []
+    return [n for n in names if os.path.isfile(os.path.join(ROOT, n, LIST))]
+
+
+def list_path(library):
+    if library not in libraries():
+        abort(404)
+    return os.path.join(ROOT, library, LIST)
+
+
+def read_urls(library):
+    with open(list_path(library), encoding="utf-8") as f:
+        return [m.group(1) for line in f if (m := LINE_URL_RE.match(line))]
+
+
+def all_urls():
+    return {url: lib for lib in libraries() for url in read_urls(lib)}
+
+
+def rewrite(library, change):
+    """Apply change(lines) -> lines to a list: one writer at a time (a single process), and
+    a temp file renamed into place, so drtv-dl never reads half a list."""
+    path = list_path(library)
+    with write_lock:
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        new = change(lines)
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".drtv-series.")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write("\n".join(new) + "\n")
+            os.chmod(tmp, os.stat(path).st_mode & 0o777)
+            os.replace(tmp, path)
+        except BaseException:
+            os.unlink(tmp)
+            raise
+
+
+def normalise(url):
+    url = url.strip()
+    parts = urllib.parse.urlsplit(url)
+    url = urllib.parse.urlunsplit(("https", "www.dr.dk", parts.path.rstrip("/"), "", ""))
+    return url if URL_RE.match(url) else None
+
+
+# ---- DR --------------------------------------------------------------------
+
+def lookup(url):
+    """Title, DR's brand and whether DR still has the show; None on a network error."""
+    path = urllib.parse.urlsplit(url).path.removeprefix("/drtv")
+    req = urllib.request.Request(API + urllib.parse.quote(path), headers={"User-Agent": "drtv-web"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            data = json.load(r)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return {"gone": True, "title": None, "brand": None, "audience": None}
+        return None
+    except (OSError, ValueError):
+        return None
+    entries = data.get("entries") or []
+    item = (entries[0].get("item") if entries else None) or {}
+    if not item:
+        return {"gone": True, "title": None, "brand": None, "audience": None}
+    show = item.get("show") or item
+    fields = show.get("customFields") or item.get("customFields") or {}
+    return {
+        "gone": False,
+        "title": show.get("title") or item.get("title"),
+        "brand": fields.get("PrimaryContentUniverse"),
+        "audience": fields.get("TargetAudience"),
+    }
+
+
+def suggest(url, brand):
+    libs = libraries()
+    if "/drtv/program/" in url:
+        return FILM_LIBRARY if FILM_LIBRARY in libs else None
+    if brand:
+        return next((lib for lib in libs if lib.casefold() == brand.casefold()), None)
+    return None
+
+
+# ---- cache -----------------------------------------------------------------
+
+def key(title):
+    return re.sub(r"[\W_]+", "", (title or "").casefold())
+
+
+def count_folders():
+    """Video files per top-level folder of each library, keyed by normalised name."""
+    folders = {}
+    for lib in libraries():
+        counts = {}
+        with os.scandir(os.path.join(ROOT, lib)) as it:
+            for d in it:
+                if d.is_dir() and not d.name.startswith("."):
+                    n = sum(1 for _, _, files in os.walk(d.path)
+                            for f in files if f.lower().endswith(VIDEO_EXT))
+                    counts[key(re.sub(r"\s*\(\d{4}\)$", "", d.name))] = n
+        folders[lib] = counts
+    return folders
+
+
+def load_cache():
+    try:
+        with open(CACHE, encoding="utf-8") as f:
+            cache.update(json.load(f))
+    except (OSError, ValueError):
+        pass
+
+
+def save_cache():
+    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+    tmp = CACHE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cache, f)
+    os.replace(tmp, CACHE)
+
+
+def refresh(urls=None):
+    """Look up the given URLs (or all) at DR and recount the folders."""
+    targets = urls if urls is not None else list(all_urls())
+    for url in targets:
+        info = lookup(url)
+        if info is not None:
+            with cache_lock:
+                cache["shows"][url] = info | {"checked": int(time.time())}
+        time.sleep(0.3)
+    folders = count_folders()
+    with cache_lock:
+        cache["folders"] = folders
+        if urls is None:
+            cache["refreshed"] = int(time.time())
+        save_cache()
+
+
+def refresher():
+    while True:
+        try:
+            refresh()
+        except Exception as e:  # keep the thread alive; the next round tries again
+            print(f"drtv-web: refresh failed: {e}", flush=True)
+        time.sleep(REFRESH_SECONDS)
+
+
+# ---- the run ---------------------------------------------------------------
+
+def run_state():
+    props = subprocess.run(
+        ["systemctl", "show", UNIT, "-p", "ActiveState,Result,InvocationID,ExecMainStartTimestamp"],
+        capture_output=True, text=True, check=False).stdout
+    state = dict(line.split("=", 1) for line in props.splitlines() if "=" in line)
+    summary = []
+    if state.get("InvocationID"):
+        log = subprocess.run(
+            ["journalctl", f"_SYSTEMD_INVOCATION_ID={state['InvocationID']}", "-o", "cat", "--no-pager"],
+            capture_output=True, text=True, check=False).stdout
+        keep = re.compile(r"^drtv-dl-all:|videos were already on disk|downloaded \d+ file|warning|ERROR|failed")
+        summary = [line.replace(ROOT + "/", "") for line in log.splitlines() if keep.search(line)]
+    return state, summary[-40:]
+
+
+# ---- pages -----------------------------------------------------------------
+
+@app.before_request
+def same_origin():
+    # The UI has no login (Caddy keeps it to the LAN), so a POST must come from its own page.
+    if request.method == "POST":
+        origin = request.headers.get("Origin") or request.headers.get("Referer", "")
+        if urllib.parse.urlsplit(origin).netloc != request.host:
+            abort(403)
+
+
+@app.get("/healthz")
+def healthz():
+    return ("ok\n", 200) if libraries() else ("no libraries under " + ROOT + "\n", 503)
+
+
+@app.get("/")
+def index():
+    with cache_lock:
+        shows, folders, refreshed = dict(cache["shows"]), dict(cache["folders"]), cache["refreshed"]
+    libs = []
+    for lib in libraries():
+        rows = []
+        for url in read_urls(lib):
+            info = shows.get(url, {})
+            title = info.get("title") or url.rsplit("/", 1)[-1]
+            rows.append({"url": url, "title": title, "gone": info.get("gone", False),
+                         "known": bool(info), "videos": folders.get(lib, {}).get(key(info.get("title")))})
+        rows.sort(key=lambda r: r["title"].casefold())
+        libs.append({"name": lib, "rows": rows})
+    state, summary = run_state()
+    return render_template_string(PAGE, libs=libs, state=state, summary=summary,
+                                  refreshed=refreshed, msg=request.args.get("msg"))
+
+
+@app.post("/check")
+def check():
+    url = normalise(request.form.get("url", ""))
+    if not url:
+        return redirect(url_for("index", msg="That isn't a DRTV link to a series, season or film."))
+    existing = all_urls()
+    if url in existing:
+        return redirect(url_for("index", msg=f"Already in {existing[url]}."))
+    info = lookup(url)
+    if info is None:
+        return redirect(url_for("index", msg="DR didn't answer; try again in a minute."))
+    if info["gone"]:
+        return redirect(url_for("index", msg="DR doesn't have that link (404)."))
+    return render_template_string(CONFIRM, url=url, info=info, libs=libraries(),
+                                  suggested=suggest(url, info["brand"]))
+
+
+@app.post("/add")
+def add():
+    url = normalise(request.form.get("url", ""))
+    library = request.form.get("library", "")
+    if not url or library not in libraries():
+        abort(400)
+    # One lock across the check and the write, so two adds of a link can't both get in.
+    with write_lock:
+        if url in all_urls():
+            return redirect(url_for("index", msg="Already listed."))
+        rewrite(library, lambda lines: lines + [url])
+    threading.Thread(target=refresh, args=([url],), daemon=True).start()
+    return redirect(url_for("index", msg=f"Added to {library}. It downloads at the next run."))
+
+
+@app.post("/remove")
+def remove():
+    url, library = request.form.get("url", ""), request.form.get("library", "")
+    today = datetime.date.today().isoformat()
+
+    def change(lines):
+        out = []
+        for line in lines:
+            m = LINE_URL_RE.match(line)
+            out.append(f"# removed {today}: {line.strip()}" if m and m.group(1) == url else line)
+        return out
+
+    rewrite(library, change)
+    return redirect(url_for("index", msg=f"Removed from {library}. Files already downloaded stay."))
+
+
+@app.post("/run")
+def run():
+    subprocess.run(["systemctl", "start", "--no-block", UNIT], check=False)
+    return redirect(url_for("index", msg="Download started."))
+
+
+@app.post("/refresh")
+def refresh_now():
+    threading.Thread(target=refresh, daemon=True).start()
+    return redirect(url_for("index", msg="Checking every show at DR; reload in a minute."))
+
+
+STYLE = """
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { --bg:#fafaf9; --fg:#1c1917; --muted:#78716c; --line:#e7e5e4; --card:#fff; --accent:#2563eb; --bad:#b91c1c; --ok:#15803d; }
+@media (prefers-color-scheme: dark) { :root { --bg:#1c1917; --fg:#f5f5f4; --muted:#a8a29e; --line:#44403c; --card:#292524; --accent:#60a5fa; --bad:#f87171; --ok:#4ade80; } }
+body { margin:0 auto; max-width:56rem; padding:1rem; background:var(--bg); color:var(--fg); font:15px/1.45 system-ui, sans-serif; }
+h1 { font-size:1.3rem; } h2 { font-size:1.05rem; margin:1.5rem 0 .4rem; }
+section, form.card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:.8rem 1rem; margin:.8rem 0; }
+table { width:100%; border-collapse:collapse; } td { padding:.3rem .2rem; border-top:1px solid var(--line); vertical-align:middle; }
+tr:first-child td { border-top:0; } td.n { text-align:right; color:var(--muted); white-space:nowrap; } td.b { width:1%; }
+a { color:var(--accent); } .muted { color:var(--muted); } .bad { color:var(--bad); } .ok { color:var(--ok); }
+input[type=url] { flex:1; min-width:12rem; box-sizing:border-box; padding:.5rem; font:inherit; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; }
+button, select { font:inherit; padding:.35rem .7rem; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--fg); cursor:pointer; }
+button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+.row { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; } .msg { padding:.5rem .8rem; border-left:3px solid var(--accent); background:var(--card); }
+pre { white-space:pre-wrap; font-size:.85rem; margin:.4rem 0 0; }
+</style>
+"""
+
+PAGE = "<!doctype html><title>DRTV downloads</title>" + STYLE + """
+<h1>DRTV downloads</h1>
+{% if msg %}<p class="msg">{{ msg }}</p>{% endif %}
+<form class="card" method="post" action="/check">
+  <label for="url">Add a show or film: paste its DRTV link</label>
+  <div class="row" style="margin-top:.4rem"><input id="url" name="url" type="url" required
+    placeholder="https://www.dr.dk/drtv/serie/..."><button class="primary">Check</button></div>
+</form>
+<section>
+  <div class="row" style="justify-content:space-between">
+    <div>Last run:
+      {% if state.get('ActiveState') == 'activating' %}<b>running now</b>
+      {% elif state.get('ExecMainStartTimestamp') %}{{ state['ExecMainStartTimestamp'] }},
+        <b class="{{ 'ok' if state.get('Result') == 'success' else 'bad' }}">{{ state.get('Result') }}</b>
+      {% else %}none yet{% endif %}
+      <span class="muted">· daily at 10:00</span></div>
+    <form method="post" action="/run"><button {{ 'disabled' if state.get('ActiveState') == 'activating' }}>Download now</button></form>
+  </div>
+  {% if summary %}<details><summary class="muted">Run log</summary><pre>{{ summary | join('\n') }}</pre></details>{% endif %}
+</section>
+{% for lib in libs %}
+<h2>{{ lib.name }} <span class="muted">({{ lib.rows | length }})</span></h2>
+<section><table>
+{% for r in lib.rows %}<tr>
+  <td><a href="{{ r.url }}" target="_blank" rel="noopener">{{ r.title }}</a>
+    {% if r.gone %} <span class="bad">· gone from DR</span>{% elif not r.known %} <span class="muted">· not checked yet</span>{% endif %}</td>
+  <td class="n">{% if r.videos is not none %}{{ r.videos }} on disk{% endif %}</td>
+  <td class="b"><form method="post" action="/remove" onsubmit='return confirm({{ ("Remove " ~ r.title ~ " from " ~ lib.name ~ "? Downloaded files stay.") | tojson }})'>
+    <input type="hidden" name="url" value="{{ r.url }}"><input type="hidden" name="library" value="{{ lib.name }}">
+    <button>Remove</button></form></td>
+</tr>{% endfor %}
+</table></section>
+{% endfor %}
+<form method="post" action="/refresh" class="row muted" style="margin-top:1rem">
+  DR checked {{ refreshed | default(0) | int | timestamp }}. <button>Check now</button></form>
+"""
+
+CONFIRM = "<!doctype html><title>Add to DRTV downloads</title>" + STYLE + """
+<h1>Add {{ info.title }}</h1>
+<form class="card" method="post" action="/add">
+  <p><a href="{{ url }}" target="_blank" rel="noopener">{{ url }}</a><br>
+  <span class="muted">DR brand: {{ info.brand or 'none' }} · audience: {{ info.audience or 'not given' }}</span></p>
+  <div class="row"><label for="library">Library</label>
+  <select id="library" name="library" required>
+    {% if not suggested %}<option value="" selected disabled>Choose…</option>{% endif %}
+    {% for lib in libs %}<option {{ 'selected' if lib == suggested }}>{{ lib }}</option>{% endfor %}
+  </select>
+  <input type="hidden" name="url" value="{{ url }}">
+  <button class="primary">Add</button> <a href="/">Cancel</a></div>
+  {% if suggested %}<p class="muted">Suggested from DR's brand{{ ' (films go to ' ~ suggested ~ ')' if '/program/' in url }}.</p>{% endif %}
+</form>
+"""
+
+
+@app.template_filter("timestamp")
+def timestamp(ts):
+    if not ts:
+        return "not yet"
+    return datetime.datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M")
+
+
+load_cache()
+threading.Thread(target=refresher, daemon=True).start()

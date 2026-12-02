@@ -11,13 +11,23 @@ systemctl start --no-block drtv-dl   # run now
 
 The script stays installed for runs by hand, for example `drtv-dl -n -d /mnt/drtv/<library>` to list what's missing.
 
+## drtv-web
+
+https://drtv.hjem.sh (LAN only, no login) lists the shows in each library, with DR's title, the episodes on disk and whether DR still has the show, and adds and removes them:
+
+- **Add:** paste a DRTV series, season or film link. The page checks it at DR, refuses a dead or duplicate link, and suggests a library: films go to Film, and a series goes to the library named after its DR brand (`PrimaryContentUniverse`: Minisjang, Ramasjang, Ultra, DRTV). The suggestion can be changed before adding.
+- **Remove:** comments the line out as `# removed <date>: <url>`; downloaded files stay. A show DR has dropped is marked "gone from DR". Remove it, or the daily run fails on its 404.
+- **Download now:** starts `drtv-dl.service` early. The last run's result and log are on the page.
+
+`files/drtv_web.py` is one Flask file under gunicorn, both from Debian. It runs as root, like drtv-dl, so lists it rewrites on the share are owned as before; its systemd sandbox can write only to the libraries and its cache. A rewrite goes to a temp file renamed into place, so a run never reads half a list. DR titles and brands are cached in `/var/cache/drtv-web` and checked every 6 hours. POSTs must come from the page itself, as there is no login.
+
 ## Two copies
 
 The laptop keeps its own drtv-dl in nix-conf (`pkgs/drtv-dl`), with the tests (`tests/cases/drtv-dl`). `files/drtv-dl.sh` and the two patches here are copies of nix-conf's at commit `4df1fe5`. Change the script in nix-conf, run its tests there, then copy the three files here unchanged. On the laptop Nix wraps the script in strict mode and its PATH; here the "Install drtv-dl" task does the same.
 
 ## yt-dlp
 
-`files/requirements.txt` pins yt-dlp, with its default extras. The two patches fix DRTV's extractor (season and show metadata, artwork, JPEG posters) and are rebased onto that version. Renovate's PR for it isn't merged automatically: rebase the patches in nix-conf on the new version first, copy them here, and merge both together. Any change to the pin or the patches rebuilds the venv from scratch and patches it; a patch that doesn't apply fails the apply, and yt-dlp stays where it was until the next one succeeds.
+`files/requirements.txt` pins yt-dlp, with its default extras. The two patches fix DRTV's extractor (season and show metadata, artwork, JPEG posters) and are rebased onto that version. Renovate's PR for it isn't merged automatically: rebase the patches in nix-conf on the new version first, copy them here, and merge both together. Any change to the pin or the patches rebuilds the venv from scratch and patches it; a patch that doesn't apply fails the apply and leaves no yt-dlp, so the daily run fails (and verify with it) until an apply builds one again.
 
 ## Proxmox host setup
 

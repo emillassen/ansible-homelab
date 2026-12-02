@@ -11,7 +11,13 @@ startup: ""
 # A new guest with no old one to replace: on its production MAC from the start.
 net_production: true
 ansible_host: 192.168.1.123
+ufw_allow:
+  - port: "8080"
+    proto: tcp
+    from: "{{ web_client_sources }}"
 
-# run verify (playbooks/verify.yml). The service itself is a oneshot; a failed run
+# run verify (playbooks/verify.yml). drtv-dl.service is a oneshot; a failed run
 # shows up as a failed unit.
-verify_units: [drtv-dl.timer]
+verify_units: [drtv-dl.timer, drtv-web]
+verify_http:
+  - url: http://127.0.0.1:8080/healthz
