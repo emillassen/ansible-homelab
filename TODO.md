@@ -27,12 +27,17 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
        already in Christmas (23 folders, as two DR entries are pairs); new are Den Store
        Julefortælling and Selmas saga.
 
-1. [ ] Gatus alerts: Discord → Pushover (research 2026-12-02: Reddit switchers go ntfy →
-       Pushover over iPhone delivery; ntfy has no iOS critical alerts). After merge
-       (the PR carries `vault_gatus_pushover_token` and `vault_gatus_pushover_user`):
-       apply `--limit uptime-kuma`, stop BentoPDF for 4 minutes and check Down and Up
-       arrive. Then drop
-       `vault_gatus_discord_webhook` from the vault and delete the Discord webhook.
+1. [ ] Discord → Pushover, the rest (Gatus, healthchecks.io, Unraid and ARM done
+       2026-12-02, PR #77; every Discord webhook deleted):
+       - Home Assistant: Pushover is added (`notify.pushover`). Move automations and
+         notifications to it. Only "Dehumidifier - Start During Cheapest Hours" still
+         mentions Discord (checked 2026-12-02, automations and scripts).
+       - changedetection.io: password cleared 2026-12-02 (it was rejected; backup
+         `changedetection.json.bak-2026-12-02` in the volume on `112`, delete when
+         fine). Set a new one under Settings → General, set the notification URL to
+         `pover://<user key>@<app token>` (none was set, globally or per watch) and send
+         a test.
+       - Drop `vault_gatus_discord_webhook` from the vault; nothing reads it.
 
 ## On hold (user's call)
 
