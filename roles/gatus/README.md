@@ -13,7 +13,7 @@
 
 Alerts post straight to the Discord webhook as a custom request, not through Gatus's Discord provider, which leaves out the pushed message (failing hosts, held guests, open PRs). They read `🔴 Down: **Name** <message>` and `🟢 Up: **Name**`.
 
-The dashboard has no login; it is read-only and only reachable on the LAN through Caddy (`uptime.hjem.sh`). Pushes need the bearer token.
+The dashboard has no login; it is read-only and only reachable on the LAN through Caddy (`gatus.hjem.sh`). Pushes need the bearer token.
 
 ## Secrets
 
