@@ -1,0 +1,134 @@
+---
+# For configuration options and examples, please see:
+# https://gethomepage.dev/configs/services/
+# Icons are found here: https://github.com/homarr-labs/dashboard-icons/blob/main/ICONS.md
+
+- Management:
+    - Proxmox:
+        href: https://pve.hjem.sh
+        description: Proxmox Virtual Environment is a complete open-source platform for enterprise virtualization.
+        icon: proxmox
+        ping: https://pve.hjem.sh
+    - Proxmox Backup Server:
+        href: https://pbs.hjem.sh
+        description: Enterprise backup solution for virtual machines, containers and physical hosts.
+        icon: proxmox
+        ping: https://pbs.hjem.sh
+    - unRAID:
+        href: https://192.168.1.30
+        description: Unraid is a powerful, easy-to-use operating system for self-hosted servers and network-attached storage.
+        icon: unraid
+        ping: https://192.168.1.30
+    - AdGuard Home:
+        href: https://adguard.hjem.sh
+        description: Network-wide ads & trackers blocking DNS server.
+        icon: adguard-home
+        ping: https://adguard.hjem.sh
+    - Home Assistant:
+        href: https://ha.hjem.sh
+        description: Open source home automation that puts local control and privacy first.
+        icon: home-assistant
+        ping: https://ha.hjem.sh
+    - Zigbee2MQTT:
+        href: https://z2m.hjem.sh
+        description: Zigbee to MQTT bridge, get rid of your proprietary Zigbee bridges.
+        icon: zigbee2mqtt
+        ping: https://z2m.hjem.sh
+    - ESPHome:
+        href: https://esphome.hjem.sh
+        description: >-
+          ESPHome is a system to control your ESP8266/ESP32 by simple yet powerful configuration
+          files and control them remotely through Home Automation systems.
+        icon: esphome
+        ping: https://esphome.hjem.sh
+    - TubesZB:
+        href: http://192.168.1.21
+        description: CC2652 P7 Based Zigbee to PoE Coordinator 2023.
+        icon: mdi-zigbee
+        ping: http://192.168.1.21
+
+- File Sharing:
+    - Nextcloud:
+        href: https://nextcloud.indud.io
+        description: A safe home for all your data that's community-driven, free & open source.
+        icon: nextcloud
+        ping: nextcloud.indud.io
+    - Paperless-ngx:
+        href: https://paperless.hjem.sh
+        description: A community-supported open-source document management system that transforms your physical documents into a searchable online archive.
+        icon: paperless-ngx
+        ping: https://paperless.hjem.sh
+
+- Media:
+    - Audiobookshelf:
+        href: https://audiobookshelf.hjem.sh
+        description: Audiobookshelf is an open-source self-hosted media server for your audiobooks and podcasts.
+        icon: audiobookshelf
+        ping: https://audiobookshelf.hjem.sh
+    - Jellyfin:
+        href: http://jellyfin.hjem.sh
+        description: Jellyfin is the volunteer-built media solution that puts you in control of your media.
+        icon: jellyfin
+        ping: https://jellyfin.hjem.sh
+    - Pinchflat:
+        href: http://192.168.1.30:8945
+        description: Pinchflat is a self-hosted app for downloading YouTube content built using yt-dlp.
+        icon: pinchflat
+        ping: http://192.168.1.30:8945
+    - DRTV:
+        href: https://drtv.hjem.sh
+        description: Add and remove the DRTV shows drtv-dl downloads every morning.
+        icon: mdi-television-play
+        ping: https://drtv.hjem.sh
+
+- Apps:
+    - Changedetection.io:
+        href: https://changedetection.hjem.sh
+        description: Web Site Change Detection, Restock monitoring and notifications.
+        icon: changedetection
+        ping: https://changedetection.hjem.sh
+    - Duplicacy:
+        href: http://192.168.1.30:3875
+        description: Duplicacy backs up your files to many cloud storages with client-side encryption and the highest level of deduplication.
+        icon: duplicacy
+        ping: http://192.168.1.30:3875
+    - Grafana:
+        href: https://grafana.hjem.sh
+        description: The open and composable observability and data visualization platform. Visualize metrics, logs, and traces from multiple sources.
+        icon: grafana
+        ping: https://grafana.hjem.sh
+    - Immich:
+        href: https://immich.hjem.sh
+        description: High performance self-hosted photo and video management solution.
+        icon: immich
+        ping: https://immich.hjem.sh
+    - Linkding:
+        href: https://linkding.hjem.sh
+        description: Self-hosted bookmark manager that is designed be to be minimal, fast, and easy to set up using Docker.
+        icon: linkding
+        ping: https://linkding.hjem.sh
+    - Miniflux:
+        href: https://miniflux.hjem.sh
+        description: Minimalist and opinionated feed reader.
+        icon: miniflux
+        ping: https://miniflux.hjem.sh
+    - MySpeed:
+        href: https://myspeed.hjem.sh
+        description: A speed test analysis software that shows your internet speed for up to 30 days.
+        icon: myspeed
+        ping: https://myspeed.hjem.sh
+    - Smokeping:
+        href: https://smokeping.hjem.sh/smokeping/
+        description: It can measure, store and display latency, latency distribution and packet loss.
+        icon: mdi-chart-line
+        ping: https://smokeping.hjem.sh
+    - BentoPDF:
+        href: https://bentopdf.hjem.sh
+        description: A Privacy First PDF Toolkit.
+        icon: bentopdf
+        ping: https://bentopdf.hjem.sh
+    - Uptime Kuma:
+        href: https://uptime.hjem.sh
+        description: A fancy self-hosted monitoring tool.
+        icon: uptime-kuma
+        ping: https://uptime.hjem.sh

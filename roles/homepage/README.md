@@ -2,7 +2,7 @@
 
 Homepage built from its pinned source tag with pnpm on NodeSource Node (the `nodejs` role), and run with `next start` as the `homepage` user, which can only write to `config/` and `.next/cache` (so a `logpath` in `settings.yaml` outside `config/` won't work). A Renovate bump (or a revert) stops the service, clears everything but `config/`, unpacks the new source, runs `pnpm install` and `pnpm build`, and writes the version to `.version`. The build needs the guest's 4 GB.
 
-`config/` is data: the YAML files are edited on the guest, and some (`proxmox.yaml`, widget keys in `services.yaml`) hold credentials, so they stay out of this repo. `run migrate` copies the directory. `HOMEPAGE_ALLOWED_HOSTS` is set in the unit from `homepage_allowed_hosts`.
+The tiles, bookmarks, layout and CSS are in `files/config/` (`homepage_config_files`): edit them here and apply, as an apply overwrites edits made on the guest. A new service gets its tile in the same PR. Homepage writes skeleton files for the rest of `config/` (`docker.yaml`, `proxmox.yaml`, ...), which are left alone. None of the managed files hold credentials; if a widget ever needs an API key, put `{{HOMEPAGE_VAR_NAME}}` in the YAML and the value in the vault, passed to the unit as `HOMEPAGE_VAR_NAME` (Homepage fills these in from the environment). `run migrate` still copies the whole directory. `HOMEPAGE_ALLOWED_HOSTS` is set in the unit from `homepage_allowed_hosts`.
 
 ## Resources
 

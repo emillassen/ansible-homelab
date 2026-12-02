@@ -5,6 +5,13 @@ homepage_version: "2.8.0"
 homepage_pnpm_version: "12.24.0"
 homepage_dir: /opt/homepage
 homepage_config: /opt/homepage/config
+# Written from files/config/; the rest of config/ is Homepage's own skeleton.
+homepage_config_files:
+  - services.yaml
+  - settings.yaml
+  - widgets.yaml
+  - bookmarks.yaml
+  - custom.css
 # Host headers Homepage answers to: Caddy's names and the direct address.
 homepage_allowed_hosts:
   - hjem.sh

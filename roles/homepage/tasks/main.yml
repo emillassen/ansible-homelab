@@ -143,6 +143,19 @@
     - "{{ homepage_dir }}/.next/cache"
   when: not ansible_check_mode or homepage_unit.stat.exists
 
+# Homepage writes skeleton files for any that are missing (docker.yaml, proxmox.yaml, ...);
+# these are the ones that hold our settings. Edits on the guest are overwritten.
+- name: Write the config files
+  ansible.builtin.copy:
+    src: config/{{ item }}
+    dest: "{{ homepage_config }}/{{ item }}"
+    owner: homepage
+    group: homepage
+    mode: "0644"
+  loop: "{{ homepage_config_files }}"
+  when: not ansible_check_mode or homepage_unit.stat.exists
+  notify: Restart homepage
+
 - name: Write the service unit
   ansible.builtin.template:
     src: homepage.service.j2
