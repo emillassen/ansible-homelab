@@ -1,6 +1,7 @@
 ---
 # Starts empty on a rebuild; the old guest's log history isn't copied.
-# renovate: datasource=docker depName=grafana/loki
+# Versions and dates from GitHub: Docker Hub hides them for images with over 1000 tags.
+# renovate: datasource=github-releases depName=grafana/loki
 loki_version: "3.7.11"
 loki_project: /home/emil/loki
 # The image runs as 10001.

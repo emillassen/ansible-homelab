@@ -71,7 +71,7 @@
 
 - name: Install the Loki driver
   community.docker.docker_plugin:
-    plugin_name: grafana/loki-docker-driver:{{ docker_loki_driver_version }}
+    plugin_name: "{{ docker_loki_driver_image }}"
     alias: loki
     state: enable
   when:
@@ -84,7 +84,7 @@
   when:
     - docker_present
     - docker_loki_installed.rc == 0
-    - not docker_loki_installed.stdout.endswith('/grafana/loki-docker-driver:' ~ docker_loki_driver_version)
+    - not docker_loki_installed.stdout.endswith('/' ~ docker_loki_driver_image)
   block:
     - name: Disable the Loki driver
       ansible.builtin.command:
@@ -95,7 +95,7 @@
 
     - name: Upgrade the Loki driver to {{ docker_loki_driver_version }}
       ansible.builtin.command:
-        cmd: docker plugin upgrade loki grafana/loki-docker-driver:{{ docker_loki_driver_version }} --grant-all-permissions
+        cmd: docker plugin upgrade loki {{ docker_loki_driver_image }} --grant-all-permissions
       changed_when: true
       notify: Restart docker
   rescue:
@@ -112,7 +112,7 @@
 # Also covers a plugin left disabled by hand or by an earlier failure.
 - name: Enable the Loki driver
   community.docker.docker_plugin:
-    plugin_name: grafana/loki-docker-driver:{{ docker_loki_driver_version }}
+    plugin_name: "{{ docker_loki_driver_image }}"
     alias: loki
     state: enable
   when:
