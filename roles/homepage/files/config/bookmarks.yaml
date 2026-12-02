@@ -1,0 +1,30 @@
+---
+# For configuration options and examples, please see:
+# https://gethomepage.dev/configs/bookmarks
+
+- Developer:
+    - Github:
+        - abbr: GH
+          href: https://github.com/notifications?query=is%3Aunread
+    - Ubiquity:
+        - abbr: UI
+          href: https://community.ui.com/releases
+    - Porkbun:
+        - abbr: PB
+          href: https://porkbun.com/account/domainsSpeedy
+    - Cloudflare:
+        - abbr: CF
+          href: https://dash.cloudflare.com/
+
+- Misc:
+    - Fastmail:
+        - abbr: FM
+          href: https://app.fastmail.com/mail/Inbox/
+
+- Entertainment:
+    - YouTube:
+        - abbr: YT
+          href: https://youtube.com/feed/subscriptions
+    - Reddit:
+        - abbr: RE
+          href: https://reddit.com/

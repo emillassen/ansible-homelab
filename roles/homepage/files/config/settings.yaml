@@ -1,0 +1,31 @@
+---
+# For configuration options and examples, please see:
+# https://gethomepage.dev/configs/settings/
+
+title: Homepage
+color: slate
+# favicon: bookmark-multiple.svg
+disableCollapse: true
+headerStyle: clean
+iconStyle: theme
+useEqualHeights: true
+hideVersion: true
+statusStyle: "dot"
+
+layout:
+  Management:
+    style: row
+    columns: 3
+    icon: mdi-server
+  File Sharing:
+    style: row
+    columns: 3
+    icon: mdi-folder-sync
+  Media:
+    style: row
+    columns: 3
+    icon: mdi-play-box
+  Apps:
+    style: row
+    columns: 3
+    icon: mdi-apps
