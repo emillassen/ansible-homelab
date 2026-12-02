@@ -1,7 +1,7 @@
 ---
 vmid: 122
 cores: 2
-memory: 4096
+memory: 2048
 disk_gb: 6
 mac_temp: "BC:24:11:EB:80:08"
 mac_production: "BC:24:11:88:88:6C"
