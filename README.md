@@ -32,7 +32,7 @@ ssh ansible-controller run migrate --check --limit mosquitto,mosquitto-old
 
 Run it after any `apply`, rebuild or Renovate merge, and whenever something seems off.
 
-`ansible-verify.timer` on `113` runs it every morning at 07:30 and pushes the result to Gatus (`roles/gatus`), endpoint `Verify` in group `Ansible`: up, or down with the failing hosts in the Discord alert. It also goes down if nothing arrives for 25 hours. If it is busy behind another `sync` or `run`, it waits up to half an hour. The output is in `journalctl -u ansible-verify` on `113`.
+`ansible-verify.timer` on `113` runs it every morning at 07:30 and pushes the result to Gatus (`roles/gatus`), endpoint `Verify` in group `Ansible`: up, or down with the failing hosts in the Pushover alert. It also goes down if nothing arrives for 25 hours. If it is busy behind another `sync` or `run`, it waits up to half an hour. The output is in `journalctl -u ansible-verify` on `113`.
 
 The controller's pushes all use one bearer token, `vault_gatus_push_token`, which the gatus role also gets. Without it, the controller role leaves the verify, nightly and weekly timers off. The monitors themselves are in `roles/gatus/defaults/main.yml`, so nothing is set up by hand in a UI.
 
@@ -52,7 +52,7 @@ ssh ansible-controller run nightly --now             # a real run outside the wi
 ssh ansible-controller run weekly                    # what waits for you; pushes it too (below)
 ```
 
-Reports are in `/home/ansible/nightly/runs/<date>.md` on `113`, logs in `nightly/logs/`. Two Gatus push endpoints alert in Discord: `Nightly result` (down with a summary when anything wasn't deployed) and `Nightly ran` (06:30; down if no run finished). Both also go down if nothing arrives for 25 hours.
+Reports are in `/home/ansible/nightly/runs/<date>.md` on `113`, logs in `nightly/logs/`. Two Gatus push endpoints alert through Pushover: `Nightly result` (down with a summary when anything wasn't deployed) and `Nightly ran` (06:30; down if no run finished). Both also go down if nothing arrives for 25 hours.
 
 On Sundays at 08:00, `ansible-weekly.timer` pushes what waits for you to a third endpoint, `Weekly todo`: held guests, open PRs over a day old, updates under "Pending Approval" on Renovate's dashboard (#1), and the last 7 nights that didn't deploy everything (held guests aside). It is up when nothing waits and down with a short list when something does. `run weekly` prints the full list and pushes it too, so after fixing what it listed, run it to turn the endpoint green. Days before the first nightly run on record don't count. Every down push alerts, not only the first, and it goes down if nothing arrives for 8 days (checked once per 8 days, see `roles/gatus/README.md`).
 

@@ -13,13 +13,14 @@ gatus_config_dir: /etc/gatus
 gatus_data: /var/lib/gatus
 gatus_port: 8080
 
-# Alerts go to this Discord webhook.
-gatus_discord_webhook: "{{ vault_gatus_discord_webhook }}"
+# Alerts go to Pushover: the Gatus application's API token and the user key to send to.
+gatus_pushover_token: "{{ vault_gatus_pushover_token }}"
+gatus_pushover_user: "{{ vault_gatus_pushover_user }}"
 # Bearer token for the controller's pushes (verify, nightly, weekly); the controller
 # role reads the same vault value.
 gatus_push_token: "{{ vault_gatus_push_token }}"
 
-# A second resolver that doesn't go through AdGuard, so alerts still reach Discord when
+# A second resolver that doesn't go through AdGuard, so alerts still reach Pushover when
 # AdGuard is down. The gateway lets only this host reach it on port 53. "" turns it off.
 gatus_fallback_dns: 9.9.9.9
 

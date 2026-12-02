@@ -1,4 +1,4 @@
-# Managed by Ansible (roles/gatus). The webhook and token come from the environment
+# Managed by Ansible (roles/gatus). The Pushover keys and push token come from the environment
 # (/etc/gatus/env), so this file holds no secrets.
 web:
   port: {{ gatus_port }}
@@ -7,16 +7,17 @@ storage:
   type: sqlite
   path: {{ gatus_data }}/data.db
 
-# Discord's own provider leaves out a pushed result's message ("held: caddy", the failing
-# hosts), so alerts post to the webhook as a custom request with [RESULT_ERRORS].
+# Gatus's Pushover provider leaves out a pushed result's message ("held: caddy", the
+# failing hosts), so alerts post to Pushover's API as a custom request with
+# [RESULT_ERRORS]. Plain text, no html=1: a message with < or & would be mangled.
 alerting:
   custom:
-    url: "${GATUS_DISCORD_WEBHOOK}"
+    url: "https://api.pushover.net/1/messages.json"
     method: POST
     headers:
       Content-Type: application/json
     body: |
-      {"content": "[ALERT_TRIGGERED_OR_RESOLVED] **[ENDPOINT_NAME]** [RESULT_ERRORS]"}
+      {"token": "${GATUS_PUSHOVER_TOKEN}", "user": "${GATUS_PUSHOVER_USER}", "title": "Gatus", "message": "[ALERT_TRIGGERED_OR_RESOLVED] [ENDPOINT_NAME] [RESULT_ERRORS]"}
     placeholders:
       ALERT_TRIGGERED_OR_RESOLVED:
         TRIGGERED: "🔴 Down:"
