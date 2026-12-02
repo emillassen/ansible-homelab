@@ -5,8 +5,10 @@ drtv-series.txt is a library. Adding a link appends it to one list; removing one
 comments its line out ("# removed <date>: <url>"), so nothing is lost. The daily
 drtv-dl run does the downloading; "Download now" starts that run early.
 
-Show titles, DR's brand and whether DR still has a show come from DR's API and are
-cached in DRTV_CACHE, refreshed in the background.
+Show titles, DR's show ID and brand, and whether DR still has a show come from DR's
+API and are cached in DRTV_CACHE, refreshed in the background. A show is only listed
+once: a second link to it (a season of a listed series, say) is refused by its show ID,
+and a folder that already holds it in any library is pointed out before adding.
 """
 
 import datetime
@@ -95,7 +97,7 @@ def normalise(url):
 # ---- DR --------------------------------------------------------------------
 
 def lookup(url):
-    """Title, DR's brand and whether DR still has the show; None on a network error."""
+    """Title, show ID, DR's brand and whether DR still has the show; None on a network error."""
     path = urllib.parse.urlsplit(url).path.removeprefix("/drtv")
     req = urllib.request.Request(API + urllib.parse.quote(path), headers={"User-Agent": "drtv-web"})
     try:
@@ -103,22 +105,27 @@ def lookup(url):
             data = json.load(r)
     except urllib.error.HTTPError as e:
         if e.code == 404:
-            return {"gone": True, "title": None, "brand": None, "audience": None}
+            return GONE
         return None
     except (OSError, ValueError):
         return None
     entries = data.get("entries") or []
     item = (entries[0].get("item") if entries else None) or {}
     if not item:
-        return {"gone": True, "title": None, "brand": None, "audience": None}
+        return GONE
     show = item.get("show") or item
     fields = show.get("customFields") or item.get("customFields") or {}
     return {
         "gone": False,
         "title": show.get("title") or item.get("title"),
+        # A series link and each of its season links share the show's ID.
+        "show_id": show.get("id") or item.get("id"),
         "brand": fields.get("PrimaryContentUniverse"),
         "audience": fields.get("TargetAudience"),
     }
+
+
+GONE = {"gone": True, "title": None, "show_id": None, "brand": None, "audience": None}
 
 
 def suggest(url, brand):
@@ -149,6 +156,24 @@ def count_folders():
                     counts[key(re.sub(r"\s*\(\d{4}\)$", "", d.name))] = n
         folders[lib] = counts
     return folders
+
+
+def listed_as(show_id):
+    """(library, url) of a listed link to this DR show, or None. Links the cache hasn't
+    looked up yet can't match; every refresh fills them in."""
+    if not show_id:
+        return None
+    with cache_lock:
+        ids = {url: info.get("show_id") for url, info in cache["shows"].items()}
+    return next(((lib, url) for url, lib in all_urls().items() if ids.get(url) == show_id), None)
+
+
+def folders_for(title):
+    """[(library, videos)] for folders named like this title, in every library."""
+    with cache_lock:
+        folders = dict(cache["folders"])
+    return [(lib, counts[key(title)]) for lib, counts in sorted(folders.items())
+            if title and key(title) in counts]
 
 
 def load_cache():
@@ -258,8 +283,11 @@ def check():
         return redirect(url_for("index", msg="DR didn't answer; try again in a minute."))
     if info["gone"]:
         return redirect(url_for("index", msg="DR doesn't have that link (404)."))
+    if dup := listed_as(info["show_id"]):
+        return redirect(url_for("index", msg=f"{info['title']} is already in {dup[0]}, as {dup[1]}."))
     return render_template_string(CONFIRM, url=url, info=info, libs=libraries(),
-                                  suggested=suggest(url, info["brand"]))
+                                  suggested=suggest(url, info["brand"]),
+                                  on_disk=folders_for(info["title"]))
 
 
 @app.post("/add")
@@ -268,11 +296,18 @@ def add():
     library = request.form.get("library", "")
     if not url or library not in libraries():
         abort(400)
-    # One lock across the check and the write, so two adds of a link can't both get in.
+    info = lookup(url)
+    if info is None:
+        return redirect(url_for("index", msg="DR didn't answer; try again in a minute."))
+    # One lock across the checks and the write, so two adds of a show can't both get in.
     with write_lock:
         if url in all_urls():
             return redirect(url_for("index", msg="Already listed."))
+        if dup := listed_as(info["show_id"]):
+            return redirect(url_for("index", msg=f"{info['title']} is already in {dup[0]}, as {dup[1]}."))
         rewrite(library, lambda lines: lines + [url])
+        with cache_lock:
+            cache["shows"][url] = info | {"checked": int(time.time())}
     threading.Thread(target=refresh, args=([url],), daemon=True).start()
     return redirect(url_for("index", msg=f"Added to {library}. It downloads at the next run."))
 
@@ -373,6 +408,8 @@ CONFIRM = "<!doctype html><title>Add to DRTV downloads</title>" + STYLE + """
   </select>
   <input type="hidden" name="url" value="{{ url }}">
   <button class="primary">Add</button> <a href="/">Cancel</a></div>
+  {% for lib, n in on_disk %}<p class="bad">A folder for {{ info.title }} is already in {{ lib }}
+    ({{ n }} videos), not from a listed link. Adding it downloads into the library picked here.</p>{% endfor %}
   {% if suggested %}<p class="muted">Suggested from DR's brand{{ ' (films go to ' ~ suggested ~ ')' if '/program/' in url }}.</p>{% endif %}
 </form>
 """
