@@ -1,0 +1,23 @@
+# Managed by Ansible. The page for adding and removing shows in the drtv-dl lists.
+# Root, like drtv-dl, so lists it writes on the share are owned as before; the
+# sandbox below leaves it only the libraries and its cache to write.
+[Unit]
+Description=drtv-web, add and remove DRTV shows
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# One worker: the app keeps its cache and its write lock in memory.
+ExecStart=/usr/bin/gunicorn --workers 1 --threads 4 --bind 0.0.0.0:{{ drtv_dl_web_port }} --chdir {{ drtv_dl_web_dir }} drtv_web:app
+Environment=DRTV_ROOT={{ drtv_dl_root }}
+Environment=DRTV_CACHE=%C/drtv-web/cache.json
+CacheDirectory=drtv-web
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ drtv_dl_root }}
+
+[Install]
+WantedBy=multi-user.target

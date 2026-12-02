@@ -9,6 +9,9 @@
       - jq
       - curl
       - gawk
+      # drtv-web
+      - python3-flask
+      - gunicorn
     state: present
 
 - name: Create the drtv-dl directory
@@ -108,3 +111,39 @@
     enabled: true
     daemon_reload: "{{ drtv_dl_units is changed }}"
   when: not ansible_check_mode or drtv_dl_units is not changed
+
+- name: Create the drtv-web directory
+  ansible.builtin.file:
+    path: "{{ drtv_dl_web_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install drtv-web
+  ansible.builtin.copy:
+    src: drtv_web.py
+    dest: "{{ drtv_dl_web_dir }}/drtv_web.py"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart drtv-web
+
+- name: Write the drtv-web unit
+  ansible.builtin.template:
+    src: drtv-web.service.j2
+    dest: /etc/systemd/system/drtv-web.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: drtv_dl_web_unit
+  notify: Restart drtv-web
+
+# Under --check on a fresh guest the unit isn't written yet.
+- name: Run drtv-web
+  ansible.builtin.systemd_service:
+    name: drtv-web
+    state: started
+    enabled: true
+    daemon_reload: "{{ drtv_dl_web_unit is changed }}"
+  when: not ansible_check_mode or drtv_dl_web_unit is not changed

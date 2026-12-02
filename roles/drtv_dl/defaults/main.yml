@@ -10,3 +10,6 @@ drtv_dl_build_files:
   - requirements.txt
   - fix-drtv-season-metadata.patch
   - fix-drtv-jpeg-images.patch
+# drtv-web, the page for adding and removing shows (drtv.hjem.sh through Caddy).
+drtv_dl_web_port: 8080
+drtv_dl_web_dir: "{{ drtv_dl_home }}/web"
