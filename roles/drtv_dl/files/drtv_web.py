@@ -2,7 +2,8 @@
 
 Managed by Ansible (roles/drtv_dl). Each directory under DRTV_ROOT with a
 drtv-series.txt is a library. Adding a link appends it to one list; removing one
-comments its line out ("# removed <date>: <url>"), so nothing is lost. The daily
+comments its line out ("# removed <date>: <url>"), so nothing is lost. Words instead of
+a link search DR for shows and films to add. The daily
 drtv-dl run does the downloading; "Download now" starts that run early. "New library"
 makes a folder under DRTV_ROOT with an empty list (or adds a list to a folder that has none).
 
@@ -20,6 +21,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import uuid
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -33,6 +35,7 @@ UNIT = "drtv-dl.service"
 LIST = "drtv-series.txt"
 API = ("https://production-cdn.dr-massive.com/api/page?device=web_browser"
        "&item_detail_expand=all&lang=da&max_list_prefetch=3&path=")
+SEARCH = "https://production-cdn.dr-massive.com/api/v2/search"
 URL_RE = re.compile(r"^https://www\.dr\.dk/drtv/(serie|saeson|program)/[\w-]+_\d+$")
 LINE_URL_RE = re.compile(r"^\s*(https://www\.dr\.dk/drtv/\S+)")
 LIBRARY_RE = re.compile(r"^\w[\w .-]{0,39}$")
@@ -125,6 +128,34 @@ def lookup(url):
         "brand": fields.get("PrimaryContentUniverse"),
         "audience": fields.get("TargetAudience"),
     }
+
+
+def search_dr(term):
+    """Shows and films matching term at DR, as dicts with url, title and details; None on
+    a network error. DR's search wants a session ID; any fresh UUID does."""
+    query = urllib.parse.urlencode({
+        "term": term, "sessionId": str(uuid.uuid4()), "device": "web_browser", "lang": "da",
+        "segments": "drtv", "group": "true", "max_results": 30})
+    req = urllib.request.Request(SEARCH + "?" + query, headers={"User-Agent": "drtv-web"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            data = json.load(r)
+    except (OSError, ValueError):
+        return None
+    items = (data.get("series") or {}).get("items", []) + [
+        i for i in (data.get("playable") or {}).get("items", []) if i.get("type") == "program"]
+    found = []
+    for i in items:
+        url = normalise("https://www.dr.dk/drtv" + (i.get("path") or ""))
+        if not url:
+            continue
+        fields = i.get("customFields") or {}
+        details = [str(d) for d in (fields.get("PrimaryContentUniverse"), i.get("releaseYear"),
+                                    fields.get("ExtraDetails")) if d]
+        found.append({"url": url, "title": i.get("title") or url, "show_id": i.get("id"),
+                      "details": " · ".join(details), "film": i.get("type") == "program",
+                      "about": i.get("shortDescription") or ""})
+    return found
 
 
 GONE = {"gone": True, "title": None, "show_id": None, "brand": None, "audience": None}
@@ -272,9 +303,29 @@ def index():
                                   refreshed=refreshed, msg=request.args.get("msg"))
 
 
-@app.post("/check")
-def check():
-    url = normalise(request.form.get("url", ""))
+@app.get("/search")
+def search():
+    """A DRTV link goes to the add page; anything else searches DR for it."""
+    q = request.args.get("q", "").strip()
+    if not q:
+        return redirect(url_for("index"))
+    if q.startswith(("http://", "https://", "www.")):
+        return check(q)
+    results = search_dr(q)
+    if results is None:
+        return redirect(url_for("index", msg="DR's search didn't answer; try again in a minute."))
+    listed = all_urls()
+    with cache_lock:
+        # Only listed links: the cache keeps removed ones too.
+        ids = {info.get("show_id"): url for url, info in cache["shows"].items() if url in listed}
+    for r in results:
+        url = r["url"] if r["url"] in listed else ids.get(r["show_id"])
+        r["listed"] = listed.get(url)
+    return render_template_string(RESULTS, q=q, results=results)
+
+
+def check(link):
+    url = normalise(link if "://" in link else "https://" + link)
     if not url:
         return redirect(url_for("index", msg="That isn't a DRTV link to a series, season or film."))
     existing = all_urls()
@@ -377,7 +428,7 @@ section, form.card { background:var(--card); border:1px solid var(--line); borde
 table { width:100%; border-collapse:collapse; } td { padding:.3rem .2rem; border-top:1px solid var(--line); vertical-align:middle; }
 tr:first-child td { border-top:0; } td.n { text-align:right; color:var(--muted); white-space:nowrap; } td.b { width:1%; }
 a { color:var(--accent); } .muted { color:var(--muted); } .bad { color:var(--bad); } .ok { color:var(--ok); }
-input[type=url] { flex:1; min-width:12rem; box-sizing:border-box; padding:.5rem; font:inherit; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; }
+input[type=search] { flex:1; min-width:12rem; box-sizing:border-box; padding:.5rem; font:inherit; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; }
 button, select { font:inherit; padding:.35rem .7rem; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--fg); cursor:pointer; }
 button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
 .row { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; } .msg { padding:.5rem .8rem; border-left:3px solid var(--accent); background:var(--card); }
@@ -388,10 +439,10 @@ pre { white-space:pre-wrap; font-size:.85rem; margin:.4rem 0 0; }
 PAGE = "<!doctype html><title>DRTV downloads</title>" + STYLE + """
 <h1>DRTV downloads</h1>
 {% if msg %}<p class="msg">{{ msg }}</p>{% endif %}
-<form class="card" method="post" action="/check">
-  <label for="url">Add a show or film: paste its DRTV link</label>
-  <div class="row" style="margin-top:.4rem"><input id="url" name="url" type="url" required
-    placeholder="https://www.dr.dk/drtv/serie/..."><button class="primary">Check</button></div>
+<form class="card" method="get" action="/search">
+  <label for="q">Add a show or film: search DR or paste its DRTV link</label>
+  <div class="row" style="margin-top:.4rem"><input id="q" name="q" type="search" required
+    placeholder="Bamses Julerejse, or https://www.dr.dk/drtv/serie/..."><button class="primary">Find</button></div>
 </form>
 <section>
   <div class="row" style="justify-content:space-between">
@@ -442,6 +493,24 @@ CONFIRM = "<!doctype html><title>Add to DRTV downloads</title>" + STYLE + """
     ({{ n }} videos), not from a listed link. Adding it downloads into the library picked here.</p>{% endfor %}
   {% if suggested %}<p class="muted">Suggested from DR's brand{{ ' (films go to ' ~ suggested ~ ')' if '/program/' in url }}.</p>{% endif %}
 </form>
+"""
+
+
+RESULTS = "<!doctype html><title>Search DR</title>" + STYLE + """
+<h1>DR: {{ q }}</h1>
+<form class="card" method="get" action="/search"><div class="row">
+  <input name="q" type="search" required value="{{ q }}"><button class="primary">Find</button>
+  <a href="/">Back</a></div></form>
+{% if results %}<section><table>
+{% for r in results %}<tr>
+  <td><a href="{{ r.url }}" target="_blank" rel="noopener">{{ r.title }}</a>
+    <span class="muted">· {{ 'film · ' if r.film }}{{ r.details }}</span>
+    {% if r.about %}<br><span class="muted">{{ r.about | truncate(160) }}</span>{% endif %}</td>
+  <td class="b">{% if r.listed %}<span class="muted" style="white-space:nowrap">in {{ r.listed }}</span>
+    {% else %}<a href="{{ url_for('search', q=r.url) }}">Add…</a>{% endif %}</td>
+</tr>{% endfor %}
+</table></section>
+{% else %}<p>DR has no show or film matching that. Episodes aren't listed: search for the show.</p>{% endif %}
 """
 
 

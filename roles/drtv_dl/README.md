@@ -15,7 +15,7 @@ The script stays installed for runs by hand, for example `drtv-dl -n -d /mnt/drt
 
 https://drtv.hjem.sh (LAN only, no login) lists the shows in each library, with DR's title, the episodes on disk and whether DR still has the show, and adds and removes them:
 
-- **Add:** paste a DRTV series, season or film link. The page checks it at DR, refuses a dead or duplicate link, and suggests a library: films go to Film, and a series goes to the library named after its DR brand (`PrimaryContentUniverse`: Minisjang, Ramasjang, Ultra, DRTV). The suggestion can be changed before adding.
+- **Add:** search DR by title, or paste a DRTV series, season or film link. A search lists DR's matching shows and films (not single episodes) and marks those already listed; "Add…" on one, or a pasted link, checks it at DR, refuses a dead or duplicate link, and suggests a library: films go to Film, and a series goes to the library named after its DR brand (`PrimaryContentUniverse`: Minisjang, Ramasjang, Ultra, DRTV). The suggestion can be changed before adding.
 - **Remove:** comments the line out as `# removed <date>: <url>`; downloaded files stay. A show DR has dropped is marked "gone from DR". Remove it, or the daily run fails on its 404.
 - **Download now:** starts `drtv-dl.service` early. The last run's result and log are on the page.
 
