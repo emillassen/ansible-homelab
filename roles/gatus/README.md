@@ -5,7 +5,11 @@
 ## Monitors
 
 - `gatus_endpoints` in `defaults/main.yml`: one line per HTTP check. Up is any status under 300 after redirects; down after 3 failures in a row (so a Caddy restart doesn't alert), up again after 1 success. Add a line, open a PR, and the next apply (or the nightly) writes the config and restarts Gatus.
-- `gatus_push_endpoints`: the controller's pushes (Verify, Nightly result, Nightly ran, Weekly todo), group `Ansible`. They go down on the first failed push or when nothing arrives within `heartbeat`. Weekly todo alerts again every Sunday it is still down.
+- `gatus_push_endpoints`: the controller's pushes (Verify, Nightly result, Nightly ran, Weekly todo), group `Ansible`. They go down on the first failed push or when nothing arrives within `heartbeat`. Weekly todo alerts on every down push, not only the first.
+
+  The heartbeat is weaker than Kuma's: Gatus checks it only once per interval (25 h, 8 days), looking back one interval, so a missed push alerts after up to twice the interval, and a single missed day goes unnoticed if the next push arrives before the check. Accepted (Codex review, 2026-12-02): a missed nightly is still caught by `Nightly ran`, which pushes down itself; the gap is a controller that is off for about a day.
+
+  The pushed message goes into the alert's JSON with only quotes escaped, so `scripts/nightly` flattens it to one line without backslashes. Keep messages that way.
 
 Alerts post straight to the Discord webhook as a custom request, not through Gatus's Discord provider, which leaves out the pushed message (failing hosts, held guests, open PRs). They read `🔴 Down: **Name** <message>` and `🟢 Up: **Name**`.
 

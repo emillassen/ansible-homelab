@@ -13,6 +13,9 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 
        Rollback until then: stop the project, move `postgres-18` back to `_data/18`, set
        the tag back to 18.x (writes made on 19 are lost).
+1. [ ] **2026-12-09:** delete Uptime Kuma's leftovers on `124` if Gatus has been fine:
+       `/opt/uptime-kuma` (code and `kuma.db` with the old history), then
+       `apt purge nodejs npm` there.
 
 ## In progress
 
@@ -24,15 +27,9 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
        already in Christmas (23 folders, as two DR entries are pairs); new are Den Store
        Julefortælling and Selmas saga.
 
-1. [ ] Gatus replaces Uptime Kuma on `124` (branch `gatus`). Before merging: add
-       `vault_gatus_discord_webhook` and `vault_gatus_push_token` to the vault and remove
-       the four `vault_kuma_*_push_token`. Right after merging (not left to the nightly,
-       which would build at 1 GB and fail): `pct resize 124 rootfs 8G` in the Proxmox
-       shell, then `sync`, `run provision --limit uptime-kuma`, and `run apply --limit`
-       `uptime-kuma`, then `caddy`, `ansible-controller` and `homepage`. Check
-       https://uptime.hjem.sh and that a test alert reaches Discord (`run weekly`).
-1. [ ] A week after Gatus is live: delete `/opt/uptime-kuma` on `124` (Kuma's code and
-       `kuma.db` with the old history) and `apt purge nodejs npm` there.
+1. [ ] Gatus (live on `124` since 2026-12-02, PR #72): no alert has reached Discord yet.
+       Watch the first real down and up, or stop a small service for 4 minutes. A green
+       `run weekly` sends nothing.
 
 ## On hold (user's call)
 
@@ -45,9 +42,9 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 
 1. Gatus's fallback DNS (`9.9.9.9`, UniFi rule for `.117`): not yet tested with
    AdGuard stopped or after a reboot.
-1. Gatus heartbeats: the 25 h / 8 day "nothing arrived" checks restart their clock when
-   Gatus restarts (an apply that changes its config), so a missed push right after one
-   alerts late. `Nightly ran` still pushes down on its own when no run finished.
+1. Gatus heartbeats: checked once per interval (25 h / 8 days) and restarted with Gatus,
+   so a missed push alerts after up to twice the interval, or not at all if the next push
+   comes first (Codex review 2026-12-02, accepted; `roles/gatus/README.md`).
 1. `data_copy` fixes after the migration: the next rebuild is their first real run.
 1. Renovate release dates (PR #68, 2026-12-02): Docker Hub hides tags past 1000, so
    Loki, its driver and Grafana now follow GitHub releases, and postgres is
