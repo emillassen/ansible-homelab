@@ -27,10 +27,6 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
        already in Christmas (23 folders, as two DR entries are pairs); new are Den Store
        Julefortælling and Selmas saga.
 
-1. [ ] Gatus (live on `124` since 2026-12-02, PR #72): no alert has reached Discord yet.
-       Watch the first real down and up, or stop a small service for 4 minutes. A green
-       `run weekly` sends nothing.
-
 ## On hold (user's call)
 
 1. [ ] Remove the temporary keys (README "Temporary laptop key"). Kept on purpose: the
