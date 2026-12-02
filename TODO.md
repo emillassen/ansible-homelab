@@ -29,13 +29,10 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 
 1. [ ] Discord → Pushover, the rest (Gatus, healthchecks.io, Unraid and ARM done
        2026-12-02, PR #77; every Discord webhook deleted):
-       - Home Assistant: Pushover is added (`notify.pushover`). "Water leak detection"
-         (priority 2, repeats until acknowledged) and "Critical sensors offline"
-         (priority 1, recovery 0) moved 2026-12-02; old configs in the notes archive.
-         Still calling the removed Discord bot `notify.homeassistantbot`, so silent or
-         phone-only: Low battery detection, Home Assistant update available,
-         Dehumidifier start (only the bot), Dehumidifier bucket full, Roborock
-         consumable low, needs attention and dock unpowered (bot and Pixel 7 Pro).
+       - Home Assistant: done 2026-12-02. No automation calls the removed Discord bot;
+         water leak is priority 2, critical sensors offline priority 1, the rest 0. The
+         dehumidifier's dead-humidity-sensor report was dropped. Old configs in the notes
+         archive (`ha-automations-before-pushover-2026-12-02/`).
        - changedetection.io: password cleared 2026-12-02 (it was rejected; backup
          `changedetection.json.bak-2026-12-02` in the volume on `112`, delete when
          fine). Set a new one under Settings → General, set the notification URL to
