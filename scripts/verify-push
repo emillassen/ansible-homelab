@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Runs `run verify` and reports the result to an Uptime Kuma push monitor.
-# Started by ansible-verify.timer as ansible; KUMA_PUSH_URL comes from /etc/ansible-verify.env.
+# Runs `run verify` and reports the result to Gatus's `Verify` external endpoint.
+# Started by ansible-verify.timer as ansible; PUSH_URL and PUSH_TOKEN come from
+# /etc/ansible-verify.env.
 set -Euo pipefail
-: "${KUMA_PUSH_URL:?KUMA_PUSH_URL is not set}"
+: "${PUSH_URL:?PUSH_URL is not set}" "${PUSH_TOKEN:?PUSH_TOKEN is not set}"
 
 out=$(mktemp)
 trap 'rm -f "$out"' EXIT
@@ -17,20 +18,21 @@ done
 cat "$out"
 
 if [ "$rc" -eq 0 ]; then
-  status=up
+  success=true
   msg=OK
 else
-  status=down
+  success=false
   hosts=$(awk '/^PLAY RECAP/ { recap = 1; next }
     recap && / : ok=/ && (/failed=[1-9]/ || /unreachable=[1-9]/) { print $1 }' "$out" | paste -sd, -)
   msg="failed: ${hosts:-run verify exited $rc}"
 fi
 
-# The URL holds the token, so it goes to curl on stdin, not on the command line.
+# The token goes to curl on stdin, not on the command line. -G puts the fields in the
+# query string, -X POST keeps it a POST.
 push=0
-printf 'url = "%s"\n' "$KUMA_PUSH_URL" |
-  curl -fsS -m 30 -o /dev/null -K - -G \
-    --data-urlencode "status=$status" --data-urlencode "msg=$msg" || push=$?
-[ "$push" -eq 0 ] || echo "push to Uptime Kuma failed (curl $push)" >&2
+printf 'header = "Authorization: Bearer %s"\n' "$PUSH_TOKEN" |
+  curl -fsS -m 30 -o /dev/null -K - -G -X POST "$PUSH_URL" \
+    --data-urlencode "success=$success" --data-urlencode "error=$msg" || push=$?
+[ "$push" -eq 0 ] || echo "push to Gatus failed (curl $push)" >&2
 [ "$rc" -ne 0 ] || rc=$push
 exit "$rc"

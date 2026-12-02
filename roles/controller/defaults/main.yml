@@ -1,17 +1,14 @@
 ---
-# Uptime Kuma push monitor for the nightly `run verify`; the timer is left out while it is
-# empty. The token is the last part of the monitor's push URL.
-controller_verify_push_token: "{{ vault_kuma_verify_push_token | default('') }}"
-controller_verify_push_url: "http://{{ hostvars['uptime-kuma'].ansible_host }}:3001/api/push/{{ controller_verify_push_token }}"
+# Verify, the nightly deploy and the weekly list report to Gatus's external endpoints
+# (roles/gatus, on 124): POST <base><name>/external with this bearer token. Without the
+# token the verify, nightly and weekly timers stay off.
+controller_push_token: "{{ vault_gatus_push_token | default('') }}"
+controller_push_base: "http://{{ hostvars['uptime-kuma'].ansible_host }}:8080/api/v1/endpoints/ansible_"
 # After the 01:00 unattended-upgrades run, the 02:00 reboots and the 05:00 updates.
 controller_verify_time: "07:30"
 
 # Nightly app deploy (scripts/nightly). The settings file is always written, so
-# `run nightly --dry-run` works; the timers run only once both Kuma push tokens are set.
-controller_kuma_push_base: "http://{{ hostvars['uptime-kuma'].ansible_host }}:3001/api/push/"
-controller_nightly_result_push_token: "{{ vault_kuma_nightly_result_push_token | default('') }}"
-controller_nightly_ran_push_token: "{{ vault_kuma_nightly_ran_push_token | default('') }}"
-controller_nightly_enabled: "{{ controller_nightly_result_push_token != '' and controller_nightly_ran_push_token != '' }}"
+# `run nightly --dry-run` works.
 controller_nightly_time: "04:30"
 controller_nightly_deadline: "06:00"
 controller_nightly_ran_time: "06:30"
@@ -21,7 +18,5 @@ controller_nightly_nfs_host: 192.168.1.30
 # Deployed last, in this order.
 controller_nightly_last: [wireguard, caddy, adguard]
 
-# The Sunday "waiting for you" list (`ansible-nightly weekly --push`); its timer runs only
-# once the token is set.
-controller_weekly_push_token: "{{ vault_kuma_weekly_push_token | default('') }}"
+# The Sunday "waiting for you" list (`ansible-nightly weekly`).
 controller_weekly_time: "Sun 08:00"

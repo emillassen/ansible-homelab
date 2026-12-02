@@ -1,0 +1,58 @@
+# Managed by Ansible (roles/gatus). The webhook and token come from the environment
+# (/etc/gatus/env), so this file holds no secrets.
+web:
+  port: {{ gatus_port }}
+
+storage:
+  type: sqlite
+  path: {{ gatus_data }}/data.db
+
+# Discord's own provider leaves out a pushed result's message ("held: caddy", the failing
+# hosts), so alerts post to the webhook as a custom request with [RESULT_ERRORS].
+alerting:
+  custom:
+    url: "${GATUS_DISCORD_WEBHOOK}"
+    method: POST
+    headers:
+      Content-Type: application/json
+    body: |
+      {"content": "[ALERT_TRIGGERED_OR_RESOLVED] **[ENDPOINT_NAME]** [RESULT_ERRORS]"}
+    placeholders:
+      ALERT_TRIGGERED_OR_RESOLVED:
+        TRIGGERED: "🔴 Down:"
+        RESOLVED: "🟢 Up:"
+    default-alert:
+      failure-threshold: 3
+      success-threshold: 1
+      send-on-resolved: true
+
+endpoints:
+{% for e in gatus_endpoints %}
+  - name: {{ e.name | to_json }}
+    group: {{ e.group | to_json }}
+    url: {{ e.url | to_json }}
+    interval: 60s
+{% if e.insecure | default(false) %}
+    client:
+      insecure: true
+{% endif %}
+    conditions:
+      - "[STATUS] < 300"
+    alerts:
+      - type: custom
+{% endfor %}
+
+external-endpoints:
+{% for e in gatus_push_endpoints %}
+  - name: {{ e.name | to_json }}
+    group: Ansible
+    token: "${GATUS_PUSH_TOKEN}"
+    heartbeat:
+      interval: {{ e.heartbeat }}
+    alerts:
+      - type: custom
+        failure-threshold: 1
+{% if e.reminder is defined %}
+        minimum-reminder-interval: {{ e.reminder }}
+{% endif %}
+{% endfor %}

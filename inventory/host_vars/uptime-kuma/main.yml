@@ -1,8 +1,10 @@
 ---
 vmid: 124
-cores: 1
-memory: 1024
-disk_gb: 4
+cores: 2
+# Gatus builds from source on the guest and needs about 2.5 GB to do it (roles/gatus).
+memory: 3072
+# Provision doesn't grow an existing disk: grown by hand with `pct resize 124 rootfs 8G`.
+disk_gb: 8
 mac_temp: "BC:24:11:41:DE:68"
 mac_production: "BC:24:11:C4:35:B9"
 ip_production: 192.168.1.117
@@ -12,13 +14,12 @@ net_production: true
 # Set to the temporary DHCP address after provision, back to ip_production at cutover.
 ansible_host: 192.168.1.117
 ufw_allow:
-  - port: "3001"
+  - port: "8080"
     proto: tcp
-    # Plus the controller, whose nightly verify pushes to :3001 (controller_verify_push_url).
+    # Plus the controller, which pushes verify, nightly and weekly results to Gatus.
     from: "{{ web_client_sources + [hostvars['ansible-controller'].ansible_host] }}"
 
 # run verify (playbooks/verify.yml)
-verify_units: [uptime-kuma]
+verify_units: [gatus]
 verify_http:
-  - url: http://127.0.0.1:3001/
-    status: 302
+  - url: http://127.0.0.1:8080/health

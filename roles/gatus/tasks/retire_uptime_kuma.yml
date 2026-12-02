@@ -1,0 +1,24 @@
+---
+# Gatus replaced Uptime Kuma on this guest (2026-12). Its service goes; /opt/uptime-kuma
+# (kuma.db with the old history) stays until the TODO says to delete it.
+- name: Look for the Uptime Kuma unit
+  ansible.builtin.stat:
+    path: /etc/systemd/system/uptime-kuma.service
+  register: gatus_kuma_unit
+
+- name: Stop and disable Uptime Kuma
+  ansible.builtin.systemd_service:
+    name: uptime-kuma
+    state: stopped
+    enabled: false
+  when: gatus_kuma_unit.stat.exists
+
+- name: Remove the Uptime Kuma unit
+  ansible.builtin.file:
+    path: /etc/systemd/system/uptime-kuma.service
+    state: absent
+
+- name: Reload systemd without the Uptime Kuma unit
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: gatus_kuma_unit.stat.exists and not ansible_check_mode

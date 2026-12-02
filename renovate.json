@@ -42,7 +42,8 @@
         "gnmyt/myspeed",
         "alam00000/bentopdf",
         "gethomepage/homepage",
-        "WGDashboard/WGDashboard"
+        "WGDashboard/WGDashboard",
+        "TwiN/gatus"
       ],
       "extractVersion": "^v(?<version>.+)$"
     },
