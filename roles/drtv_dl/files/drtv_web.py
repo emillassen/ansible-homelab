@@ -316,7 +316,8 @@ def search():
         return redirect(url_for("index", msg="DR's search didn't answer; try again in a minute."))
     listed = all_urls()
     with cache_lock:
-        ids = {info.get("show_id"): url for url, info in cache["shows"].items()}
+        # Only listed links: the cache keeps removed ones too.
+        ids = {info.get("show_id"): url for url, info in cache["shows"].items() if url in listed}
     for r in results:
         url = r["url"] if r["url"] in listed else ids.get(r["show_id"])
         r["listed"] = listed.get(url)
