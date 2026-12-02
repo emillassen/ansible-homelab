@@ -1,0 +1,29 @@
+# Fails, so GitHub emails, when a Renovate PR that should merge on its own has been open
+# more than 5 days (the 3-day release age plus a little). Such a PR is stuck, e.g. on a
+# release age that never passes. PRs that wait for a hand merge are left out.
+name: renovate-stuck
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+permissions:
+  pull-requests: read
+jobs:
+  check:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Look for stuck automerge PRs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          stuck=$(gh pr list --author "app/renovate" --state open --limit 100 \
+            --json number,title,createdAt,body \
+            --jq '.[] | select(.body | contains("**Automerge**: Enabled"))
+                      | select(.createdAt | fromdateiso8601 < now - 5*86400)
+                      | "#\(.number) \(.title) (opened \(.createdAt[:10]))"')
+          if [ -z "$stuck" ]; then echo "No stuck Renovate PRs."; exit 0; fi
+          echo "Renovate PRs open more than 5 days with automerge on:"
+          echo "$stuck"
+          exit 1
