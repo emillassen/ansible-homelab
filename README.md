@@ -678,6 +678,29 @@ Configuration → Access Control → Two Factor Authentication:
 
 TOTP, not a YubiKey: WebAuthn is bound to one address, and the UI is reached as both `pbs.hjem.sh` and `192.168.1.122:8007`. The backup job logs in with the token, which 2FA doesn't touch. Locked out: log in on `217`'s console in Proxmox (password only), `proxmox-backup-manager user tfa list root@pam`, then `proxmox-backup-manager user tfa delete root@pam <id>`.
 
+### 12. Proxmox host and PBS: Pushover alerts
+
+The Proxmox host mails the same way as PBS (step 10): under Datacenter → Notifications, `mail-to-root` and `default-matcher` disabled, an SMTP target `fastmail` from `pve@<your domain>` with recipient `root@pam`, a matcher `fastmail-matcher` set to "Always match" with target `fastmail`, and an address on `root@pam` under Datacenter → Permissions → Users.
+
+Warnings and errors (degraded ZFS pool, SMART errors, failed backup, verify or GC) also go to Pushover, on top of mail. Do the same in both web UIs: on the Proxmox host under Datacenter → Notifications, on PBS under Configuration → Notifications. The user key and the token of the Pushover app "Proxmox" are on pushover.net.
+
+1. Add → Webhook: name `pushover`, method `POST`, URL `https://api.pushover.net/1/messages.json`, header `Content-Type` = `application/json`, secrets `token` (the app's token) and `user` (the user key). Body:
+
+   ```json
+   {
+     "token": "{{ secrets.token }}",
+     "user": "{{ secrets.user }}",
+     "title": {{ json title }},
+     "message": {{ json message }}
+   }
+   ```
+
+   `json` adds the quotes and escaping, so `title` and `message` have none. Then Test on the target.
+
+1. Matchers → Add: name `pushover-alerts`, target `pushover`, mode "At least one rule does not match", one rule: Match Severity `info`, `notice`. Everything else (`warning`, `error`, `unknown`) reaches Pushover. Leave the mail matchers as they are: Pushover cuts messages at 1024 characters, so the full text, such as a backup log, is in the mail.
+
+On PBS, the datastore's notification mode (Datastore → `homelab` → Options) stays on the global notification settings, so its jobs go through these matchers.
+
 ### After losing the Proxmox host
 
 The backups are still on Holocron. Rebuild in this order:
@@ -691,7 +714,7 @@ The backups are still on Holocron. Rebuild in this order:
    ```
 
 1. Step 7 in full: the jobs, the user and a **new** token (the old secret went with the old PBS). Save the new secret and fingerprint.
-1. Steps 8 and 10: storage, backup job, mail and update notices.
+1. Steps 8, 10 and 12: storage, backup job, mail, update notices and Pushover alerts.
 1. On the Proxmox host, list the backups and restore `113` first, with its own ID. `113` is not in the `ansible` pool:
 
    ```sh
