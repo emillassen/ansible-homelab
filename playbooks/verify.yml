@@ -9,6 +9,7 @@
 #                      redirects not followed and certificates not checked
 #   verify_tcp:        ports that must accept a connection on 127.0.0.1
 #   verify_interfaces: network links that must be up
+#   verify_wireguard_psk: WireGuard interfaces whose every peer must have a PresharedKey
 #   verify_docker_exited_ok: containers allowed to be stopped (one-shot jobs)
 #   verify_wait:       seconds an app may take to come up after a deploy (default 300)
 # With -e verify_poll=true (the nightly deploy) units, HTTP, TCP and containers are
@@ -16,8 +17,7 @@
 # container still starting is not ready yet. Without it every check runs once.
 # Every guest also gets: no failed units, local disks under verify_disk_max_pct, NFS
 # shares (Holocron) under verify_nfs_max_pct and readable, no
-# reboot pending for over a day, no service left on replaced libraries (needrestart), (WireGuard) a
-# PresharedKey on every wg0 peer, and (Docker hosts) every container running and not unhealthy,
+# reboot pending for over a day, no service left on replaced libraries (needrestart), and (Docker hosts) every container running and not unhealthy,
 # every published port in docker_user_filter or docker_published_open, and DOCKER-USER
 # holding exactly those rules, entered first from FORWARD.
 - name: Verify
@@ -97,12 +97,12 @@
     - name: List WireGuard peers without a preshared key
       ansible.builtin.shell:
         executable: /bin/bash
-        cmd: set -o pipefail; wg show wg0 preshared-keys | awk '$2 == "(none)" {print $1}'
+        cmd: set -o pipefail; wg show {{ item | quote }} preshared-keys | awk '$2 == "(none)" {print $1}'
+      loop: "{{ verify_wireguard_psk | default([]) }}"
       register: verify_wg_psk
       changed_when: false
       failed_when: false
       check_mode: false
-      when: "'wireguard' in group_names"
 
     - name: Fetch the HTTP endpoints
       ansible.builtin.uri:
@@ -246,9 +246,11 @@
 
     - name: Note WireGuard peers without a preshared key
       ansible.builtin.set_fact:
-        verify_problems: "{{ verify_problems + (['wg0 peers unreadable: ' ~ verify_wg_psk.stderr] if verify_wg_psk.rc != 0
-                             else verify_wg_psk.stdout_lines | map('regex_replace', '^', 'WireGuard peer without a PresharedKey: ') | list) }}"
-      when: "'wireguard' in group_names"
+        verify_problems: "{{ verify_problems + ([item.item ~ ' peers unreadable: ' ~ item.stderr] if item.rc != 0
+                             else item.stdout_lines | map('regex_replace', '^', item.item ~ ' peer without a PresharedKey: ') | list) }}"
+      loop: "{{ verify_wg_psk.results }}"
+      loop_control:
+        label: "{{ item.item }}"
 
     - name: Note bad HTTP answers
       ansible.builtin.set_fact:
