@@ -36,7 +36,7 @@
 # the connecting address, not a forwarded header, so Cloudflare can't relay to these.
 # Only nextcloud.indud.io, which comes in through Cloudflare, leaves this out.
 (lan_only) {
-	@outside not remote_ip 192.168.1.0/24
+	@outside not remote_ip 192.168.1.0/24 192.168.10.0/24
 	abort @outside
 }
 
@@ -91,7 +91,7 @@ ha.hjem.sh {
 
 hermes.hjem.sh {
 	import lan_only
-	@allowed remote_ip 192.168.1.102 192.168.1.42 192.168.1.151
+	@allowed remote_ip 192.168.1.102 192.168.1.42 192.168.10.42 192.168.1.151
 	handle @allowed {
 		handle_path /gateway/* {
 			reverse_proxy 192.168.1.225:8642
