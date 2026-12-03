@@ -21,7 +21,7 @@ https://drtv.hjem.sh (LAN only, no login) lists the shows in each library, with 
 - **Remove:** comments the line out as `# removed <date>: <url>`; downloaded files stay. A show DR has dropped is marked "gone from DR". Remove it, or the daily run fails on its 404.
 - **Download now:** starts `drtv-dl.service` early. The last run's result and log are on the page.
 
-`files/drtv_web.py` is one Flask file under gunicorn, both from Debian. It runs as root, like drtv-dl, so lists it rewrites on the share are owned as before; its systemd sandbox can write only to the libraries and its cache. A rewrite goes to a temp file renamed into place, so a run never reads half a list. DR titles and brands are cached in `/var/cache/drtv-web` and checked every 6 hours. POSTs must come from the page itself, as there is no login.
+`files/drtv_web.py` is one Flask file under gunicorn, both from Debian. It runs as root, like drtv-dl, so lists it rewrites on the share are owned as before; its systemd sandbox can write only to the libraries and its cache. A rewrite goes to a temp file renamed into place, so a run never reads half a list. DR titles and brands are cached in `/var/cache/drtv-web` and checked every 6 hours. POSTs must come from the page itself, as there is no login. It answers only to `drtv.hjem.sh` (`drtv_dl_web_host`) and to IP addresses, so a site that points its own name at the guest (DNS rebinding) is refused, and no other site may frame it.
 
 ## Two copies
 

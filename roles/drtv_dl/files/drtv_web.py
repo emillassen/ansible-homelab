@@ -14,6 +14,7 @@ and a folder that already holds it in any library is pointed out before adding.
 """
 
 import datetime
+import ipaddress
 import json
 import os
 import re
@@ -31,6 +32,7 @@ from flask import Flask, abort, redirect, render_template_string, request, url_f
 ROOT = os.environ.get("DRTV_ROOT", "/mnt/drtv")
 CACHE = os.environ.get("DRTV_CACHE", "/var/cache/drtv-web/cache.json")
 FILM_LIBRARY = os.environ.get("DRTV_FILM_LIBRARY", "Film")
+HOST = os.environ.get("DRTV_HOST", "drtv.hjem.sh")
 UNIT = "drtv-dl.service"
 LIST = "drtv-series.txt"
 API = ("https://production-cdn.dr-massive.com/api/page?device=web_browser"
@@ -39,12 +41,14 @@ SEARCH = "https://production-cdn.dr-massive.com/api/v2/search"
 URL_RE = re.compile(r"^https://www\.dr\.dk/drtv/(serie|saeson|program)/[\w-]+_\d+$")
 LINE_URL_RE = re.compile(r"^\s*(https://www\.dr\.dk/drtv/\S+)")
 LIBRARY_RE = re.compile(r"^\w[\w .-]{0,39}$")
+HOST_RE = re.compile(r"\[([0-9A-Fa-f:.]+)\](?::\d+)?|([A-Za-z0-9.-]+)(?::\d+)?")  # Host header
 VIDEO_EXT = (".mp4", ".mkv", ".m4v", ".webm")
 REFRESH_SECONDS = 6 * 3600
 
 app = Flask(__name__)
 write_lock = threading.RLock()  # re-entered by add(), around its duplicate check
 cache_lock = threading.Lock()
+refreshing = threading.Lock()  # held by the one full refresh that may run at a time
 cache = {"shows": {}, "folders": {}, "refreshed": 0}
 
 
@@ -242,10 +246,21 @@ def refresh(urls=None):
         save_cache()
 
 
+def full_refresh():
+    """Refresh every show, unless a full refresh is already running: then return at
+    once, so "Check now" pressed again and again starts only one."""
+    if not refreshing.acquire(blocking=False):
+        return
+    try:
+        refresh()
+    finally:
+        refreshing.release()
+
+
 def refresher():
     while True:
         try:
-            refresh()
+            full_refresh()
         except Exception as e:  # keep the thread alive; the next round tries again
             print(f"drtv-web: refresh failed: {e}", flush=True)
         time.sleep(REFRESH_SECONDS)
@@ -270,13 +285,40 @@ def run_state():
 
 # ---- pages -----------------------------------------------------------------
 
+def trusted_host(host):
+    """The page's own name, or an address (direct access, verify's /healthz). A site
+    elsewhere that points its own name at this guest (DNS rebinding) sends that name, so
+    its requests are refused here and its POSTs can't pass as same-origin below."""
+    m = HOST_RE.fullmatch(host)
+    if not m:
+        return False
+    name = (m[1] or m[2]).lower()
+    if name == HOST:
+        return True
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        return False
+
+
 @app.before_request
 def same_origin():
+    if not trusted_host(request.host):
+        abort(400)
     # The UI has no login (Caddy keeps it to the LAN), so a POST must come from its own page.
     if request.method == "POST":
         origin = request.headers.get("Origin") or request.headers.get("Referer", "")
         if urllib.parse.urlsplit(origin).netloc != request.host:
             abort(403)
+
+
+@app.after_request
+def no_framing(response):
+    # Another site can't frame the page and trick a click on its buttons.
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+    return response
 
 
 @app.get("/healthz")
@@ -352,6 +394,8 @@ def add():
     info = lookup(url)
     if info is None:
         return redirect(url_for("index", msg="DR didn't answer; try again in a minute."))
+    if info["gone"]:
+        return redirect(url_for("index", msg="DR doesn't have that link (404)."))
     # One lock across the checks and the write, so two adds of a show can't both get in.
     with write_lock:
         if url in all_urls():
@@ -413,7 +457,7 @@ def run():
 
 @app.post("/refresh")
 def refresh_now():
-    threading.Thread(target=refresh, daemon=True).start()
+    threading.Thread(target=full_refresh, daemon=True).start()
     return redirect(url_for("index", msg="Checking every show at DR; reload in a minute."))
 
 
