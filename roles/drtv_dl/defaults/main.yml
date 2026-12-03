@@ -12,4 +12,6 @@ drtv_dl_build_files:
   - fix-drtv-jpeg-images.patch
 # drtv-web, the page for adding and removing shows (drtv.hjem.sh through Caddy).
 drtv_dl_web_port: 8080
+# The name Caddy serves it under; other Host names are refused (DNS rebinding).
+drtv_dl_web_host: drtv.hjem.sh
 drtv_dl_web_dir: "{{ drtv_dl_home }}/web"
