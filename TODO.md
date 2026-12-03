@@ -21,7 +21,8 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 ## In progress
 
 1. [ ] Jellyfin Christmas library: once drtv-dl has downloaded DR's 23 Christmas calendars
-       into the new `Jul` library (added 2026-12-02; first run started by hand that day),
+       into the new `Jul` library (added 2026-12-02; the run restarted 2026-12-03 07:57 on
+       the faster setup, PR #81, and should finish that afternoon),
        add `Jul` to the Christmas library in Jellyfin and delete the old copies of the
        same shows there, as DR's are often better quality. Claude's Jellyfin API key is in
        `~/.config/homelab/jellyfin-token`. Overlaps (2026-12-02): 21 of DR's 23 shows are
@@ -40,6 +41,9 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 1. Gatus's fallback DNS (`9.9.9.9`, UniFi rule for `.117`): not yet tested with
    AdGuard stopped or after a reboot.
 1. `data_copy` fixes after the migration: the next rebuild is their first real run.
+1. drtv-dl `-t` (PR #81): a run killed while moving a video onto the share should, on
+   the next run, print "its move into the library was cut short" and fetch it again.
+   Tested only in nix-conf's suite.
 1. Renovate release dates (PR #68): the next Loki or Grafana release should get a PR
    about 3 days later. An image that never gets a PR (Docker Hub, over 1000 tags) stays
    under "Pending Status Checks" without `renovate-stuck` noticing.
