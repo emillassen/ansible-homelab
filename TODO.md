@@ -33,11 +33,7 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
          water leak is priority 2 (emergency), critical sensors offline 1, the rest 0. The
          dehumidifier's dead-humidity-sensor report was dropped. Old configs in the notes
          archive (`ha-automations-before-pushover-2026-12-02/`).
-       - changedetection.io: password cleared 2026-12-02 (it was rejected; backup
-         `changedetection.json.bak-2026-12-02` in the volume on `112`, delete when
-         fine). Set a new one under Settings → General, set the notification URL to
-         `pover://<user key>@<app token>` (none was set, globally or per watch) and send
-         a test.
+       - changedetection.io: done 2026-12-03 (new password, `pover://` URL).
        - Drop `vault_gatus_discord_webhook` from the vault; nothing reads it.
 
 ## On hold (user's call)
