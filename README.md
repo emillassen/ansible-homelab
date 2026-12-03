@@ -680,6 +680,8 @@ TOTP, not a YubiKey: WebAuthn is bound to one address, and the UI is reached as 
 
 ### 12. Proxmox host and PBS: Pushover alerts
 
+The Proxmox host mails the same way as PBS (step 10): under Datacenter → Notifications, `mail-to-root` and `default-matcher` disabled, an SMTP target `fastmail` with recipient `root@pam`, a matcher `fastmail-matcher` with target `fastmail`, and an address on `root@pam` under Datacenter → Permissions → Users.
+
 Warnings and errors (degraded ZFS pool, SMART errors, failed backup, verify or GC) also go to Pushover, on top of mail. Do the same in both web UIs: on the Proxmox host under Datacenter → Notifications, on PBS under Configuration → Notifications. The user key and the token of the Pushover app "Proxmox" are on pushover.net.
 
 1. Add → Webhook: name `pushover`, method `POST`, URL `https://api.pushover.net/1/messages.json`, header `Content-Type` = `application/json`, secrets `token` (the app's token) and `user` (the user key). Body:
