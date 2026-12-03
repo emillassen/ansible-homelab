@@ -1,5 +1,5 @@
 #!/home/ansible/venv/bin/python3 -u
-"""ansible-nightly: the 04:30 app deploy from main (cicd-plan-v4, phase 2: no rollback).
+"""ansible-nightly: the 04:30 app deploy from main, with no automatic rollback.
 
   ansible-nightly run [--now]          deploy (ansible-nightly.timer); --now skips the
                                        04:30-06:00 window check and allows 90 minutes
@@ -11,9 +11,9 @@
   ansible-nightly weekly               what waits for you: held guests, open PRs, dashboard
                                        approvals, the week's nights that didn't deploy all;
                                        prints it and pushes it to Gatus (Sunday timer,
-                                       or by hand to clear the monitor after a fix)
+                                       or by hand to refresh the monitor after a fix)
 
-Runs as ansible on 113 and holds run.lock throughout. Settings and secrets come from
+Runs as ansible on 113; run and dry-run hold run.lock throughout. Settings and secrets come from
 ~/.nightly.json (controller role). Everything it writes is under ~/nightly/.
 """
 import datetime as dt
@@ -39,7 +39,7 @@ N = HOME / "nightly"
 STATE, HELD, RUNS, TREES, LOGS = N / "state.json", N / "held", N / "runs", N / "trees", N / "logs"
 NEXTCLOUD = "nextcloud"
 LOCK_FLAG = "/run/nightly-nextcloud-lock.held"
-CAP = 200_000  # bytes kept per saved log
+CAP = 200_000  # characters kept per saved log
 PVE_CA = "/opt/ansible/files/pve-root-ca.pem"  # the CA provision.yml checks the API with
 
 

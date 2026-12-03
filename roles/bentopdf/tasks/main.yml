@@ -34,7 +34,6 @@
     state: absent
   when: bentopdf_install
 
-# The prebuilt simple-mode site; the old guest built the same thing with SIMPLE_MODE=true.
 - name: Remove the old site
   ansible.builtin.file:
     path: "{{ bentopdf_root }}"
@@ -67,7 +66,7 @@
     mode: "0644"
   when: bentopdf_install
 
-# Caddy proxies to https://<ip>:8443 with tls_insecure_skip_verify, as on the old guest.
+# Caddy proxies to https://<ip>:8443 with tls_insecure_skip_verify.
 - name: Make the self-signed certificate
   ansible.builtin.command:
     cmd: >-

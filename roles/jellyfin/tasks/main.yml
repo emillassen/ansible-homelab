@@ -102,7 +102,7 @@
     path: "{{ jellyfin_marker }}"
   register: jellyfin_migrated
 
-# The package starts Jellyfin with an empty library and an open setup wizard.
+# Started with no data, Jellyfin would open its setup wizard on an empty library.
 # It stays stopped until `run migrate` has copied the real data.
 - name: Run Jellyfin once its data is here
   ansible.builtin.service:

@@ -14,11 +14,11 @@ Hosts with `docker_loki_default: false` use `json-file` instead (the Loki VM its
 
 `rpcbind` (pulled in by `nfs-common`) is stopped and masked: the shares are NFS 4.2 (`nfs_automount`), which doesn't use it, and it would otherwise listen on port 111.
 
+## Postgres majors
+
+`tasks/postgres_major.yml` moves a Compose project's Postgres to a new major by dump and restore; Miniflux and Paperless include it after writing their compose files. The official image keeps each major in its own directory in the volume (`<major>/docker`), and won't start a new major while an older one is in the volume. It dumps from the still-running old container, moves the old directory out of the mount to `postgres-<old>` next to `_data`, starts the new major, restores, and writes `.postgres-<major>` in the project directory. `postgres-<old>` is the way back; delete it by hand once the new major has run fine.
+
 ## Resources
 
 1. https://docs.docker.com/engine/install/ubuntu/
 1. https://grafana.com/docs/loki/latest/send-data/docker-driver/configuration/
-
-## Postgres majors
-
-`tasks/postgres_major.yml` moves a Compose project's Postgres to a new major by dump and restore; Miniflux and Paperless include it after writing their compose files. The official image keeps each major in its own directory in the volume (`<major>/docker`), and won't start a new major while an older one is in the volume. It dumps from the still-running old container, moves the old directory out of the mount to `postgres-<old>` next to `_data`, starts the new major, restores, and writes `.postgres-<major>` in the project directory. `postgres-<old>` is the way back; delete it by hand once the new major has run fine.

@@ -48,13 +48,13 @@
       "extractVersion": "^v(?<version>.+)$"
     },
     {
-      "description": "Loki, its Docker driver and Grafana come from GitHub releases (Docker Hub hides the dates for images with over 1000 tags, and without a date the release age never passes). Plain versions only, so a security-suffixed release isn't picked",
+      "description": "Loki, its Docker driver and Grafana: GitHub release dates, as Docker Hub gives none past 1000 tags. Plain versions only, not security-suffixed ones",
       "matchDatasources": ["github-releases"],
       "matchPackageNames": ["grafana/loki", "grafana/grafana"],
       "extractVersion": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
     },
     {
-      "description": "Postgres has over 1000 tags on Docker Hub, which then gives no release dates, and no GitHub releases to use instead: don't hold it for a missing date",
+      "description": "Postgres: over 1000 tags on Docker Hub, so no release dates, and no GitHub releases instead; don't hold it for a missing date",
       "matchPackageNames": ["postgres"],
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },

@@ -1,5 +1,5 @@
 ---
-# On the old guest, with the app already stopped. Packs a directory and pulls it to the controller.
+# On the old guest; the caller stops the app first where it must. Packs a directory and pulls it to the controller.
 - name: Read {{ data_copy_path }}
   ansible.builtin.stat:
     path: "{{ data_copy_path }}"

@@ -1,7 +1,7 @@
 ---
-# Both directories are emptied first: the package's first start left a fresh
-# database and config behind. The data directory goes last, because its marker
-# is what lets the main role start Jellyfin.
+# Both directories are emptied first, so nothing the package left there mixes with
+# the copy. The data directory goes last, because its marker is what lets the main
+# role start Jellyfin.
 - name: Stop Jellyfin before replacing its data
   ansible.builtin.service:
     name: jellyfin

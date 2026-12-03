@@ -15,7 +15,8 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
        the tag back to 18.x (writes made on 19 are lost).
 1. [ ] **2026-12-09:** delete Uptime Kuma's leftovers on `124` if Gatus has been fine:
        `/opt/uptime-kuma` (code and `kuma.db` with the old history), then
-       `apt purge nodejs npm` there.
+       `apt purge nodejs npm` there, and drop `roles/gatus/tasks/retire_uptime_kuma.yml`
+       and its include.
 
 ## In progress
 
@@ -38,28 +39,19 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 
 1. Gatus's fallback DNS (`9.9.9.9`, UniFi rule for `.117`): not yet tested with
    AdGuard stopped or after a reboot.
-1. Gatus heartbeats: checked once per interval (25 h / 8 days) and restarted with Gatus,
-   so a missed push alerts after up to twice the interval, or not at all if the next push
-   comes first (Codex review 2026-12-02, accepted; `roles/gatus/README.md`).
 1. `data_copy` fixes after the migration: the next rebuild is their first real run.
-1. Renovate release dates (PR #68, 2026-12-02): Docker Hub hides tags past 1000, so
-   Loki, its driver and Grafana now follow GitHub releases, and postgres is
-   `timestamp-optional`. First real test: the next Loki or Grafana release should get a
-   PR about 3 days later. `renovate-stuck` emails if an automerge PR is open over 5
-   days, but it can't see an update that never gets a PR, so a new Docker Hub image
-   with over 1000 tags could still sit under "Pending Status Checks" unnoticed.
+1. Renovate release dates (PR #68): the next Loki or Grafana release should get a PR
+   about 3 days later. An image that never gets a PR (Docker Hub, over 1000 tags) stays
+   under "Pending Status Checks" without `renovate-stuck` noticing.
 
 ## Optional, not started
 
 1. Auto rollback (CI/CD phase 3, `cicd-plan-v4.md` in the notes archive "Auto rollback").
 1. Hermes `207` access: set `hermes_ssh_key` (README "Hermes `207`").
 1. Second DNS resolver, only if AdGuard outages actually bite. Smallest: a second AdGuard
-       LXC from the same role plus adguardhome-sync, UniFi DHCP hands out both. Bigger:
-       AdGuard → Technitium cluster (research 2026-12-02: clustering since v14, Nov 2025;
-       config sync still being fixed in 15.6.2, Oct 2026; edits only while the primary is
-       up; unclear whether blocklist URLs sync; no Caddy in front of the console, each
-       node needs its own cert; per-client rules need the Advanced Blocking app). Its
-       recursive resolution is no reason to switch, see "Decided".
+   LXC from the same role plus adguardhome-sync, both handed out by UniFi DHCP. A
+   Technitium cluster is bigger and still immature (research 2026-12-02, in the notes
+   archive).
 
 ## Decided, don't re-suggest
 
@@ -76,10 +68,5 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 
 1. `ansible_become: true` is an inventory var on VMs and beats the task keyword
    `become: false`; use task `vars: ansible_become: false` (fetch without slurp).
-1. Nextcloud AIO started from the command line (`START_CONTAINERS=1`) on a new host
-   fails until the `nextcloud-aio` network exists; the role creates it.
-1. AIO's database container dumps on stop and restores into an empty volume on start,
-   so copying `nextcloud_aio_database_dump` instead of the database volume is a dump
-   and restore.
 1. Windows PowerShell strips inner double quotes on `ssh host '...'`; send scripts as a
    here-string piped to `bash` with `` -replace "`r", "" ``.

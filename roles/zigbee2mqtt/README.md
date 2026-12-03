@@ -10,7 +10,8 @@ Rollback during a rebuild, on the Proxmox host. Disable the new service *first*:
 pct exec <new> -- systemctl disable --now zigbee2mqtt
 pct exec <old> -- systemctl start zigbee2mqtt   # after the old guest is back on its MAC and address
 ```
- A second instance on the coordinator, or a new network key, means re-pairing every device.
+
+A second instance on the coordinator, or a new network key, means re-pairing every device.
 
 The frontend (8081) is reachable only from `web_client_sources` (LAN clients use `z2m.hjem.sh`) and asks for a token: `frontend.auth_token`, given through the `ZIGBEE2MQTT_CONFIG_FRONTEND_AUTH_TOKEN` environment override from `/etc/zigbee2mqtt/frontend.env`. The token is `vault_zigbee2mqtt_frontend_token`.
 

@@ -1,6 +1,6 @@
 # loki
 
-Loki in Docker Compose, image pinned in `defaults/main.yml` (Renovate updates it), config from `templates/config.yml.j2`. It listens on 3100 and is pushed to through Caddy (`loki.hjem.sh`): every Docker VM's Loki driver sends there. DOCKER-USER lets only Caddy reach 3100 (`docker_user_filter` in the host's vars).
+Loki in Docker Compose, image pinned in `defaults/main.yml` (Renovate updates it), config from `templates/config.yml.j2`. It listens on 3100 and is pushed to through Caddy (`loki.hjem.sh`): the Loki driver on every Docker VM but this one and Nextcloud sends there. DOCKER-USER lets only Caddy reach 3100 (`docker_user_filter` in the host's vars).
 
 `data/` (owned by 10001, the image's user) isn't copied on a rebuild: Loki starts with no history. Logs are kept for 90 days (`retention_period` in the config); the compactor deletes older ones. The disk is 32 GB.
 

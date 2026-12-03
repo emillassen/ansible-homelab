@@ -16,8 +16,8 @@ reset_vault_pass=""
 home=/home/ansible
 
 [ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }
-# Never on the Proxmox host: there its first apply tried to purge postfix, which takes
-# proxmox-ve with it (2026-11-30, stopped only by pve-apt-hook). Checked before any change.
+# Never on the Proxmox host, checked before any change: its package purge would take
+# proxmox-ve with it.
 if [ -e /etc/pve ] || command -v pveversion >/dev/null 2>&1; then
   echo "refusing: this is the Proxmox host. Run it inside 113 (README \"113: bootstrap\")." >&2
   exit 1
@@ -31,7 +31,7 @@ echo "== ansible user"
 id ansible >/dev/null 2>&1 || useradd --system --create-home --home-dir "$home" --shell /bin/bash ansible
 install -d -o ansible -g ansible -m 0700 "$home/log" "$home/.ssh"
 install -d -o ansible -g ansible -m 0750 /opt/ansible
-# Commands run as ansible from here on; it cannot read /root.
+# Somewhere ansible can read, for the commands below that run as ansible (not /root).
 cd "$home"
 
 echo "== lock"
