@@ -3,7 +3,7 @@
 # (roles/gatus, on 124): POST <base><name>/external with this bearer token. Without the
 # token the verify, nightly and weekly timers stay off.
 controller_push_token: "{{ vault_gatus_push_token | default('') }}"
-controller_push_base: "http://{{ hostvars['uptime-kuma'].ansible_host }}:8080/api/v1/endpoints/ansible_"
+controller_push_base: "http://{{ hostvars['gatus'].ansible_host }}:8080/api/v1/endpoints/ansible_"
 # After the 01:00 unattended-upgrades run, the 02:00 reboots and the 05:00 updates.
 controller_verify_time: "07:30"
 

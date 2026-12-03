@@ -59,9 +59,8 @@
   roles:
     - myspeed
 
-# Gatus, on the guest that ran Uptime Kuma (hence the host name).
 - name: Gatus
-  hosts: managed:&uptime-kuma
+  hosts: managed:&gatus
   roles:
     - gatus
 
