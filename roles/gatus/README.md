@@ -27,7 +27,7 @@ All three come from the vault, written to `/etc/gatus/env` (root, 0600) and read
 
 Gatus publishes no binaries, only a container image, and needs a newer Go than Debian's. The role downloads the pinned Go (checked against go.dev's checksum) and the pinned source tag, builds a static binary into `/usr/local/bin/gatus` and writes `build-spec`, so a Renovate bump or a revert builds again. The Go, source and module caches (about 1.5 GB) are removed after each build.
 
-The build needs about 2.5 GB of memory, hence `memory: 3072` for `124`; Gatus itself uses tens of MB. Memory changes only take effect with `run provision --limit uptime-kuma` (the host keeps Uptime Kuma's name).
+The build needs about 2.5 GB of memory, hence `memory: 3072` for `124`; Gatus itself uses tens of MB. Memory changes only take effect with `run provision --limit gatus`.
 
 Its DNS is AdGuard plus `gatus_fallback_dns` (9.9.9.9), which a gateway rule lets only this host reach on port 53, so alerts still go out when AdGuard is down.
 
