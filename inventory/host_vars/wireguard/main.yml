@@ -25,3 +25,5 @@ verify_http:
   - url: http://127.0.0.1:10086/
 # The dashboard brings wg0 up, not wg-quick@wg0.
 verify_interfaces: [wg0]
+# Every peer has a PresharedKey (roles/wireguard/README.md, "Preshared keys").
+verify_wireguard_psk: [wg0]
