@@ -27,13 +27,6 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
        already in Christmas (23 folders, as two DR entries are pairs); new are Den Store
        Julefortælling and Selmas saga.
 
-1. [ ] Gatus alerts: Discord → Pushover (research 2026-12-02: Reddit switchers go ntfy →
-       Pushover over iPhone delivery; ntfy has no iOS critical alerts). After merge
-       (the PR carries `vault_gatus_pushover_token` and `vault_gatus_pushover_user`):
-       apply `--limit uptime-kuma`, stop BentoPDF for 4 minutes and check Down and Up
-       arrive. Then drop
-       `vault_gatus_discord_webhook` from the vault and delete the Discord webhook.
-
 ## On hold (user's call)
 
 1. [ ] Remove the temporary keys (README "Temporary laptop key"). Kept on purpose: the
