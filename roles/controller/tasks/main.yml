@@ -55,7 +55,7 @@
     group: ansible
     mode: "0644"
 
-- name: Allow you and any 207 agents, each through the forced command
+- name: Allow you and the agents on code, each through the forced command
   ansible.posix.authorized_key:
     user: ansible
     key: "{{ lookup('ansible.builtin.template', 'authorized_keys.j2') }}"

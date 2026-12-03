@@ -100,5 +100,5 @@ Bootstrap finished. The recap above must show changed=0.
 Next:
   On the Proxmox host: pct exec 113 -- rm -rf /root/ansible
   From the laptop: ssh ansible-controller run check --limit ansible-controller
-  From 207:        ssh ansible-controller run check --limit ansible-controller
+  From code:       ssh ansible-controller run check --limit ansible-controller
 DONE

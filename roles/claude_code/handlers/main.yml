@@ -1,0 +1,10 @@
+---
+# Ends the sessions running on it; their conversations stay on disk for `claude --resume`.
+- name: Restart Remote Control
+  ansible.builtin.systemd_service:
+    name: claude-remote-control@{{ item }}
+    state: restarted
+    daemon_reload: true
+  loop: "{{ claude_code_projects }}"
+  # On a fresh guest under --check the unit doesn't exist yet.
+  when: not ansible_check_mode

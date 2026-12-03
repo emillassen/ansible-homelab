@@ -14,8 +14,8 @@ emil_ssh_key_work: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE+IyJ3jdflc3L6JJnruytmg
 wireguard_lan_ip: 192.168.1.102
 # Printed by scripts/new-controller-keys.sh.
 controller_ssh_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILN3J6Yob8INNpKUODlZxy5FSonPRb2FAa3rAChBC/zr ansible-controller"
-# Optional. Empty means no agent access from 207. Printed by the 207 block in README.md.
-hermes_ssh_key: ""
+# Empty means no agent access from code (.225). Printed by the first apply on code.
+agent_ssh_key: ""
 # Only while rotating the controller key, see README.md.
 controller_ssh_key_previous: ""
 

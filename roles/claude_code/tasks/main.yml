@@ -1,0 +1,139 @@
+---
+- name: Install the tools sessions use
+  ansible.builtin.apt:
+    name:
+      - git
+      - gh
+      - jq
+      - ripgrep
+      - shellcheck
+      - python3-venv
+      - tmux
+    state: present
+
+- name: Create the managed settings directory
+  ansible.builtin.file:
+    path: /etc/claude-code
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Applies to every session on the VM, also ones you start over SSH.
+- name: Turn the auto-updater off (Renovate moves the pin)
+  ansible.builtin.copy:
+    content: |
+      {
+        "env": {
+          "DISABLE_AUTOUPDATER": "1"
+        }
+      }
+    dest: /etc/claude-code/managed-settings.json
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Read the release manifest
+  ansible.builtin.uri:
+    url: "{{ claude_code_download_url }}/{{ claude_code_version }}/manifest.json"
+    return_content: true
+  register: claude_code_manifest
+  check_mode: false
+
+# get_url skips the download when the file already has this checksum.
+- name: Install Claude Code {{ claude_code_version }}
+  ansible.builtin.get_url:
+    url: "{{ claude_code_download_url }}/{{ claude_code_version }}/linux-x64/claude"
+    dest: /usr/local/bin/claude
+    checksum: "sha256:{{ claude_code_manifest.json.platforms['linux-x64'].checksum }}"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart Remote Control
+
+- name: Create the projects directory
+  ansible.builtin.file:
+    path: "{{ claude_code_dir }}"
+    state: directory
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0755"
+
+# Made once; after that the sessions own the clone (branches, worktrees, pulls).
+- name: Clone the projects
+  ansible.builtin.git:
+    repo: "{{ claude_code_repos[item] }}"
+    dest: "{{ claude_code_dir }}/{{ item }}"
+    version: main
+    update: false
+  become: true
+  become_user: "{{ claude_code_user }}"
+  loop: "{{ claude_code_projects }}"
+
+# The agent key reaches the controller as the restricted agent-shell (roles/controller).
+- name: Create the agent key for the controller
+  ansible.builtin.command:
+    cmd: ssh-keygen -q -t ed25519 -N '' -C code-ansible -f {{ claude_code_home }}/.ssh/ansible-controller
+    creates: "{{ claude_code_home }}/.ssh/ansible-controller"
+  become: true
+  become_user: "{{ claude_code_user }}"
+
+- name: Point ssh at the controller
+  ansible.builtin.blockinfile:
+    path: "{{ claude_code_home }}/.ssh/config"
+    create: true
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0600"
+    marker: "# {mark} ANSIBLE MANAGED: ansible-controller"
+    block: |
+      Host ansible-controller
+        HostName {{ hostvars['ansible-controller'].ansible_host }}
+        User ansible
+        IdentityFile ~/.ssh/ansible-controller
+        IdentitiesOnly yes
+        StrictHostKeyChecking yes
+        UserKnownHostsFile ~/.ssh/known_hosts_ansible
+
+- name: Trust the controller's host key
+  ansible.builtin.copy:
+    content: >-
+      {{ hostvars['ansible-controller'].ansible_host }}
+      {{ lookup('ansible.builtin.file', inventory_dir ~ '/../known_hosts')
+      | regex_search('^ansible-controller (.*)$', '\1', multiline=true) | first }}
+    dest: "{{ claude_code_home }}/.ssh/known_hosts_ansible"
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0644"
+
+- name: Read the agent key
+  ansible.builtin.slurp:
+    src: "{{ claude_code_home }}/.ssh/ansible-controller.pub"
+  register: claude_code_agent_key
+  when: not ansible_check_mode
+
+- name: Report the agent key when the controller doesn't have it yet
+  ansible.builtin.debug:
+    msg: "Put this in agent_ssh_key in inventory/group_vars/all/main.yml: {{ claude_code_agent_key.content | b64decode | trim }}"
+  when:
+    - not ansible_check_mode
+    - (claude_code_agent_key.content | b64decode | trim) != agent_ssh_key
+
+- name: Install the Remote Control unit
+  ansible.builtin.template:
+    src: claude-remote-control@.service.j2
+    dest: /etc/systemd/system/claude-remote-control@.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Remote Control
+
+- name: Run a Remote Control server per project
+  ansible.builtin.systemd_service:
+    name: claude-remote-control@{{ item }}
+    enabled: true
+    state: started
+    daemon_reload: true
+  loop: "{{ claude_code_projects }}"
+  # On a fresh guest under --check the unit doesn't exist yet.
+  when: not ansible_check_mode

@@ -148,6 +148,11 @@
   roles:
     - immich
 
+- name: Claude Code
+  hosts: managed:&code
+  roles:
+    - claude_code
+
 - name: Nextcloud
   hosts: managed:&nextcloud
   roles:

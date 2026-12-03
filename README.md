@@ -20,7 +20,7 @@ ssh ansible-controller run provision --check --limit caddy
 ssh ansible-controller run migrate --check --limit mosquitto,mosquitto-old
 ```
 
-`provision`, `migrate`, `hold`, `release` and `nightly` (except `--dry-run`) are yours only; the `207` key can't run them.
+`provision`, `migrate`, `hold`, `release` and `nightly` (except `--dry-run`) are yours only; the agent key on `code` can't run them.
 
 ## Verify
 
@@ -148,32 +148,16 @@ echo '192.168.1.103 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN7/JqYY7GI01EM9kvQxQYfS
 
 Commit and push. The controller only gets code from GitHub.
 
-### Hermes `207`: the agents' key (optional)
+### `code`: the agents' key (optional)
 
-Skip this until you want Hermes to run `sync`, `check` and `apply`. As `emil` on `207`:
-
-```sh
-ssh-keygen -t ed25519 -N '' -C hermes-207-ansible -f ~/.ssh/ansible-controller
-cat ~/.ssh/ansible-controller.pub
-cat >> ~/.ssh/config <<'EOF'
-Host ansible-controller
-  HostName 192.168.1.103
-  User ansible
-  IdentityFile ~/.ssh/ansible-controller
-  IdentitiesOnly yes
-  StrictHostKeyChecking yes
-EOF
-echo '192.168.1.103 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN7/JqYY7GI01EM9kvQxQYfSD4TaQSfjeMlM2uRvVqoe' >> ~/.ssh/known_hosts
-```
-
-Put the printed key in `hermes_ssh_key` in `inventory/group_vars/all/main.yml`, commit, push, then:
+Skip this until you want the Claude Code sessions on `code` to run `sync`, `check` and `apply`. The first `apply` on `code` makes the key and prints it. Put it in `agent_ssh_key` in `inventory/group_vars/all/main.yml`, commit, push, then:
 
 ```sh
 ssh ansible-controller sync
 ssh ansible-controller run apply --limit ansible-controller
 ```
 
-To take the access away again, set `hermes_ssh_key` back to `""` and do the same.
+To take the access away again, set `agent_ssh_key` back to `""` and do the same.
 
 ### Proxmox host: create `113`
 
@@ -408,7 +392,7 @@ pct exec 113 -- /home/ansible/src/bootstrap-controller.sh https://github.com/emi
 
 ### Controller key
 
-This replaces the controller's client key. Its host key stays, so `known_hosts` on the laptop, on `207` and in the repo doesn't change. The new public key goes everywhere before the private key is swapped, and each step must finish with no failed or unreachable host before the next.
+This replaces the controller's client key. Its host key stays, so `known_hosts` on the laptop, on `code` and in the repo doesn't change. The new public key goes everywhere before the private key is swapped, and each step must finish with no failed or unreachable host before the next.
 
 1. Copy the current `controller_ssh_key` value into `controller_ssh_key_previous` in `inventory/group_vars/all/main.yml`.
 1. Make the new key and put the printed value in `controller_ssh_key`, then commit and push:
@@ -432,9 +416,9 @@ This replaces the controller's client key. Its host key stays, so `known_hosts` 
 
 1. Set `controller_ssh_key_previous` back to `""`, commit, push, then `sync` and `run apply`. It now connects with the new key and removes the old one.
 
-### The `207` key
+### The `code` key
 
-Re-run the `207` block in [Bootstrap](#hermes-207-the-agents-key-optional), update `hermes_ssh_key`, commit, push, then `sync` and `run apply --limit ansible-controller`.
+On `code`, as `emil`: `rm ~/.ssh/ansible-controller ~/.ssh/ansible-controller.pub`. Then `run apply --limit code` makes and prints a new one; continue as in [`code`: the agents' key](#code-the-agents-key-optional).
 
 ## Temporary laptop key
 
@@ -743,7 +727,8 @@ The backups are still on Holocron. Rebuild in this order:
 
 1. The controller key is root on every LXC and passwordless-sudo `emil` on every VM. Whoever holds `113` holds the fleet. SSH to `113` is key-only, from `.103`, `192.168.10.42` (`fw13` on Trusted), `.102` and `.225`.
 1. The vault password sits in plain text in `/home/ansible/.vault-pass` (0600). It and the controller key reach Holocron in `113`'s nightly backup.
-1. The `207` key has no passphrase. It can run `sync`, `check`, `apply`, `verify`, `held`, `weekly` and `nightly --dry-run`, not `provision`, `migrate`, `hold` or `release`. With `207`'s account-wide `gh` token, an agent can't push to `main` (the ruleset requires a PR with a passing `lint`), but it can open and merge its own PR and then apply it; "I merge" is a process rule, not a technical one.
+1. The agent key on `code` has no passphrase. It can run `sync`, `check`, `apply`, `verify`, `held`, `weekly` and `nightly --dry-run`, not `provision`, `migrate`, `hold` or `release`. With a `gh` login on `code`, an agent can't push to `main` (the ruleset requires a PR with a passing `lint`), but it can open and merge its own PR and then apply it; "I merge" is a process rule, not a technical one.
+1. Whoever holds your Claude account can start sessions on `code` from claude.ai, which run commands as `emil` (passwordless sudo) with that key and `gh` login.
 1. New guests' host keys are trusted on first scan, over the LAN, right after creation.
 1. The token's `VM.Allocate` on the pool can delete pool guests. No task uses `state: absent`.
 1. The firewalls are inside the guests (UFW, and DOCKER-USER for published Docker ports), so root on a guest can turn its own off. Jellyfin, Mosquitto, AdGuard's DNS, Caddy, WireGuard's UDP port and Talk's TURN port stay open to the whole flat LAN, for the clients that use them directly.

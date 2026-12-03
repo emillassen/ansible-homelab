@@ -2,7 +2,7 @@
 
 The Ansible controller, LXC `113` at `192.168.1.103`. The role installs the `ansible` user, its SSH key, the controller's host key (both restored from the vault, so a rebuilt `113` keeps its identity), and the `ansible-sync`, `ansible-run`, `agent-shell` and `ansible-nightly` commands, and the nightly deploy's timers (project README "Nightly deploy").
 
-What Ansible can't do here is in the bootstrap section of the [project README](../../README.md#bootstrap): creating the LXC, the UniFi reservation, the Proxmox token, the vault password and the key on `207`.
+What Ansible can't do here is in the bootstrap section of the [project README](../../README.md#bootstrap): creating the LXC, the UniFi reservation, the Proxmox token, and the vault password.
 
 ## Who can run what
 
@@ -10,7 +10,7 @@ What Ansible can't do here is in the bootstrap section of the [project README](.
 | ------------------------ | -------------- | -------------------------------------------------------------------------------- |
 | yours                    | `root`         | anything                                                                         |
 | yours                    | `ansible`      | `sync`, `run check`, `run apply`, `run verify`, `run provision`, `run migrate`, `run nightly`, `run hold`, `run release`, `run held`, `run weekly` |
-| `hermes-207-ansible`     | `ansible`      | `sync`, `run check`, `run apply`, `run verify`, `run held`, `run weekly`, `run nightly --dry-run`, from `.225` only, when `hermes_ssh_key` is set |
+| `code-ansible`           | `ansible`      | `sync`, `run check`, `run apply`, `run verify`, `run held`, `run weekly`, `run nightly --dry-run`, from `code` (`.225`) only, when `agent_ssh_key` is set |
 | the controller's own key | `root`         | anything (the controller manages itself)                                         |
 
 Every call through `agent-shell` is logged to the journal with the tag `agent-shell`:

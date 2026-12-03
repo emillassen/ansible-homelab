@@ -18,12 +18,17 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
        `apt purge nodejs npm` there, and drop `roles/gatus/tasks/retire_uptime_kuma.yml`
        and its include.
 
+## In progress
+
+1. [ ] `code` (`218`) replaces Hermes on `207`: provision, apply, log in, then the cutover
+       to `.225` (`roles/claude_code/README.md`). Then set `agent_ssh_key` if wanted.
+
 ## On hold (user's call)
 
 1. [ ] Remove the temporary keys (README "Temporary laptop key"). Kept on purpose: the
        user drives Claude Code on this laptop from work, and the passphraseless
        `homelab-temp` key (plus `emil_ssh_key_work`) is how that reaches the controller,
-       guests and GitHub. Revisit only with a replacement, e.g. a restricted key like 207's.
+       guests and GitHub. Revisit only with a replacement, e.g. the agent key on `code`.
 
 ## Untested, watch when it happens
 
@@ -40,7 +45,6 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 ## Optional, not started
 
 1. Auto rollback (CI/CD phase 3, `cicd-plan-v4.md` in the notes archive "Auto rollback").
-1. Hermes `207` access: set `hermes_ssh_key` (README "Hermes `207`").
 1. Second DNS resolver, only if AdGuard outages actually bite. Smallest: a second AdGuard
    LXC from the same role plus adguardhome-sync, both handed out by UniFi DHCP. A
    Technitium cluster is bigger and still immature (research 2026-12-02, in the notes
