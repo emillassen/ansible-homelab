@@ -13,6 +13,10 @@ The new guest holds the same server key as the old one, so the dashboard only ru
 
 The kernel module comes from the Proxmox host; an unprivileged container can't load it.
 
+## Preshared keys
+
+Every peer has its own PresharedKey (since 2026-12-03), for post-quantum resistance until WireGuard v2 exists: Jason Donenfeld's [post of 2026-12-02](https://lists.zx2c4.com/pipermail/wireguard/2026-December/009817.html) recommends it as things stand. A new peer gets one when it is created in WGDashboard (Pre-Shared Key on); the device's config from the dashboard (QR code or download) carries it. `run verify`, and so the nightly deploy, reports any `wg0` peer without one by its public key.
+
 ## Per-peer SSH
 
 Every peer gets `192.168.1.0/24` and is masqueraded to `.102`, so the guests can't tell peers apart. The `FORWARD` chain can, because it runs before the NAT and WireGuard has already dropped any packet whose source isn't the peer's `AllowedIPs`. SSH through the tunnel is allowed only from `10.0.0.3` (work laptop) and `10.0.0.4` (`fw13`); `10.0.0.2` and `10.0.0.5` are phones.

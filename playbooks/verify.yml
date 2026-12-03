@@ -16,7 +16,8 @@
 # container still starting is not ready yet. Without it every check runs once.
 # Every guest also gets: no failed units, local disks under verify_disk_max_pct, NFS
 # shares (Holocron) under verify_nfs_max_pct and readable, no
-# reboot pending for over a day, no service left on replaced libraries (needrestart), and (Docker hosts) every container running and not unhealthy,
+# reboot pending for over a day, no service left on replaced libraries (needrestart), (WireGuard) a
+# PresharedKey on every wg0 peer, and (Docker hosts) every container running and not unhealthy,
 # every published port in docker_user_filter or docker_published_open, and DOCKER-USER
 # holding exactly those rules, entered first from FORWARD.
 - name: Verify
@@ -91,6 +92,17 @@
       changed_when: false
       failed_when: false
       check_mode: false
+
+    # Only the peers' public keys are printed, never the preshared keys themselves.
+    - name: List WireGuard peers without a preshared key
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: set -o pipefail; wg show wg0 preshared-keys | awk '$2 == "(none)" {print $1}'
+      register: verify_wg_psk
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: "'wireguard' in group_names"
 
     - name: Fetch the HTTP endpoints
       ansible.builtin.uri:
@@ -231,6 +243,12 @@
       when:
         - verify_needrestart.rc | default(-1) == 0
         - verify_stale | length > 0
+
+    - name: Note WireGuard peers without a preshared key
+      ansible.builtin.set_fact:
+        verify_problems: "{{ verify_problems + (['wg0 peers unreadable: ' ~ verify_wg_psk.stderr] if verify_wg_psk.rc != 0
+                             else verify_wg_psk.stdout_lines | map('regex_replace', '^', 'WireGuard peer without a PresharedKey: ') | list) }}"
+      when: "'wireguard' in group_names"
 
     - name: Note bad HTTP answers
       ansible.builtin.set_fact:
