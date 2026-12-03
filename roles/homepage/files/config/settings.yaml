@@ -4,7 +4,6 @@
 
 title: Homepage
 color: slate
-# favicon: bookmark-multiple.svg
 disableCollapse: true
 headerStyle: clean
 iconStyle: theme

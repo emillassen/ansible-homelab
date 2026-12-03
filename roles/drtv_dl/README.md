@@ -2,7 +2,7 @@
 
 Keeps the DRTV libraries on Holocron current. `drtv-dl` (a yt-dlp wrapper that names downloads for Jellyfin and writes NFOs and artwork) runs daily at 10:00 from `drtv-dl.timer`, once per library: each directory under `/mnt/drtv` that holds a `drtv-series.txt`. To add a show, add its URL to the right `drtv-series.txt`; a new directory with its own list is picked up on the next run.
 
-yt-dlp works in `/var/cache/drtv-dl/work` on the guest's own disk (`drtv-dl -t`) and moves only each finished video onto the share: merging and embedding in place rewrote every 1.1 GB episode three times over NFS, and took four times as long as the download. The guest disk needs room for about three episodes. A run may take up to 36 hours (a new library of a few hundred episodes), then systemd stops it.
+yt-dlp works in `/var/cache/drtv-dl/work` on the guest's own disk (`drtv-dl -t`) and moves only finished videos onto the share, instead of rewriting each one there at every step. The disk needs room for about three episodes. systemd stops a run after 36 hours (a new library of a few hundred episodes takes most of a day).
 
 A run that fails in any library fails `drtv-dl.service`, which `verify` reports as a failed unit. The output is in the journal:
 

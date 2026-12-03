@@ -164,7 +164,7 @@
   notify: Restart gatus
 
 # Root-only; systemd reads it before dropping to gatus.
-- name: Write the webhook and push token
+- name: Write the Pushover keys and the push token
   ansible.builtin.template:
     src: env.j2
     dest: "{{ gatus_config_dir }}/env"

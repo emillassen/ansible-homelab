@@ -11,7 +11,7 @@ services:
       - {{ meshmonitor_device }}:/dev/ttyACM0
     volumes:
       - ./data:/data
-    # SESSION_SECRET, copied from the old VM by `run migrate`.
+    # SESSION_SECRET, from the vault; `run migrate` checks it matches the old VM's.
     env_file: .env
     environment:
       - NODE_ENV=production

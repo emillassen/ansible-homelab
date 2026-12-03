@@ -7,8 +7,8 @@ meshmonitor_project: /home/emil/meshmonitor
 meshmonitor_device: /dev/serial/by-id/usb-Seeed_Studio_XIAO_nRF52840_F1FE13AC5544BFF4-if00
 # The entrypoint drops to node (uid 1000), who owns data/.
 meshmonitor_uid: "1000"
-# MeshMonitor stays stopped until `run migrate` has copied data/ and the session secret.
+# MeshMonitor stays stopped until `run migrate` has copied data/.
 meshmonitor_marker: "{{ meshmonitor_project }}/data/.migrated"
-# What `run migrate` copies from. meshmonitor-old overrides it: its data is in a named volume.
+# What `run migrate` copies from; a legacy host with its data in a named volume overrides it.
 meshmonitor_export_data: "{{ meshmonitor_project }}/data"
 meshmonitor_session_secret: "{{ vault_meshmonitor_session_secret }}"

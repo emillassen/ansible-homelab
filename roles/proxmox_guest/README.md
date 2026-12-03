@@ -42,15 +42,6 @@ pveum acl modify /vms/903 --users ansible@pve --roles AnsibleClone
 pveum acl list | grep /vms/903
 ```
 
-## Stopping a run
-
-Ctrl-C on `ssh ansible-controller run …` ends the play within a few seconds. If `run` reports `busy` and nothing should be running, look on the host:
-
-```sh
-pct exec 113 -- pgrep -af ansible-playbook
-pct exec 113 -- pkill -f ansible-playbook
-```
-
 ## Resources
 
 1. https://docs.ansible.com/projects/ansible/latest/collections/community/proxmox/

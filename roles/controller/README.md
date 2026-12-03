@@ -9,14 +9,23 @@ What Ansible can't do here is in the bootstrap section of the [project README](.
 | Key                      | Login on `113` | Allowed                                                                          |
 | ------------------------ | -------------- | -------------------------------------------------------------------------------- |
 | yours                    | `root`         | anything                                                                         |
-| yours                    | `ansible`      | `sync`, `run check`, `run apply`, `run verify`, `run provision`, `run migrate`, `run nightly`, `run hold`, `run release`, `run held` |
-| `hermes-207-ansible`     | `ansible`      | `sync`, `run check`, `run apply`, `run verify`, `run held`, `run nightly --dry-run`, from `.225` only, when `hermes_ssh_key` is set |
+| yours                    | `ansible`      | `sync`, `run check`, `run apply`, `run verify`, `run provision`, `run migrate`, `run nightly`, `run hold`, `run release`, `run held`, `run weekly` |
+| `hermes-207-ansible`     | `ansible`      | `sync`, `run check`, `run apply`, `run verify`, `run held`, `run weekly`, `run nightly --dry-run`, from `.225` only, when `hermes_ssh_key` is set |
 | the controller's own key | `root`         | anything (the controller manages itself)                                         |
 
 Every call through `agent-shell` is logged to the journal with the tag `agent-shell`:
 
 ```sh
 journalctl -t agent-shell
+```
+
+## Stopping a run
+
+Ctrl-C on `ssh ansible-controller run …` ends the play within a few seconds. If `run` reports `busy` and nothing should be running, look on the Proxmox host:
+
+```sh
+pct exec 113 -- pgrep -af ansible-playbook
+pct exec 113 -- pkill -f ansible-playbook
 ```
 
 ## Rebuild `113`

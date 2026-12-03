@@ -26,21 +26,21 @@ ssh ansible-controller run migrate --check --limit mosquitto,mosquitto-old
 
 `run verify` (`playbooks/verify.yml`) checks that every guest is healthy, not only that its config matches. It changes nothing. A host fails with a list of everything wrong on it:
 
-1. Every guest: no failed systemd units, local disks under 80%, NFS shares on Holocron under 90% and answering within 30 s, no reboot pending for over 26 hours (unattended-upgrades reboots at 02:00).
-1. Docker hosts: every container running and not unhealthy, except those in `verify_docker_exited_ok`.
-1. From `host_vars`: `verify_units` must be active, `verify_http` must answer on the guest with its `status` (default 200, redirects not followed), `verify_tcp` ports must accept a connection, `verify_interfaces` must be up.
+1. Every guest: no failed systemd units, local disks under 80%, NFS shares on Holocron under 90% and answering within 30 s, no reboot pending for over 26 hours (unattended-upgrades reboots at 02:00), no service left on replaced libraries (needrestart).
+1. Docker hosts: every container running and not unhealthy, except those in `verify_docker_exited_ok`; every published port in `docker_user_filter` or `docker_published_open`; DOCKER-USER holding exactly the filter's rules, entered first from FORWARD.
+1. From `host_vars`: `verify_units` must be active, `verify_http` must answer on the guest with its `status` (default 200, redirects not followed), `verify_tcp` ports must accept a connection, `verify_interfaces` must be up, and every peer on a `verify_wireguard_psk` interface must have a PresharedKey.
 
 Run it after any `apply`, rebuild or Renovate merge, and whenever something seems off.
 
-`ansible-verify.timer` on `113` runs it every morning at 07:30 and pushes the result to Gatus (`roles/gatus`), endpoint `Verify` in group `Ansible`: up, or down with the failing hosts in the Pushover alert. It also goes down if nothing arrives for 25 hours. If it is busy behind another `sync` or `run`, it waits up to half an hour. The output is in `journalctl -u ansible-verify` on `113`.
+`ansible-verify.timer` on `113` runs it every morning at 07:30 and pushes the result to Gatus (`roles/gatus`), endpoint `Verify` in group `Ansible`: up, or down with the failing hosts in the Pushover alert. Its heartbeat is 25 hours (checked once per interval, so a missed push can take up to twice that to alert; `roles/gatus/README.md`). If it is busy behind another `sync` or `run`, it waits up to half an hour. The output is in `journalctl -u ansible-verify` on `113`.
 
 The controller's pushes all use one bearer token, `vault_gatus_push_token`, which the gatus role also gets. Without it, the controller role leaves the verify, nightly and weekly timers off. The monitors themselves are in `roles/gatus/defaults/main.yml`, so nothing is set up by hand in a UI.
 
 ## Nightly deploy
 
-`ansible-nightly.timer` on `113` deploys `main` at 04:30, one guest at a time (AdGuard, Caddy and WireGuard last), and starts no new guest after 06:00. It skips the night if CI on that commit isn't green, `sync` fails, the Proxmox API, storage, DNS or NFS is down, or tonight's 23:30 backup didn't finish by 00:30. A guest without a good backup tonight, or still running unattended-upgrades, waits for the next night.
+`ansible-nightly.timer` on `113` deploys `main` to every guest but `113` at 04:30, one at a time (AdGuard, Caddy and WireGuard last), and starts no new guest after 06:00. It skips the night if CI on that commit isn't green, `sync` fails, the Proxmox API, storage, DNS or NFS is down, or tonight's 23:30 backup didn't finish by 00:30. A guest without a good backup tonight, or still running unattended-upgrades, waits for the next night.
 
-Per guest: `verify` first (a guest already failing isn't touched), then `apply -e nightly=true`, then `verify` again, which waits up to `verify_wait` (default 300 s) for the app to come up. A guest whose apply would reboot it, or that fails, is **held**: the job skips it until you fix the cause and release it. Nothing is rolled back.
+Per guest: `verify` first (a guest already failing isn't touched), then `apply -e nightly=true`, then `verify` again, which retries each check every 10 s, `verify_wait` / 10 times (default 300 s), while the app comes up. A guest whose apply would reboot it, or that fails, is **held**: the job skips it until you fix the cause and release it. Nothing is rolled back.
 
 ```sh
 ssh ansible-controller run held                      # what is held and why
@@ -52,9 +52,9 @@ ssh ansible-controller run nightly --now             # a real run outside the wi
 ssh ansible-controller run weekly                    # what waits for you; pushes it too (below)
 ```
 
-Reports are in `/home/ansible/nightly/runs/<date>.md` on `113`, logs in `nightly/logs/`. Two Gatus push endpoints alert through Pushover: `Nightly result` (down with a summary when anything wasn't deployed) and `Nightly ran` (06:30; down if no run finished). Both also go down if nothing arrives for 25 hours.
+Reports are in `/home/ansible/nightly/runs/<date>.md` on `113`, logs in `nightly/logs/`. Two Gatus push endpoints alert through Pushover: `Nightly result` (down with a summary when anything wasn't deployed) and `Nightly ran` (06:30; down if no run finished). Both have the same 25-hour heartbeat.
 
-On Sundays at 08:00, `ansible-weekly.timer` pushes what waits for you to a third endpoint, `Weekly todo`: held guests, open PRs over a day old, updates under "Pending Approval" on Renovate's dashboard (#1), and the last 7 nights that didn't deploy everything (held guests aside). It is up when nothing waits and down with a short list when something does. `run weekly` prints the full list and pushes it too, so after fixing what it listed, run it to turn the endpoint green. Days before the first nightly run on record don't count. Every down push alerts, not only the first, and it goes down if nothing arrives for 8 days (checked once per 8 days, see `roles/gatus/README.md`).
+On Sundays at 08:00, `ansible-weekly.timer` pushes what waits for you to a third endpoint, `Weekly todo`: held guests, PRs open over a day, updates under "Pending Approval" on Renovate's dashboard (#1), and the nights of the last 7 that didn't deploy everything (held guests aside). It is up when nothing waits, down with a short list otherwise, and every down push alerts (at most every 5 minutes). `run weekly` prints the full list and pushes it too, so run it after a fix to refresh the endpoint; a night that didn't deploy everything stays listed for 7 days. Its heartbeat is 8 days.
 
 ## Bootstrap
 
@@ -244,19 +244,20 @@ printf 'Authorization: PVEAPIToken=ansible@pve!provision=%s\n' "$SECRET" |
 unset SECRET
 ```
 
-It must list exactly `/pool/ansible`, `/vms/903`, `/storage/local-zfs`, `/storage/local` and `/sdn/zones/localnetwork`.
+It must list exactly `/pool/ansible`, `/vms/903`, `/storage/local-zfs`, `/storage/local`, `/sdn/zones/localnetwork` and `/nodes/<host name>`.
 
 ### GitHub: Renovate
 
-Install the Renovate app on the repo. It opens a dependency dashboard issue and one PR per bump. An update only merges once the release is 3 days old (`minimumReleaseAge`).
+Install the Renovate app on the repo. It opens a dependency dashboard issue and one PR per bump. An update only merges once the release is 3 days old (`minimumReleaseAge`), except Postgres, which Docker Hub gives no release date.
 
 Renovate merges minor, patch and digest updates itself once `lint` passes. It waits for that by its own runs, so a merge can take a few hours. Anything in `.github/workflows/` merges on its own too, majors included: it only affects CI, and it merges only when the required `lint` check passes. These still wait for you:
 
 1. Majors of the apps and their parts. A Postgres major waits for approval on the dependency dashboard first.
 1. Immich: server, machine learning and Valkey come as one PR. Its Postgres image isn't tracked; update it from the matching upstream Compose file.
+1. yt-dlp for drtv-dl: rebase its DRTV patches first (`roles/drtv_dl/README.md`).
 1. Minors and majors in the root `requirements.txt`, `requirements-uv.txt` and `requirements.yml` (patches merge on their own). They take effect at `sync`, so follow one with `run check`.
 
-Two pins follow upstream instead of their own release stream:
+Two dependencies follow upstream instead of their own releases:
 
 1. Zigbee2MQTT's pnpm has no pin: the role installs the version the tag's `package.json` names in `packageManager`.
 1. Gotenberg is held below 9 (`allowedVersions`) to match the Gotenberg major in Paperless's upstream Compose file. Raise the limit when Paperless moves.
@@ -308,12 +309,12 @@ Repo setting: auto-merge allowed, head branches deleted after merge.
 
 ## Rebuild a guest
 
-Before each rebuild, the report lists the data to copy, how, and how it will be tested. Below, `<host>` is the new guest, `<old>` and `<new>` are the old and new IDs.
+Before a rebuild, write down the data to copy, how, and how to test it. Below, `<host>` is the new guest, `<old>` and `<new>` are the old and new IDs.
 
 1. Keep the nightly deploy off it: `ssh ansible-controller run hold <host> rebuild`.
-1. Point the inventory at both guests. Add the old guest to `legacy_lxc` or `legacy_vm` in `inventory/hosts.yml` as `<host>-old`, with `ansible_host` (its production IP) and `migrate_roles` (the roles with a `migrate_export.yml`). In `inventory/host_vars/<host>/main.yml` set `legacy_host: <host>-old`, the new `vmid`, `net_production: false` and `ansible_host` to the temporary address. Copy the `<host>` line in `known_hosts` to a `<host>-old` line. Afterwards, remove all of it again.
+1. Point the inventory at both guests. Add the old guest to `legacy_lxc` or `legacy_vm` in `inventory/hosts.yml` as `<host>-old`, with `ansible_host` (its production IP) and `migrate_roles` (the roles with a `migrate_export.yml`). In `inventory/host_vars/<host>/main.yml` set `legacy_host: <host>-old`, the new `vmid`, `net_production: false` and `ansible_host` to the temporary address. Copy the `<host>` line in `known_hosts` to a `<host>-old` line. Once the rebuild is accepted, remove `<host>-old`, its `known_hosts` line and `legacy_host` again.
 1. Provision on the temporary MAC and DHCP address, as in "Add a service". Zigbee2MQTT and anything on NFS stay stopped.
-1. Copy the data, if the service has any. The old guest lists its roles under `migrate_roles` in `inventory/hosts.yml`. The export stops the app on the old guest, so this is the start of the outage:
+1. Copy the data, if the service has any. The old guest lists its roles under `migrate_roles` in `inventory/hosts.yml`. Most exports stop the app on the old guest, so this is usually the start of the outage (Caddy keeps serving; AdGuard restarts after its export):
 
    ```sh
    ssh ansible-controller run migrate --check --limit <host>,<host>-old
@@ -337,7 +338,7 @@ Before each rebuild, the report lists the data to copy, how, and how it will be 
 
    The second `apply` must show `changed=0`, and `run verify --limit <host>` must pass. Then test through the Caddy hostname with real data.
 
-1. Rollback, on the Proxmox host. `<mac_temp>` is in `inventory/host_vars/<host>/main.yml`. For a VM use `qm` and `--net0 virtio=<mac_temp>,bridge=vmbr0,firewall=1`. For Zigbee2MQTT run `pct exec <new> -- systemctl disable --now zigbee2mqtt` first, so 116 can't take the coordinator back on its next boot:
+1. Rollback, on the Proxmox host. `<mac_temp>` is in `inventory/host_vars/<host>/main.yml`. For a VM use `qm` and `--net0 virtio=<mac_temp>,bridge=vmbr0,firewall=1`. For Zigbee2MQTT run `pct exec <new> -- systemctl disable --now zigbee2mqtt` first, so the new guest can't take the coordinator back on its next boot:
 
    ```sh
    pct stop <new>
@@ -354,7 +355,7 @@ A rebuild is done when it's accepted and has a backup (the 23:30 PBS job picks u
 
 Restore it from its nightly PBS backup (see "Backups"); that brings the data and the `.migrated` markers back, and `run check --limit <host>` should then show nothing to do.
 
-Provisioning it again with no old guest to copy from (a fresh install) leaves each app with copied data stopped: its start is gated on `.migrated` in its data directory (the role's `*_marker` default or "Check for the migrated data" task). Once the data is in place, or to start empty on purpose, create the marker on the guest and apply:
+Provisioning it again with no old guest to copy from (a fresh install) leaves the apps that wait for copied data stopped. Most wait for a marker, the role's `*_marker` default (usually `.migrated` in the data directory); Zigbee2MQTT waits for `data/configuration.yaml`. Once the data is in place, or to start empty on purpose, create the marker on the guest and apply:
 
 ```sh
 touch <data directory>/.migrated
@@ -376,7 +377,7 @@ A bump to `ansible-core`, `uv` or a collection takes effect at `sync`, which rei
 
 ## Secrets
 
-Every password, token and key that Ansible writes comes from the vault (`inventory/group_vars/all/vault.yml`), never generated on the guest, so a guest rebuilt from scratch gets the same logins. A role's default names the vault variable (`esphome_dashboard_password: "{{ vault_esphome_dashboard_password }}"`); a missing one fails the run with the variable's name.
+Every password, token and key that Ansible writes comes from the vault (`inventory/group_vars/all/vault.yml`), never generated on the guest (BentoPDF's self-signed certificate aside), so a guest rebuilt from scratch gets the same logins. A role's default names the vault variable (`esphome_dashboard_password: "{{ vault_esphome_dashboard_password }}"`); a missing one fails the run with the variable's name.
 
 Add one with `.venv/bin/ansible-vault edit inventory/group_vars/all/vault.yml`; a random value comes from `openssl rand -base64 32 | tr -d '/+=' | cut -c1-32`. Then commit, push, sync and apply.
 
@@ -437,7 +438,7 @@ Re-run the `207` block in [Bootstrap](#hermes-207-the-agents-key-optional), upda
 
 ## Temporary laptop key
 
-During the rebuild, a key without a passphrase at `~/.ssh/homelab-temp` stands in for the YubiKey: it is `emil_ssh_key_temp` (controller and every guest), and a write deploy key on this repo. A second one, `~/.ssh/homelab-temp-signing`, signs the repo's commits (GitHub won't take a deploy key as a signing key). A third, `emil_ssh_key_work`, lets the work laptop (`C:\Users\<you>\.ssh\homelab-work`) run commands on the controller and log in to the VMs as `emil`, only from `wireguard_lan_ip`, where WireGuard traffic reaches the LAN. The old VMs got it by hand (paste below); they go away with their rebuilds. Remove them once everything is rebuilt:
+Kept on purpose while this laptop is used remotely from work (TODO.md, "On hold"). A key without a passphrase at `~/.ssh/homelab-temp` stands in for the YubiKey: it is `emil_ssh_key_temp` (controller and every guest), and a write deploy key on this repo. A second one, `~/.ssh/homelab-temp-signing`, signs the repo's commits (GitHub won't take a deploy key as a signing key). A third, `emil_ssh_key_work`, lets the work laptop (`C:\Users\<you>\.ssh\homelab-work`) run commands on the controller and log in to the VMs as `emil`, only from `wireguard_lan_ip`, where WireGuard traffic reaches the LAN. To remove them, once there's a replacement:
 
 1. Set `emil_ssh_key_temp: ""` and `emil_ssh_key_work: ""` in `inventory/group_vars/all/main.yml`, commit and push with the YubiKey, then:
 
@@ -724,7 +725,7 @@ The backups are still on Holocron. Rebuild in this order:
 1. The token's `VM.Allocate` on the pool can delete pool guests. No task uses `state: absent`.
 1. The firewalls are inside the guests (UFW, and DOCKER-USER for published Docker ports), so root on a guest can turn its own off. Jellyfin, Mosquitto, AdGuard's DNS, Caddy, WireGuard's UDP port and Talk's TURN port stay open to the whole flat LAN, for the clients that use them directly.
 1. unattended-upgrades takes every origin, so third-party apt repos are not pinned. Lists refresh at 00:30, installs run at 01:00 and guests reboot at 02:00 when needed.
-1. Until they are removed, the temporary laptop keys have no passphrase. Whoever copies it gets root on every guest, `run` on the controller (including `provision` and `migrate`), push to this repo and commits that show as verified.
+1. The temporary laptop keys have no passphrase. Whoever copies `homelab-temp` gets root on every guest, `run` on the controller (including `provision` and `migrate`), push to this repo and commits that show as verified.
 1. Nextcloud AIO updates itself daily at 05:00 on the beta channel, as upstream recommends, outside Renovate's delay and review.
 1. The repo is public: IPs, MACs and public keys are visible, and the vault files can be attacked offline. The vault password must be long and random.
 1. Python packages are pinned by version, not hash. Galaxy collections are not signature-checked.
@@ -734,7 +735,7 @@ The backups are still on Holocron. Rebuild in this order:
 1. OS updates have no automatic rollback. Last night's 23:30 backup, taken before the 01:00 updates, is the rollback; restore it by hand.
 1. If the Proxmox host is down, nothing alerts (Gatus runs on it). You notice the outage itself.
 1. Gatus (`124`) is the one guest allowed past the LAN's DNS block, to `9.9.9.9`, so its alerts still go out when AdGuard is down.
-1. Third-party apt repos (Docker, Jellyfin, NodeSource) can ship a major through unattended-upgrades, outside Renovate.
+1. Third-party apt repos (Docker, Jellyfin, Mosquitto) can ship a major through unattended-upgrades, outside Renovate.
 1. Backups are on Holocron, in the same house, with no off-site copy. PBS doesn't encrypt them; Holocron's disk encryption covers stolen or discarded disks, not access to the running Holocron or the share.
 1. PBS doesn't hold the NFS-backed app data (Immich library, Nextcloud data, books) or Jellyfin's media; backing those up is Holocron's job.
 

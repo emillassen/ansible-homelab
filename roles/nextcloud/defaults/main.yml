@@ -1,7 +1,7 @@
 ---
-# Nextcloud AIO: the mastercontainer creates and updates every other container itself
-# (the brief's one self-updater), so only its image is set here. The beta channel, as
-# before: AIO doesn't support going back from beta to latest.
+# Nextcloud AIO: the mastercontainer creates and updates every other container itself,
+# so only its image is set here. Beta channel: AIO doesn't support going back from beta
+# to latest.
 nextcloud_aio_image: ghcr.io/nextcloud-releases/all-in-one:beta
 nextcloud_project: /home/emil/nextcloud
 # The data directory (and AIO's unused backup folder) on Holocron. Its NFS rule

@@ -2,7 +2,7 @@
 
 Debian's `smokeping` with Apache, updated by unattended-upgrades. `General` and `Targets` come from this role; the RRD history in `/var/lib/smokeping` is not carried over, so graphs start empty.
 
-The package serves at `/smokeping/smokeping.cgi`, not `/`. Apache on the guest redirects `/` there, so the Caddy route is a plain `reverse_proxy`.
+The package serves at `/smokeping/smokeping.cgi`, not `/`. Caddy redirects `/` there itself: Apache's own redirect, behind the proxy, would point at http.
 
 A syntax error in `Targets` stops the daemon. The handler runs `smokeping --check` before every restart and stops the play if it fails, leaving the running daemon on the old config. To check by hand:
 
@@ -16,7 +16,7 @@ A failed run forgets the restart, so the next run, with nothing left to change, 
 systemctl restart smokeping apache2
 ```
 
-The package pulls in `exim4` through `default-mta`. It listens on `127.0.0.1` only and nothing on the guest sends mail.
+The package needs a mail transport agent, so this guest keeps the image's postfix (`base_purge_packages_lxc: []`). It listens on localhost only, and nothing on the guest sends mail.
 
 ## Resources
 

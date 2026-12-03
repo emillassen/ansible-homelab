@@ -2,8 +2,9 @@
 # Copies a service's data from its old guest to the new one, through the controller.
 #   run migrate [--check] --limit <host>,<host>-old
 # The old guest lists its roles in `migrate_roles` (inventory/hosts.yml). Each role
-# has tasks/migrate_export.yml (stop the app, dump, pull to the controller) and
-# tasks/migrate_import.yml (push, restore, write a marker, delete the staging copy).
+# has tasks/migrate_export.yml (usually: stop the app, pack or dump, pull to the
+# controller) and tasks/migrate_import.yml (push, restore, write a marker, delete the
+# staging copy); the role's README says what differs.
 - name: Export from the old guest
   hosts: legacy
   gather_facts: false
