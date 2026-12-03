@@ -2,6 +2,8 @@
 
 Keeps the DRTV libraries on Holocron current. `drtv-dl` (a yt-dlp wrapper that names downloads for Jellyfin and writes NFOs and artwork) runs daily at 10:00 from `drtv-dl.timer`, once per library: each directory under `/mnt/drtv` that holds a `drtv-series.txt`. To add a show, add its URL to the right `drtv-series.txt`; a new directory with its own list is picked up on the next run.
 
+yt-dlp works in `/var/cache/drtv-dl/work` on the guest's own disk (`drtv-dl -t`) and moves only each finished video onto the share: merging and embedding in place rewrote every 1.1 GB episode three times over NFS, and took four times as long as the download. The guest disk needs room for about three episodes. A run may take up to 36 hours (a new library of a few hundred episodes), then systemd stops it.
+
 A run that fails in any library fails `drtv-dl.service`, which `verify` reports as a failed unit. The output is in the journal:
 
 ```sh
@@ -23,7 +25,7 @@ https://drtv.hjem.sh (LAN only, no login) lists the shows in each library, with 
 
 ## Two copies
 
-The laptop keeps its own drtv-dl in nix-conf (`pkgs/drtv-dl`), with the tests (`tests/cases/drtv-dl`). `files/drtv-dl.sh` and the two patches here are copies of nix-conf's at commit `4df1fe5`. Change the script in nix-conf, run its tests there, then copy the three files here unchanged. On the laptop Nix wraps the script in strict mode and its PATH; here the "Install drtv-dl" task does the same.
+The laptop keeps its own drtv-dl in nix-conf (`pkgs/drtv-dl`), with the tests (`tests/cases/drtv-dl`). `files/drtv-dl.sh` and the two patches here are copies of nix-conf's at commit `11469f1`. Change the script in nix-conf, run its tests there, then copy the three files here unchanged. On the laptop Nix wraps the script in strict mode and its PATH; here the "Install drtv-dl" task does the same.
 
 ## yt-dlp
 

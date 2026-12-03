@@ -7,12 +7,14 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/drtv-dl-all {{ drtv_dl_root }}
-# yt-dlp's cache; /root is hidden below.
+# yt-dlp works under %C/drtv-dl/work on the guest's disk and moves only finished
+# videos onto the share. %C/drtv-dl also holds yt-dlp's cache; /root is hidden below.
+ExecStart=/usr/local/sbin/drtv-dl-all {{ drtv_dl_root }} %C/drtv-dl/work
 CacheDirectory=drtv-dl
 Environment=XDG_CACHE_HOME=%C/drtv-dl
-# Days of new episodes after a gap take hours; a hung download must not block the next day.
-TimeoutStartSec=12h
+# A new library of a few hundred episodes takes a day or more (about 3 min each); a
+# hung run still ends.
+TimeoutStartSec=36h
 Nice=10
 NoNewPrivileges=true
 PrivateTmp=true
