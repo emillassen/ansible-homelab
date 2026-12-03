@@ -18,17 +18,6 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
        `apt purge nodejs npm` there, and drop `roles/gatus/tasks/retire_uptime_kuma.yml`
        and its include.
 
-## In progress
-
-1. [ ] Jellyfin Christmas library: once drtv-dl has downloaded DR's 23 Christmas calendars
-       into the new `Jul` library (added 2026-12-02; the run restarted 2026-12-03 07:57 on
-       the faster setup, PR #81, and should finish that afternoon),
-       add `Jul` to the Christmas library in Jellyfin and delete the old copies of the
-       same shows there, as DR's are often better quality. Claude's Jellyfin API key is in
-       `~/.config/homelab/jellyfin-token`. Overlaps (2026-12-02): 21 of DR's 23 shows are
-       already in Christmas (23 folders, as two DR entries are pairs); new are Den Store
-       Julefortælling and Selmas saga.
-
 ## On hold (user's call)
 
 1. [ ] Remove the temporary keys (README "Temporary laptop key"). Kept on purpose: the
@@ -67,6 +56,10 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 - DNS forwards upstream over DoH/DoT, privacy first; no recursive resolution, as that
   sends the queries out unencrypted where the ISP can read them.
 - The ESP32-S3-BOX-3 is retired; no panel, Bluetooth proxy or radar reuse.
+- Jellyfin's Christmas library includes drtv-dl's `Jul` (2026-12-03); the old copies of DR's
+  shows are deleted, except two. Jul og grønne skove has both: DR's looks better but
+  is about 9 min shorter per episode. Sebastians Jul keeps only the old 576p copy, as
+  DR's is 480p with a logo; its link is commented out in Jul's list.
 
 ## Lessons
 
