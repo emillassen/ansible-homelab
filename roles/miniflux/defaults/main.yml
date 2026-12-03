@@ -1,7 +1,7 @@
 ---
 # The database is restored from a dump, so Miniflux can't be older than the one that wrote it.
 # renovate: datasource=docker depName=miniflux/miniflux
-miniflux_version: "2.3.5"
+miniflux_version: "2.3.6"
 # A major bump is dumped and restored by docker_host/tasks/postgres_major.yml (renovate.json holds majors back).
 # renovate: datasource=docker depName=postgres
 miniflux_postgres_version: "19.0-alpine"
