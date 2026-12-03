@@ -741,7 +741,7 @@ The backups are still on Holocron. Rebuild in this order:
 
 ## Accepted risks
 
-1. The controller key is root on every LXC and passwordless-sudo `emil` on every VM. Whoever holds `113` holds the fleet. SSH to `113` is key-only, from `.103`, `.42`, `.102` and `.225`.
+1. The controller key is root on every LXC and passwordless-sudo `emil` on every VM. Whoever holds `113` holds the fleet. SSH to `113` is key-only, from `.103`, `.42` (and `192.168.10.42` on Trusted), `.102` and `.225`.
 1. The vault password sits in plain text in `/home/ansible/.vault-pass` (0600). It and the controller key reach Holocron in `113`'s nightly backup.
 1. The `207` key has no passphrase. It can run `sync`, `check`, `apply`, `verify`, `held`, `weekly` and `nightly --dry-run`, not `provision`, `migrate`, `hold` or `release`. With `207`'s account-wide `gh` token, an agent can't push to `main` (the ruleset requires a PR with a passing `lint`), but it can open and merge its own PR and then apply it; "I merge" is a process rule, not a technical one.
 1. New guests' host keys are trusted on first scan, over the LAN, right after creation.
