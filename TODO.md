@@ -27,15 +27,6 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
        already in Christmas (23 folders, as two DR entries are pairs); new are Den Store
        Julefortælling and Selmas saga.
 
-1. [ ] Discord → Pushover, the rest (Gatus, healthchecks.io, Unraid and ARM done
-       2026-12-02, PR #77; every Discord webhook deleted):
-       - Home Assistant: done 2026-12-02. No automation calls the removed Discord bot;
-         water leak is priority 2 (emergency), critical sensors offline 1, the rest 0. The
-         dehumidifier's dead-humidity-sensor report was dropped. Old configs in the notes
-         archive (`ha-automations-before-pushover-2026-12-02/`).
-       - changedetection.io: done 2026-12-03 (new password, `pover://` URL).
-       - Drop `vault_gatus_discord_webhook` from the vault; nothing reads it.
-
 ## On hold (user's call)
 
 1. [ ] Remove the temporary keys (README "Temporary laptop key"). Kept on purpose: the
