@@ -1,6 +1,7 @@
 ---
 vmid: 126
-cores: 2
+# 4: every download is decoded in full to check it (drtv-dl), which is CPU-bound.
+cores: 4
 memory: 1024
 disk_gb: 8
 mac_temp: "BC:24:11:9A:4B:F5"

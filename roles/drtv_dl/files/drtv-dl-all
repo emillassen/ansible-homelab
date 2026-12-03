@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Managed by Ansible. Runs drtv-dl in every library under ROOT: each directory that
-# holds a drtv-series.txt. A failed library doesn't stop the others; the run fails at
+# holds a drtv-series.txt, with yt-dlp's work done under WORK (drtv-dl -t) if given. A failed library doesn't stop the others; the run fails at
 # the end if any did, so the unit fails and verify reports it.
 set -uo pipefail
 
-root="${1:?usage: drtv-dl-all ROOT}"
+root="${1:?usage: drtv-dl-all ROOT [WORK]}"
+work="${2:-}"
 shopt -s nullglob
 lists=("$root"/*/drtv-series.txt)
 if [[ ${#lists[@]} -eq 0 ]]; then
@@ -16,7 +17,7 @@ rc=0
 for list in "${lists[@]}"; do
   lib="$(dirname "$list")"
   echo "drtv-dl-all: $lib"
-  if ! drtv-dl -d "$lib" </dev/null; then
+  if ! drtv-dl -d "$lib" ${work:+-t "$work"} </dev/null; then
     echo "drtv-dl-all: $lib failed" >&2
     rc=1
   fi
