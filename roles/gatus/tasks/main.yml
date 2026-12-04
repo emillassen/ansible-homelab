@@ -206,6 +206,3 @@
     path: /etc/resolv.conf
     line: "nameserver {{ gatus_fallback_dns }}"
   when: gatus_fallback_dns | length > 0
-
-- name: Retire Uptime Kuma
-  ansible.builtin.import_tasks: retire_uptime_kuma.yml
