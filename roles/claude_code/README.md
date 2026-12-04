@@ -27,17 +27,6 @@ Until the login, the unit is skipped (its condition on `~/.claude/.credentials.j
 
 A new project: add it to `claude_code_projects` and `claude_code_repos`, apply, then trust it as above and start its unit.
 
-## Cutover from Hermes
+## Hermes
 
-1. Once `code` works on its temporary address, stop Hermes: `qm shutdown 207 && qm set 207 --onboot 0` on the Proxmox host.
-1. In UniFi, move the `192.168.1.225` reservation to `mac_production` from `inventory/host_vars/code/main.yml`.
-1. Set `net_production: true` and `ansible_host: 192.168.1.225`, remove the `hermes.hjem.sh` block from `roles/caddy/templates/Caddyfile.j2`, commit, push, then:
-
-   ```sh
-   ssh ansible-controller sync
-   ssh ansible-controller run provision --limit code
-   ssh ansible-controller run apply --limit code
-   ssh ansible-controller run apply --limit caddy
-   ```
-
-1. Delete `207` once you're sure nothing on it is needed.
+`code` took over Hermes's `192.168.1.225` on 2026-12-04: the UniFi reservation is on the MAC it was built on, so `mac_temp` and `mac_production` are the same. Hermes (`207`) is stopped; delete it once you're sure nothing on it is needed.

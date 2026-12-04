@@ -5,16 +5,16 @@ cores: 4
 memory: 8192
 disk_gb: 32
 mac_temp: "BC:24:11:25:CC:95"
-mac_production: "BC:24:11:2A:87:D4"
-# Hermes's address (207), taken over at cutover by moving its UniFi reservation to
-# mac_production. The controller lets the agent key in from here only.
+# The MAC it was built on: the UniFi reservation for .225 (Hermes's address before) is on it.
+mac_production: "BC:24:11:25:CC:95"
+# The controller lets the agent key in from here only.
 ip_production: 192.168.1.225
 ip_static: false
 startup: ""
-net_production: false
-# Set to the temporary DHCP address after provision, back to ip_production at cutover.
-ansible_host: 192.168.1.174
+net_production: true
+ansible_host: 192.168.1.225
 
-# run verify (playbooks/verify.yml). Inactive until you have logged in (roles/claude_code/README.md).
+# run verify (playbooks/verify.yml). Inactive until you have logged in and enabled
+# Remote Control (roles/claude_code/README.md).
 # One per project in claude_code_projects.
 verify_units: [claude-remote-control@ansible-homelab]
