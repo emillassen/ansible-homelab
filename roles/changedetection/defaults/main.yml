@@ -2,7 +2,7 @@
 # Versions and dates from GitHub: ghcr.io gives Renovate no release dates, so the
 # 3-day release age would hold every update.
 # renovate: datasource=github-releases depName=dgtlmoon/changedetection.io
-changedetection_version: "0.70.4"
+changedetection_version: "0.71.1"
 # The headless Chrome for watches set to the browser (html_webdriver).
 # renovate: datasource=docker depName=dgtlmoon/sockpuppetbrowser
 changedetection_browser_version: "0.0.5"
