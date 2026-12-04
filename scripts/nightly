@@ -464,6 +464,11 @@ def deploy(t, base_tree, guest, sha, inv, state, logdir, good_backups, names):
 
         rc, out = playbook(base_tree, ["playbooks/verify.yml", "--limit", guest], 1800)
         save(logdir / f"{guest}-baseline.log", out)
+        # A guest applied by hand since its last deploy (or renamed) fails against the
+        # config it was deployed with; if it passes against tonight's, it is healthy.
+        if rc != 0 and base_tree != t:
+            rc, out = playbook(t, ["playbooks/verify.yml", "--limit", guest], 1800)
+            save(logdir / f"{guest}-baseline-target.log", out)
         if rc != 0:
             return {**rec, "result": "already failing", "note": "before the deploy: " + problems(out)}
 

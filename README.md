@@ -40,7 +40,7 @@ The controller's pushes all use one bearer token, `vault_gatus_push_token`, whic
 
 `ansible-nightly.timer` on `113` deploys `main` to every guest but `113` at 04:30, one at a time (AdGuard, Caddy and WireGuard last), and starts no new guest after 06:00. It skips the night if CI on that commit isn't green, `sync` fails, the Proxmox API, storage, DNS or NFS is down, or tonight's 23:30 backup didn't finish by 00:30. A guest without a good backup tonight, or still running unattended-upgrades, waits for the next night.
 
-Per guest: `verify` first (a guest already failing isn't touched), then `apply -e nightly=true`, then `verify` again, which retries each check every 10 s, `verify_wait` / 10 times (default 300 s), while the app comes up. A guest whose apply would reboot it, or that fails, is **held**: the job skips it until you fix the cause and release it. Nothing is rolled back.
+Per guest: `verify` first, against the commit last deployed to it, or tonight's if it only passes that (it was applied by hand since); a guest failing both isn't touched. Then `apply -e nightly=true`, then `verify` again, which retries each check every 10 s, `verify_wait` / 10 times (default 300 s), while the app comes up. A guest whose apply would reboot it, or that fails, is **held**: the job skips it until you fix the cause and release it. Nothing is rolled back.
 
 ```sh
 ssh ansible-controller run held                      # what is held and why
