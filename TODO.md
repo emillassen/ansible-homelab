@@ -18,12 +18,10 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
        `apt purge nodejs npm` there, and drop `roles/gatus/tasks/retire_uptime_kuma.yml`
        and its include.
 
-## In progress
-
-1. [ ] `code` (`218`) replaces Hermes on `207`: provision, apply, log in, then the cutover
-       to `.225` (`roles/claude_code/README.md`). Then set `agent_ssh_key` if wanted.
-
 ## On hold (user's call)
+
+1. [ ] Delete Hermes's VM `207` (stopped 2026-12-04, replaced by `code`) once nothing on
+       it is needed.
 
 1. [ ] Remove the temporary keys (README "Temporary laptop key"). Kept on purpose: the
        user drives Claude Code on this laptop from work, and the passphraseless

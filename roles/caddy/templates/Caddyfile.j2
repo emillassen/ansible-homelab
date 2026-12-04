@@ -89,20 +89,6 @@ ha.hjem.sh {
 	reverse_proxy 192.168.1.104:8123
 }
 
-hermes.hjem.sh {
-	import lan_only
-	@allowed remote_ip 192.168.1.102 192.168.10.42 192.168.1.151
-	handle @allowed {
-		handle_path /gateway/* {
-			reverse_proxy 192.168.1.225:8642
-		}
-		handle {
-			reverse_proxy 192.168.1.225:9119
-		}
-	}
-	respond 403
-}
-
 hjem.sh, homepage.hjem.sh {
 	import lan_only
 	reverse_proxy 192.168.1.108:3000
