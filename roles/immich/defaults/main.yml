@@ -1,7 +1,9 @@
 ---
 # The database is restored from a dump, so Immich can't be older than the one that wrote it.
 # Server and machine learning share the version. Read the release notes before a bump.
-# renovate: datasource=docker depName=ghcr.io/immich-app/immich-server
+# Versions and dates from GitHub: ghcr.io gives Renovate no release dates, so the
+# 3-day release age would hold every update.
+# renovate: datasource=github-releases depName=immich-app/immich
 immich_version: "v3.4.2"
 # The database image Immich's own docker-compose.yml pins for the version above (Postgres
 # with VectorChord). Not bumped by Renovate: take it from that release's compose file.
