@@ -72,7 +72,7 @@
       "automerge": false
     },
     {
-      "description": "Controller tooling takes effect at sync, not apply: minors and majors merge by hand, then sync and run check",
+      "description": "Controller tooling takes effect at sync, not apply: ansible-core's minors (its feature releases, which drop deprecated features), uv's 0.x minors and every major merge by hand, then sync and run check",
       "matchFileNames": [
         "requirements.txt",
         "requirements-uv.txt",
@@ -80,6 +80,13 @@
       ],
       "automerge": false,
       "matchUpdateTypes": ["minor", "major"]
+    },
+    {
+      "description": "Galaxy collections follow semver, so their minors merge on their own like patches; the nightly syncs first and holds a guest that breaks",
+      "matchFileNames": ["requirements.yml"],
+      "matchUpdateTypes": ["minor"],
+      "automerge": true,
+      "platformAutomerge": false
     },
     {
       "description": "yt-dlp for drtv-dl: its two DRTV patches are rebased onto each version (in nix-conf, then copied), so it merges by hand",
