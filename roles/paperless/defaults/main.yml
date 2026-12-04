@@ -1,5 +1,7 @@
 ---
-# renovate: datasource=docker depName=ghcr.io/paperless-ngx/paperless-ngx
+# Versions and dates from GitHub: ghcr.io gives Renovate no release dates, so the
+# 3-day release age would hold every update.
+# renovate: datasource=github-releases depName=paperless-ngx/paperless-ngx
 paperless_version: "3.5.1"
 # A major bump is dumped and restored by docker_host/tasks/postgres_major.yml (renovate.json holds majors back).
 # renovate: datasource=docker depName=postgres

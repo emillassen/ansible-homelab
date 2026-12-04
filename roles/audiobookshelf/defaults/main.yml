@@ -1,6 +1,8 @@
 ---
 # The data is copied, so this can't be older than the version that last wrote it.
-# renovate: datasource=docker depName=ghcr.io/advplyr/audiobookshelf
+# Versions and dates from GitHub: ghcr.io gives Renovate no release dates, so the
+# 3-day release age would hold every update.
+# renovate: datasource=github-releases depName=advplyr/audiobookshelf
 audiobookshelf_version: "2.38.0"
 audiobookshelf_project: /home/emil/audiobookshelf
 # Audiobookshelf stays stopped until `run migrate` has copied config/ and metadata/.

@@ -43,7 +43,10 @@
         "alam00000/bentopdf",
         "gethomepage/homepage",
         "WGDashboard/WGDashboard",
-        "TwiN/gatus"
+        "TwiN/gatus",
+        "Yeraze/meshmonitor",
+        "advplyr/audiobookshelf",
+        "paperless-ngx/paperless-ngx"
       ],
       "extractVersion": "^v(?<version>.+)$"
     },
