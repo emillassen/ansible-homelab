@@ -7,8 +7,6 @@ VM `code` (`218`, `192.168.1.225`): Claude Code, run as a Remote Control server 
 - Each project in `claude_code_projects` is cloned once, from `claude_code_repos`, and then left alone.
 - The first apply makes `~/.ssh/ansible-controller`, the agent key for the controller, and prints it. It reaches `113` only through `agent-shell agent` (project README "`code`: the agents' key").
 
-Nothing here is copied from `207`; Hermes's data stays there.
-
 ## After the first apply
 
 Log in, trust the project and enable Remote Control once, as `emil` on `code` (each needs a terminal):
@@ -29,4 +27,4 @@ A new project: add it to `claude_code_projects` and `claude_code_repos`, apply, 
 
 ## Hermes
 
-`code` took over Hermes's `192.168.1.225` on 2026-12-04: the UniFi reservation is on the MAC it was built on, so `mac_temp` and `mac_production` are the same. Hermes (`207`) is stopped; delete it once you're sure nothing on it is needed.
+`code` took over Hermes's `192.168.1.225` on 2026-12-04: the UniFi reservation is on the MAC it was built on, so `mac_temp` and `mac_production` are the same. Hermes's VM `207` was deleted the same day.
