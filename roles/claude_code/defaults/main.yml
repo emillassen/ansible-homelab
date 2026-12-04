@@ -20,3 +20,19 @@ claude_code_repos:
   homelab: https://github.com/emillassen/homelab.git
   nix-conf: https://github.com/emillassen/nix-conf.git
   sift: https://github.com/emillassen/sift.git
+# Merged into ~/.claude/settings.json; the file's other keys are left alone. opusplan
+# plans on Opus and executes on Sonnet; modelSettings sets each one's effort.
+claude_code_settings:
+  model: opusplan
+  modelSettings:
+    claude-opus-5-5:
+      effortLevel: high
+    claude-sonnet-5-5:
+      effortLevel: medium
+# Codex: the base model, and one ~/.codex/<name>.config.toml per profile (codex -p <name>).
+claude_code_codex_model: gpt-6.2-sol
+claude_code_codex_effort: medium
+claude_code_codex_profiles:
+  deep: { model: gpt-6.2-astra, effort: high }
+  milestone: { model: gpt-6.2-astra, effort: xhigh }
+  cheap: { model: gpt-6-luna, effort: low }

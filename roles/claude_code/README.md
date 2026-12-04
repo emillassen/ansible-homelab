@@ -5,6 +5,7 @@ VM `code` (`218`, `192.168.1.225`): Claude Code, run as a Remote Control server 
 - The binary is pinned in `defaults/main.yml` (Renovate, npm `@anthropic-ai/claude-code`) and checked against the checksum in Anthropic's manifest. Its auto-updater is off (`/etc/claude-code/managed-settings.json`). An update restarts the servers, which ends running sessions at the 04:30 deploy; `claude --resume` in the project picks a conversation up again.
 - `claude-remote-control@<project>` runs `claude remote-control --spawn worktree` as `emil` in `~/code/<project>`, so each new session gets its own git worktree. It restarts on a crash and comes back after a reboot. A session that was running is lost, but its conversation stays on disk.
 - Each project in `claude_code_projects` is cloned once, from `claude_code_repos`, and then left alone.
+- Model defaults are in `defaults/main.yml`: `claude_code_settings` is merged into `~/.claude/settings.json` (Claude Code `opusplan`, effort per model), and Codex gets its base model in a managed block at the top of `~/.codex/config.toml` plus one `~/.codex/<name>.config.toml` per profile (`codex -p deep|milestone|cheap`). Each apply puts them back, so change them there, not with `/model`.
 - The first apply makes `~/.ssh/ansible-controller`, the agent key for the controller, and prints it. It reaches `113` only through `agent-shell agent` (project README "`code`: the agents' key").
 
 ## After the first apply

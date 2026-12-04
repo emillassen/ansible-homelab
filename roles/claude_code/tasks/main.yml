@@ -119,6 +119,67 @@
     - not ansible_check_mode
     - (claude_code_agent_key.content | b64decode | trim) != agent_ssh_key
 
+- name: Create the Claude Code user directory
+  ansible.builtin.file:
+    path: "{{ claude_code_home }}/.claude"
+    state: directory
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0775"
+
+- name: Read the Claude Code user settings
+  ansible.builtin.slurp:
+    src: "{{ claude_code_home }}/.claude/settings.json"
+  register: claude_code_user_settings
+  failed_when: false
+
+# Sessions read it when they start; nothing restarts.
+- name: Set the Claude Code model and effort
+  vars:
+    claude_code_current: "{{ claude_code_user_settings.content | default('e30=') | b64decode | from_json }}"
+  ansible.builtin.copy:
+    content: "{{ claude_code_current | combine(claude_code_settings, recursive=true) | to_nice_json(indent=2) }}\n"
+    dest: "{{ claude_code_home }}/.claude/settings.json"
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0664"
+
+- name: Create the Codex config directory
+  ansible.builtin.file:
+    path: "{{ claude_code_home }}/.codex"
+    state: directory
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0700"
+
+# Top-level keys must come before the first [table], so the block sits at the top.
+- name: Set the Codex model and effort
+  ansible.builtin.blockinfile:
+    path: "{{ claude_code_home }}/.codex/config.toml"
+    create: true
+    insertbefore: BOF
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0600"
+    marker: "# {mark} ANSIBLE MANAGED: model"
+    block: |
+      model = "{{ claude_code_codex_model }}"
+      model_reasoning_effort = "{{ claude_code_codex_effort }}"
+      review_model = "{{ claude_code_codex_model }}"
+
+- name: Write the Codex profiles
+  ansible.builtin.copy:
+    content: |
+      model = "{{ item.value.model }}"
+      model_reasoning_effort = "{{ item.value.effort }}"
+    dest: "{{ claude_code_home }}/.codex/{{ item.key }}.config.toml"
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0600"
+  loop: "{{ claude_code_codex_profiles | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
 - name: Install the Remote Control unit
   ansible.builtin.template:
     src: claude-remote-control@.service.j2
