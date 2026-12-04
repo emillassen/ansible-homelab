@@ -20,9 +20,6 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 
 ## On hold (user's call)
 
-1. [ ] Delete Hermes's VM `207` (stopped 2026-12-04, replaced by `code`) once nothing on
-       it is needed.
-
 1. [ ] Remove the temporary keys (README "Temporary laptop key"). Kept on purpose: the
        user drives Claude Code on this laptop from work, and the passphraseless
        `homelab-temp` key (plus `emil_ssh_key_work`) is how that reaches the controller,
