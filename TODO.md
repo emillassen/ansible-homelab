@@ -13,10 +13,6 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 
        Rollback until then: stop the project, move `postgres-18` back to `_data/18`, set
        the tag back to 18.x (writes made on 19 are lost).
-1. [ ] **2026-12-09:** delete Uptime Kuma's leftovers on `124` if Gatus has been fine:
-       `/opt/uptime-kuma` (code and `kuma.db` with the old history), then
-       `apt purge nodejs npm` there, and drop `roles/gatus/tasks/retire_uptime_kuma.yml`
-       and its include.
 
 ## On hold (user's call)
 
