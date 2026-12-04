@@ -9,7 +9,14 @@ claude_code_home: /home/{{ claude_code_user }}
 # One Remote Control server per project, each in a clone under claude_code_dir.
 # A clone is made once and then left alone; the sessions own it.
 claude_code_dir: "{{ claude_code_home }}/code"
+# Private repos clone with emil's `gh` login on code.
 claude_code_projects:
   - ansible-homelab
+  - homelab
+  - nix-conf
+  - sift
 claude_code_repos:
   ansible-homelab: https://github.com/emillassen/ansible-homelab.git
+  homelab: https://github.com/emillassen/homelab.git
+  nix-conf: https://github.com/emillassen/nix-conf.git
+  sift: https://github.com/emillassen/sift.git
