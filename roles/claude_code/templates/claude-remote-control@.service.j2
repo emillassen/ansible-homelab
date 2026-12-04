@@ -11,6 +11,8 @@ ConditionPathExists={{ claude_code_home }}/.claude/.credentials.json
 User={{ claude_code_user }}
 WorkingDirectory={{ claude_code_dir }}/%i
 Environment=HOME={{ claude_code_home }}
+# uvx in ~/.local/bin starts the unifi-network MCP plugin.
+Environment=PATH={{ claude_code_home }}/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
 Environment=DISABLE_AUTOUPDATER=1
 ExecStart=/usr/local/bin/claude remote-control --spawn worktree
 Restart=always
