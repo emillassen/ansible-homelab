@@ -6,4 +6,6 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 User=ansible
+# Exit on whether the result reached Gatus, not on the result (scripts/nightly).
+Environment=ANSIBLE_NIGHTLY_UNIT=1
 ExecStart=/usr/local/sbin/ansible-nightly weekly

@@ -13,6 +13,12 @@
                                        prints it and pushes it to Gatus (Sunday timer,
                                        or by hand to refresh the monitor after a fix)
 
+Exit codes: by hand, run exits 0 only if every guest deployed (1 otherwise, 75 if run.lock
+stayed busy, 64 outside the window) and ran-check 1 if no run finished today. Started by a
+unit (ANSIBLE_NIGHTLY_UNIT=1), run, ran-check and weekly exit 0 once their result reached
+Gatus, up or down, and 1 if the push failed: the result is Gatus's to alert on, and a
+failed unit (which run verify reports on 113) means something Gatus doesn't know.
+
 Runs as ansible on 113; run and dry-run hold run.lock throughout. Settings and secrets come from
 ~/.nightly.json (controller role). Everything it writes is under ~/nightly/.
 """
@@ -374,9 +380,9 @@ def lock(wait_s):
 
 
 def push(c, name, status, msg):
-    """Report to the Gatus external endpoint `ansible_<name>` (roles/gatus)."""
+    """Report to the Gatus external endpoint `ansible_<name>` (roles/gatus); True if it got there."""
     if not c.get("push_token"):
-        return
+        return False
     # Gatus puts the message into the Pushover JSON escaping only quotes, so a newline or a
     # backslash (sync's stderr, a crash repr) would make Pushover reject the alert.
     msg = " ".join(msg.split()).replace("\\", "/")
@@ -384,8 +390,17 @@ def push(c, name, status, msg):
         requests.post(f"{c['push_base']}{name}/external",
                       params={"success": "true" if status == "up" else "false", "error": msg[:250]},
                       headers={"Authorization": f"Bearer {c['push_token']}"}, timeout=30).raise_for_status()
+        return True
     except requests.RequestException as e:
         print(f"push to Gatus failed: {e}", file=sys.stderr)
+        return False
+
+
+def exit_code(rc, pushed):
+    """rc by hand; under a unit, whether the push got there (see the module docstring)."""
+    if os.environ.get("ANSIBLE_NIGHTLY_UNIT") == "1":
+        return 0 if pushed else 1
+    return rc
 
 
 def summary(guests):
@@ -522,9 +537,9 @@ def night(now_flag):
     # The run record is only touched with the lock held, so two starts can't share an attempt.
     if not lock(600):
         msg = "night skipped: run.lock busy for 10 min"
-        push(c, "nightly-result", "down", msg)
+        pushed = push(c, "nightly-result", "down", msg)
         print(msg, file=sys.stderr)
-        return 75
+        return exit_code(75, pushed)
     day = start.strftime("%Y-%m-%d")
     rec_path = RUNS / f"{day}.json"
     rec = read_json(rec_path, {"attempts": []})
@@ -545,9 +560,9 @@ def night(now_flag):
             if held():
                 msg += "; still held: " + ", ".join(held())
         good = msg == "all deployed"
-        push(c, "nightly-result", "up" if good else "down", msg)
+        pushed = push(c, "nightly-result", "up" if good else "down", msg)
         print(f"{a['id']}: {msg}")
-        return 0 if good else 1
+        return exit_code(0 if good else 1, pushed)
 
     write_json(rec_path, rec)
     state = read_json(STATE, {"guests": {}})
@@ -682,10 +697,9 @@ def ran_check():
     rec = read_json(RUNS / f"{now():%Y-%m-%d}.json", {"attempts": []})
     a = rec["attempts"][-1] if rec["attempts"] else None
     if a and a.get("finished"):
-        push(c, "nightly-ran", "up", f"{a['id']} finished {a['finished'][11:16]}")
-        return 0
-    push(c, "nightly-ran", "down", "no nightly run today" if not a else f"{a['id']} didn't finish")
-    return 1
+        return exit_code(0, push(c, "nightly-ran", "up", f"{a['id']} finished {a['finished'][11:16]}"))
+    return exit_code(1, push(c, "nightly-ran", "down",
+                             "no nightly run today" if not a else f"{a['id']} didn't finish"))
 
 
 # --- the weekly list --------------------------------------------------------------
@@ -765,8 +779,7 @@ def weekly():
         short.append("nights: " + ", ".join(d[5:] for d, _ in nights) + " (run weekly)")
     msg = "; ".join(short) or "nothing waiting"
     print("\n".join(lines) or "Nothing waiting.")
-    push(c, "weekly-todo", "down" if short else "up", msg)
-    return 0
+    return exit_code(0, push(c, "weekly-todo", "down" if short else "up", msg))
 
 
 def main(argv):

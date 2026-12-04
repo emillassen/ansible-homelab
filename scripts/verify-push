@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Runs `run verify` and reports the result to Gatus's `Verify` external endpoint.
+# Exits 0 once the result got there, up or down, and non-zero only if the push failed:
+# the result is Gatus's to alert on, and this unit failing would fail the next verify on 113.
 # Started by ansible-verify.timer as ansible; PUSH_URL and PUSH_TOKEN come from
 # /etc/ansible-verify.env.
 set -Euo pipefail
@@ -34,5 +36,4 @@ printf 'header = "Authorization: Bearer %s"\n' "$PUSH_TOKEN" |
   curl -fsS -m 30 -o /dev/null -K - -G -X POST "$PUSH_URL" \
     --data-urlencode "success=$success" --data-urlencode "error=$msg" || push=$?
 [ "$push" -eq 0 ] || echo "push to Gatus failed (curl $push)" >&2
-[ "$rc" -ne 0 ] || rc=$push
-exit "$rc"
+exit "$push"
