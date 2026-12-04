@@ -2,7 +2,7 @@
 # The native binary, checked against the checksum in Anthropic's manifest for this
 # version. Its own auto-updater is off; Renovate moves the pin.
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
-claude_code_version: "2.1.335"
+claude_code_version: "2.1.336"
 claude_code_download_url: https://downloads.claude.ai/claude-code-releases
 claude_code_user: emil
 claude_code_home: /home/{{ claude_code_user }}
