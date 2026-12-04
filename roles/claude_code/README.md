@@ -11,14 +11,17 @@ Nothing here is copied from `207`; Hermes's data stays there.
 
 ## After the first apply
 
-Log in and trust the project once, as `emil` on `code` (a terminal is needed for both):
+Log in, trust the project and enable Remote Control once, as `emil` on `code` (each needs a terminal):
 
 ```sh
 ssh -t emil@<code> claude auth login
 ssh -t emil@<code> 'cd ~/code/ansible-homelab && claude'   # accept the trust prompt, then /exit
-ssh -t emil@<code> gh auth login                          # for pushing and PRs
+ssh -t emil@<code> gh auth login                          # HTTPS, for pushing and PRs
 ssh emil@<code> sudo systemctl start claude-remote-control@ansible-homelab
+ssh -t emil@<code> 'cd ~/code/ansible-homelab && claude remote-control'   # answer y, then 2 (worktree)
 ```
+
+The service can't answer "Enable Remote Control?" itself and exits until you have; it retries every 30 s, so it starts on its own once you answer. The manual run then stops with "already served", which is expected.
 
 Until the login, the unit is skipped (its condition on `~/.claude/.credentials.json` fails), `run verify` reports it inactive, and each apply reports it changed.
 

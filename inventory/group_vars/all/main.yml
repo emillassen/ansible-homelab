@@ -15,7 +15,7 @@ wireguard_lan_ip: 192.168.1.102
 # Printed by scripts/new-controller-keys.sh.
 controller_ssh_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILN3J6Yob8INNpKUODlZxy5FSonPRb2FAa3rAChBC/zr ansible-controller"
 # Empty means no agent access from code (.225). Printed by the first apply on code.
-agent_ssh_key: ""
+agent_ssh_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINTpmi8zy3hdqqP1VqcL7WNgy94MDMmXUwTkuIzchVlc code-ansible"
 # Only while rotating the controller key, see README.md.
 controller_ssh_key_previous: ""
 
