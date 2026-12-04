@@ -56,6 +56,8 @@ Reports are in `/home/ansible/nightly/runs/<date>.md` on `113`, logs in `nightly
 
 On Sundays at 08:00, `ansible-weekly.timer` pushes what waits for you to a third endpoint, `Weekly todo`: held guests, PRs open over a day, updates under "Pending Approval" on Renovate's dashboard (#1), and the nights of the last 7 that didn't deploy everything (held guests aside). It is up when nothing waits, down with a short list otherwise, and every down push alerts (at most every 5 minutes). `run weekly` prints the full list and pushes it too, so run it after a fix to refresh the endpoint; a night that didn't deploy everything stays listed for 7 days. Its heartbeat is 8 days.
 
+The verify, nightly, nightly-ran and weekly units exit 0 once their result reached Gatus, up or down, and fail only when the push did, or the script crashed. A bad night or a failing guest is Gatus's to alert on; a failed `ansible-*` unit, which `run verify` reports on `113`, means something Gatus doesn't know. By hand, `run verify` and `run nightly` still exit non-zero on a bad result.
+
 ## Bootstrap
 
 Run these in order the first time. To rebuild `113` later, start at "Create `113`".
