@@ -1,0 +1,20 @@
+# Managed by Ansible. A Remote Control server in {{ claude_code_dir }}/<project>;
+# sessions are started from claude.ai/code or the Claude app, each in its own worktree.
+[Unit]
+Description=Claude Code Remote Control, %i
+After=network-online.target
+Wants=network-online.target
+# Waits for `claude auth login` (roles/claude_code/README.md).
+ConditionPathExists={{ claude_code_home }}/.claude/.credentials.json
+
+[Service]
+User={{ claude_code_user }}
+WorkingDirectory={{ claude_code_dir }}/%i
+Environment=HOME={{ claude_code_home }}
+Environment=DISABLE_AUTOUPDATER=1
+ExecStart=/usr/local/bin/claude remote-control --spawn worktree
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

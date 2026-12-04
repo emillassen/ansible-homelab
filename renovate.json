@@ -87,6 +87,11 @@
       "automerge": false
     },
     {
+      "description": "Claude Code on code: no release-age wait, so an update deploys at the next 04:30",
+      "matchPackageNames": ["@anthropic-ai/claude-code"],
+      "minimumReleaseAge": null
+    },
+    {
       "description": "Gotenberg follows the version Paperless's upstream Compose file uses (8.x); move the limit by hand when it does",
       "matchPackageNames": ["gotenberg/gotenberg"],
       "allowedVersions": "<9"
