@@ -55,4 +55,3 @@
 # Control restart queued earlier in the role starts its workers with the docker group.
 - name: Restart Docker on a changed daemon.json
   ansible.builtin.meta: flush_handlers
-

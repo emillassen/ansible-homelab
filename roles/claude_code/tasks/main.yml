@@ -212,6 +212,7 @@
     owner: root
     group: root
     mode: "0700"
+  register: claude_code_cache_dir
 
 - name: Install uv and Codex
   ansible.builtin.include_tasks: tools.yml
