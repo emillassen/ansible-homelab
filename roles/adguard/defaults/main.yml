@@ -1,7 +1,7 @@
 ---
 # The download is checked against the release's checksums.txt, so a bump needs no hash edit.
 # renovate: datasource=github-releases depName=AdguardTeam/AdGuardHome
-adguard_version: "v1.0.0"
+adguard_version: "v1.0.1"
 adguard_dir: /opt/AdGuardHome
 adguard_dist: /opt/AdGuardHome-dist
 # AdGuardHome.yaml (settings, users, filters) and data/ (stats, sessions; the filter
