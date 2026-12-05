@@ -205,6 +205,14 @@
   # On a fresh guest under --check the unit doesn't exist yet.
   when: not ansible_check_mode
 
+- name: Create the download cache
+  ansible.builtin.file:
+    path: "{{ claude_code_cache }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
 - name: Install uv and Codex
   ansible.builtin.include_tasks: tools.yml
 

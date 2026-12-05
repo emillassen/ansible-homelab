@@ -16,7 +16,7 @@
 - name: Download the missing JDKs
   ansible.builtin.get_url:
     url: "{{ claude_code_jdk_url }}"
-    dest: /tmp/{{ claude_code_jdk_url | basename }}
+    dest: "{{ claude_code_cache }}/{{ claude_code_jdk_url | basename }}"
     checksum: "sha256:{{ claude_code_jdk_url }}.sha256.txt"
     mode: "0644"
   vars:
@@ -41,6 +41,14 @@
   loop_control:
     label: "{{ item.dest | basename }}"
   when: not ansible_check_mode
+
+- name: Remove the JDK archives
+  ansible.builtin.file:
+    path: "{{ item.dest }}"
+    state: absent
+  loop: "{{ claude_code_jdk_download.results | selectattr('dest', 'defined') }}"
+  loop_control:
+    label: "{{ item.dest | basename }}"
 
 - name: Point jdk-17 and jdk-21 at them
   ansible.builtin.file:
@@ -71,7 +79,7 @@
 - name: Download the Android command-line tools
   ansible.builtin.get_url:
     url: https://dl.google.com/android/repository/{{ claude_code_android_cmdline_tools_zip }}
-    dest: /tmp/{{ claude_code_android_cmdline_tools_zip }}
+    dest: {{ claude_code_cache }}/{{ claude_code_android_cmdline_tools_zip }}
     checksum: "sha1:{{ claude_code_android_cmdline_tools_sha1 }}"
     mode: "0644"
   when: not claude_code_sdkmanager.stat.exists
@@ -79,7 +87,7 @@
 # The zip holds cmdline-tools/; sdkmanager wants it at cmdline-tools/latest.
 - name: Unpack the Android command-line tools
   ansible.builtin.unarchive:
-    src: /tmp/{{ claude_code_android_cmdline_tools_zip }}
+    src: {{ claude_code_cache }}/{{ claude_code_android_cmdline_tools_zip }}
     dest: "{{ claude_code_home }}/Android/Sdk/cmdline-tools"
     remote_src: true
     owner: "{{ claude_code_user }}"
@@ -92,6 +100,11 @@
     chdir: "{{ claude_code_home }}/Android/Sdk/cmdline-tools"
     creates: "{{ claude_code_home }}/Android/Sdk/cmdline-tools/latest"
   when: not claude_code_sdkmanager.stat.exists and not ansible_check_mode
+
+- name: Remove the command-line tools archive
+  ansible.builtin.file:
+    path: "{{ claude_code_cache }}/{{ claude_code_android_cmdline_tools_zip }}"
+    state: absent
 
 - name: Install the SDK packages sift builds with
   ansible.builtin.command:

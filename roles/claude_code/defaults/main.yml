@@ -38,6 +38,9 @@ claude_code_codex_profiles:
   cheap: { model: gpt-6-luna, effort: low }
 
 # The rest of what sessions use (tasks/tools.yml, docker.yml, android.yml, skills.yml).
+# Downloads wait here, root-only, between their checksum check and unpacking; each is
+# removed once it is unpacked.
+claude_code_cache: /var/cache/ansible-claude-code
 # renovate: datasource=github-releases depName=astral-sh/uv
 claude_code_uv_version: "0.13.12"
 # renovate: datasource=npm depName=@openai/codex

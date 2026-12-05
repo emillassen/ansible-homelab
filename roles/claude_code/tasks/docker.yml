@@ -14,6 +14,21 @@
     group: root
     mode: "0755"
 
+# On a fresh guest under --check, docker.io isn't really installed, so there is no group yet.
+- name: Look for the docker group
+  ansible.builtin.getent:
+    database: group
+    key: docker
+    fail_key: false
+
+# Root-equivalent; README "Accepted risks".
+- name: Put the user in the docker group
+  ansible.builtin.user:
+    name: "{{ claude_code_user }}"
+    groups: docker
+    append: true
+  when: ansible_facts.getent_group.docker is not none or not ansible_check_mode
+
 # Docker's rules come before UFW, and this VM has no DOCKER-USER filter, so a published
 # port without an address would be open to the LAN. `ip` covers the default bridge only;
 # Compose makes its own networks, which take default-network-opts. A network made before
@@ -36,21 +51,8 @@
   notify: Restart Docker
 
 # Now, so a failure later in the role can't drop the restart: on the next apply the file
-# would match and nothing would queue it again.
+# would match and nothing would queue it again. After the group change, so a Remote
+# Control restart queued earlier in the role starts its workers with the docker group.
 - name: Restart Docker on a changed daemon.json
   ansible.builtin.meta: flush_handlers
 
-# On a fresh guest under --check, docker.io isn't really installed, so there is no group yet.
-- name: Look for the docker group
-  ansible.builtin.getent:
-    database: group
-    key: docker
-    fail_key: false
-
-# Root-equivalent; README "Accepted risks".
-- name: Put the user in the docker group
-  ansible.builtin.user:
-    name: "{{ claude_code_user }}"
-    groups: docker
-    append: true
-  when: ansible_facts.getent_group.docker is not none or not ansible_check_mode

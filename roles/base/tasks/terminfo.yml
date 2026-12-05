@@ -25,7 +25,7 @@
   ansible.builtin.shell:
     # Only the last compiled source keeps a marker, so going back to an older one compiles too.
     cmd: >-
-      tic -x -o /etc/terminfo /usr/local/share/xterm-ghostty.terminfo &&
       rm -f /etc/terminfo/.xterm-ghostty-* &&
+      tic -x -o /etc/terminfo /usr/local/share/xterm-ghostty.terminfo &&
       touch {{ base_terminfo_marker }}
     creates: "{{ base_terminfo_marker }}"

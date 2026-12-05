@@ -6,12 +6,11 @@
   failed_when: false
   check_mode: false
 
-# Downloaded and unpacked only when the version differs, so /tmp being emptied at a
-# reboot doesn't count as a change.
+# Downloaded and unpacked only when the version differs.
 - name: Download uv {{ claude_code_uv_version }}
   ansible.builtin.get_url:
     url: "{{ claude_code_uv_url }}"
-    dest: /tmp/uv-{{ claude_code_uv_version }}.tar.gz
+    dest: {{ claude_code_cache }}/uv-{{ claude_code_uv_version }}.tar.gz
     checksum: "sha256:{{ claude_code_uv_url }}.sha256"
     mode: "0644"
   vars:
@@ -31,7 +30,7 @@
 # plugin starts with uvx).
 - name: Unpack uv and uvx into ~/.local/bin
   ansible.builtin.unarchive:
-    src: /tmp/uv-{{ claude_code_uv_version }}.tar.gz
+    src: {{ claude_code_cache }}/uv-{{ claude_code_uv_version }}.tar.gz
     dest: "{{ claude_code_home }}/.local/bin"
     remote_src: true
     extra_opts: [--strip-components=1]
@@ -42,6 +41,11 @@
   when:
     - (claude_code_uv_installed.stdout.split(" ")[:2] | join(" ")) != "uv " ~ claude_code_uv_version
     - not ansible_check_mode
+
+- name: Remove the uv archive
+  ansible.builtin.file:
+    path: "{{ claude_code_cache }}/uv-{{ claude_code_uv_version }}.tar.gz"
+    state: absent
 
 # On a fresh guest under --check, npm isn't really installed yet.
 - name: Look for npm
