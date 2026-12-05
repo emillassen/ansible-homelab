@@ -36,3 +36,28 @@ claude_code_codex_profiles:
   deep: { model: gpt-6.2-astra, effort: high }
   milestone: { model: gpt-6.2-astra, effort: xhigh }
   cheap: { model: gpt-6-luna, effort: low }
+
+# The rest of what sessions use (tasks/tools.yml, docker.yml, android.yml, skills.yml).
+# renovate: datasource=github-releases depName=astral-sh/uv
+claude_code_uv_version: "0.13.12"
+# renovate: datasource=npm depName=@openai/codex
+claude_code_codex_version: "0.174.0"
+
+# sift: Gradle runs on 17, its test JVM on 21. Unpacked into ~/.jdks/<tag>, with the
+# links jdk-17 and jdk-21 that sift's scripts and skills name.
+# renovate: datasource=github-releases depName=adoptium/temurin17-binaries
+claude_code_jdk17: "jdk-17.0.21.1+2"
+# renovate: datasource=github-releases depName=adoptium/temurin21-binaries
+claude_code_jdk21: "jdk-21.0.13.1+2"
+claude_code_jdks:
+  - {major: 17, tag: "{{ claude_code_jdk17 }}"}
+  - {major: 21, tag: "{{ claude_code_jdk21 }}"}
+# The SDK in ~/Android/Sdk. The command-line tools are installed once, from Google's
+# repository2-3.xml (version, zip, sha1); after that they update through sdkmanager.
+claude_code_android_cmdline_tools_zip: commandlinetools-linux-17093898_latest.zip
+claude_code_android_cmdline_tools_sha1: 004febf4fc1c08a429c3a8bb9811ce5b48c69652
+# Installed once each; Gradle fetches anything else a build needs.
+claude_code_android_packages:
+  - platform-tools
+  - platforms/android-37.0
+  - build-tools/37.0.0

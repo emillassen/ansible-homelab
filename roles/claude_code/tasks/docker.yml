@@ -1,0 +1,36 @@
+# For sift's testenv. Ubuntu's packages, not Docker's repo: nothing here needs the latest.
+- name: Install Docker
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose-v2
+    state: present
+
+- name: Create /etc/docker
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Docker's rules come before UFW, and this VM has no DOCKER-USER filter, so a published
+# port without an address would be open to the LAN. This makes 127.0.0.1 the default.
+- name: Publish container ports on localhost only
+  ansible.builtin.copy:
+    content: |
+      {
+        "ip": "127.0.0.1"
+      }
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Docker
+
+# Root-equivalent; README "Accepted risks".
+- name: Put the user in the docker group
+  ansible.builtin.user:
+    name: "{{ claude_code_user }}"
+    groups: docker
+    append: true

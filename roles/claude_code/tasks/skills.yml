@@ -1,0 +1,10 @@
+# The user skills live in the homelab repo (user-skills/); its script links them into
+# ~/.claude/skills and ~/.agents/skills, and leaves anything that isn't its own link alone.
+- name: Link the user skills from the homelab clone
+  ansible.builtin.command:
+    cmd: "{{ claude_code_dir }}/homelab/user-skills/link-skills.sh"
+  become: true
+  become_user: "{{ claude_code_user }}"
+  register: claude_code_skills
+  changed_when: false
+  when: not ansible_check_mode

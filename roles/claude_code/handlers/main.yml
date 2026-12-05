@@ -8,3 +8,8 @@
   loop: "{{ claude_code_projects }}"
   # On a fresh guest under --check the unit doesn't exist yet.
   when: not ansible_check_mode
+
+- name: Restart Docker
+  ansible.builtin.systemd_service:
+    name: docker
+    state: restarted
