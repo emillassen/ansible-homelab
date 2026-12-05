@@ -4,6 +4,8 @@ Every guest: timezone, locale, key-only SSH with only the keys in `inventory/gro
 
 It purges packages the images ship that nothing uses (`base_purge_packages_lxc`/`_vm`, with their unused dependencies; a host can override the list, as Smokeping does to keep postfix). LXCs also get needrestart, set to restart services still using replaced libraries after each apt run: an LXC never gets a reboot-required flag, so without it a library update only takes effect when the service happens to restart. `run verify` lists any service left on old libraries, except the few needrestart itself leaves for a reboot (dbus, logind, getty and the like).
 
+Ghostty's terminal type, `xterm-ghostty`, is compiled into `/etc/terminfo` from `files/xterm-ghostty.terminfo`, so SSH from Ghostty works without setting `TERM`. Debian's and Ubuntu's `ncurses-term` ship the same entry, but only as `ghostty`; the file is that entry under the name Ghostty sends.
+
 Nothing here needs a hand step.
 
 ## Resources

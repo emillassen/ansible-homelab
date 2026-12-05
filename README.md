@@ -62,7 +62,7 @@ The verify, nightly, nightly-ran and weekly units exit 0 once their result reach
 
 Run these in order the first time. To rebuild `113` later, start at "Create `113`".
 
-Run the Proxmox host blocks over `ssh root@192.168.1.100`, not in the web UI's shell: restarting `pveproxy` cuts that shell off. The host and fresh LXCs don't know Ghostty's terminal type; run `export TERM=xterm-256color` first, or once from the laptop:
+Run the Proxmox host blocks over `ssh root@192.168.1.100`, not in the web UI's shell: restarting `pveproxy` cuts that shell off. The host and fresh guests don't know Ghostty's terminal type (every guest gets it at its first apply, `roles/base`); run `export TERM=xterm-256color` first, or once from the laptop for the host:
 
 ```sh
 infocmp -x xterm-ghostty | ssh root@192.168.1.100 -- tic -x -
