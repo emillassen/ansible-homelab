@@ -2,7 +2,7 @@
 # renovate: datasource=github-releases depName=gethomepage/homepage
 homepage_version: "2.9.0"
 # renovate: datasource=npm depName=pnpm
-homepage_pnpm_version: "12.25.1"
+homepage_pnpm_version: "12.26.0"
 homepage_dir: /opt/homepage
 homepage_config: /opt/homepage/config
 # Written from files/config/; the rest of config/ is Homepage's own skeleton.
