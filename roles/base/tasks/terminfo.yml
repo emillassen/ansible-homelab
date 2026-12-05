@@ -1,0 +1,21 @@
+# Ghostty sends TERM=xterm-ghostty, which Debian's and Ubuntu's ncurses-term don't name
+# (they ship it as `ghostty`). Without it, SSH from Ghostty gets a broken shell.
+- name: Copy the xterm-ghostty terminfo source
+  ansible.builtin.copy:
+    src: xterm-ghostty.terminfo
+    dest: /usr/local/share/xterm-ghostty.terminfo
+    owner: root
+    group: root
+    mode: "0644"
+  register: base_terminfo_src
+
+- name: Look for the compiled xterm-ghostty entry
+  ansible.builtin.stat:
+    path: /etc/terminfo/x/xterm-ghostty
+  register: base_terminfo_entry
+
+- name: Compile xterm-ghostty into /etc/terminfo
+  ansible.builtin.command:
+    cmd: tic -x -o /etc/terminfo /usr/local/share/xterm-ghostty.terminfo
+  when: base_terminfo_src is changed or not base_terminfo_entry.stat.exists
+  changed_when: true

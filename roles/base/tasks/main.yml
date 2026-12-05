@@ -27,6 +27,9 @@
 - name: SSH
   ansible.builtin.import_tasks: ssh.yml
 
+- name: Ghostty's terminal type
+  ansible.builtin.import_tasks: terminfo.yml
+
 - name: Unattended upgrades
   ansible.builtin.import_tasks: unattended_upgrades.yml
 
