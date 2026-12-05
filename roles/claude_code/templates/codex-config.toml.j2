@@ -1,0 +1,15 @@
+{#- The managed keys go first: TOML top-level keys must come before the first [table].
+    Any earlier copy of them above the first table is dropped; the tables are kept. -#}
+{%- set old = '\n' ~ claude_code_codex_config_old -%}
+{%- set parts = old.partition('\n[') -%}
+{%- set head = parts[0]
+    | regex_replace('(?m)^# BEGIN ANSIBLE MANAGED: model$|^# END ANSIBLE MANAGED: model$|^# Set by Ansible \(roles/claude_code\)$', '')
+    | regex_replace('(?m)^\\s*(model|model_reasoning_effort|review_model)\\s*=.*$', '')
+    | regex_replace('\\n{2,}', '\n') | trim -%}
+# Set by Ansible (roles/claude_code)
+model = "{{ claude_code_codex_model }}"
+model_reasoning_effort = "{{ claude_code_codex_effort }}"
+review_model = "{{ claude_code_codex_model }}"
+{% if head %}{{ head }}
+{% endif %}{% if parts[1] %}{{ '\n' }}{{ ('[' ~ parts[2]) | trim }}
+{% endif %}
