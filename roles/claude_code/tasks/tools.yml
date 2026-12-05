@@ -6,18 +6,20 @@
   failed_when: false
   check_mode: false
 
-# Downloaded and unpacked only when the version differs, so /tmp being emptied at a
-# reboot doesn't count as a change.
+# Downloaded and unpacked only when the version differs.
 - name: Download uv {{ claude_code_uv_version }}
   ansible.builtin.get_url:
     url: "{{ claude_code_uv_url }}"
-    dest: /tmp/uv-{{ claude_code_uv_version }}.tar.gz
+    dest: "{{ claude_code_cache }}/uv-{{ claude_code_uv_version }}.tar.gz"
     checksum: "sha256:{{ claude_code_uv_url }}.sha256"
     mode: "0644"
   vars:
     claude_code_uv_url: https://github.com/astral-sh/uv/releases/download/{{ claude_code_uv_version }}/uv-x86_64-unknown-linux-gnu.tar.gz
   register: claude_code_uv_download
-  when: (claude_code_uv_installed.stdout.split(" ")[:2] | join(" ")) != "uv " ~ claude_code_uv_version
+  # Under --check on a fresh guest the cache doesn't exist yet, and get_url needs it.
+  when:
+    - (claude_code_uv_installed.stdout.split(" ")[:2] | join(" ")) != "uv " ~ claude_code_uv_version
+    - not (ansible_check_mode and claude_code_cache_dir is changed)
 
 - name: Create ~/.local/bin
   ansible.builtin.file:
@@ -31,15 +33,26 @@
 # plugin starts with uvx).
 - name: Unpack uv and uvx into ~/.local/bin
   ansible.builtin.unarchive:
-    src: /tmp/uv-{{ claude_code_uv_version }}.tar.gz
+    src: "{{ claude_code_cache }}/uv-{{ claude_code_uv_version }}.tar.gz"
     dest: "{{ claude_code_home }}/.local/bin"
     remote_src: true
     extra_opts: [--strip-components=1]
     owner: "{{ claude_code_user }}"
     group: "{{ claude_code_user }}"
-  when: claude_code_uv_download is changed and not ansible_check_mode
+  # On the version, not on this run's download: a cached archive from an apply that
+  # stopped before unpacking downloads as unchanged.
+  when:
+    - (claude_code_uv_installed.stdout.split(" ")[:2] | join(" ")) != "uv " ~ claude_code_uv_version
+    - not ansible_check_mode
+
+# On a fresh guest under --check, npm isn't really installed yet.
+- name: Look for npm
+  ansible.builtin.stat:
+    path: /usr/bin/npm
+  register: claude_code_npm
 
 - name: Install Codex {{ claude_code_codex_version }}
+  when: claude_code_npm.stat.exists or not ansible_check_mode
   community.general.npm:
     name: "@openai/codex"
     version: "{{ claude_code_codex_version }}"

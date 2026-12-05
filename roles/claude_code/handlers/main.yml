@@ -9,7 +9,9 @@
   # On a fresh guest under --check the unit doesn't exist yet.
   when: not ansible_check_mode
 
+# Under --check on a fresh guest, docker.io isn't really installed, so there is no unit.
 - name: Restart Docker
   ansible.builtin.systemd_service:
     name: docker
     state: restarted
+  when: ansible_facts.getent_group.docker is not none or not ansible_check_mode

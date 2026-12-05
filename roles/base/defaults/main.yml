@@ -47,3 +47,5 @@ base_lxc_packages:
 base_apt_timers:
   - { timer: apt-daily, time: "00:30" }
   - { timer: apt-daily-upgrade, time: "01:00" }
+# Named after the terminfo source, so a new source compiles again (tasks/terminfo.yml).
+base_terminfo_marker: "/etc/terminfo/.xterm-ghostty-{{ lookup('ansible.builtin.file', 'xterm-ghostty.terminfo') | hash('sha1') }}"

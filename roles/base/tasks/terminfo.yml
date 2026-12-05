@@ -9,13 +9,25 @@
     mode: "0644"
   register: base_terminfo_src
 
+# The marker is written only after tic succeeds and is named after the source, so an
+# interrupted compile or a new source compiles again, and --check reports it.
 - name: Look for the compiled xterm-ghostty entry
   ansible.builtin.stat:
     path: /etc/terminfo/x/xterm-ghostty
   register: base_terminfo_entry
 
+# Also when the source was just put back, after a local edit and recompile.
+- name: Forget the marker when the entry is gone or the source changed
+  ansible.builtin.file:
+    path: "{{ base_terminfo_marker }}"
+    state: absent
+  when: not base_terminfo_entry.stat.exists or base_terminfo_src is changed
+
 - name: Compile xterm-ghostty into /etc/terminfo
-  ansible.builtin.command:
-    cmd: tic -x -o /etc/terminfo /usr/local/share/xterm-ghostty.terminfo
-  when: base_terminfo_src is changed or not base_terminfo_entry.stat.exists
-  changed_when: true
+  ansible.builtin.shell:
+    # Only the last compiled source keeps a marker, so going back to an older one compiles too.
+    cmd: >-
+      rm -f /etc/terminfo/.xterm-ghostty-* &&
+      tic -x -o /etc/terminfo /usr/local/share/xterm-ghostty.terminfo &&
+      touch {{ base_terminfo_marker }}
+    creates: "{{ base_terminfo_marker }}"
