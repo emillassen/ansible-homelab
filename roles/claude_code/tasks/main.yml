@@ -152,21 +152,24 @@
     group: "{{ claude_code_user }}"
     mode: "0700"
 
-# Top-level keys must come before the first [table], so the block sits at the top.
+- name: Read the Codex config
+  ansible.builtin.slurp:
+    src: "{{ claude_code_home }}/.codex/config.toml"
+  register: claude_code_codex_config
+  failed_when: false
+
+# Rewrites only the top-level model keys; Codex's own tables ([tui], [projects.*]) stay.
 - name: Set the Codex model and effort
-  ansible.builtin.blockinfile:
-    path: "{{ claude_code_home }}/.codex/config.toml"
-    create: true
-    insertbefore: BOF
+  vars:
+    claude_code_codex_config_old: "{{ claude_code_codex_config.content | default('') | b64decode }}"
+  ansible.builtin.template:
+    src: codex-config.toml.j2
+    dest: "{{ claude_code_home }}/.codex/config.toml"
     owner: "{{ claude_code_user }}"
     group: "{{ claude_code_user }}"
     mode: "0600"
-    marker: "# {mark} ANSIBLE MANAGED: model"
-    block: |
-      model = "{{ claude_code_codex_model }}"
-      model_reasoning_effort = "{{ claude_code_codex_effort }}"
-      review_model = "{{ claude_code_codex_model }}"
 
+# The role owns these files; anything else written into them is replaced.
 - name: Write the Codex profiles
   ansible.builtin.copy:
     content: |
