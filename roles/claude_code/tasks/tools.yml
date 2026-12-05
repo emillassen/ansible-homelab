@@ -45,11 +45,6 @@
     - (claude_code_uv_installed.stdout.split(" ")[:2] | join(" ")) != "uv " ~ claude_code_uv_version
     - not ansible_check_mode
 
-- name: Remove the uv archive
-  ansible.builtin.file:
-    path: "{{ claude_code_cache }}/uv-{{ claude_code_uv_version }}.tar.gz"
-    state: absent
-
 # On a fresh guest under --check, npm isn't really installed yet.
 - name: Look for npm
   ansible.builtin.stat:

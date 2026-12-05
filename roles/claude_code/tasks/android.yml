@@ -44,21 +44,6 @@
     label: "{{ item.dest | basename }}"
   when: not ansible_check_mode
 
-# Every JDK archive in the cache, also one a stopped apply left behind.
-- name: Find the JDK archives
-  ansible.builtin.find:
-    paths: "{{ claude_code_cache }}"
-    patterns: "OpenJDK*.tar.gz"
-  register: claude_code_jdk_archives
-
-- name: Remove the JDK archives
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: absent
-  loop: "{{ claude_code_jdk_archives.files }}"
-  loop_control:
-    label: "{{ item.path | basename }}"
-
 - name: Point jdk-17 and jdk-21 at them
   ansible.builtin.file:
     src: "{{ item.tag }}"
@@ -111,11 +96,6 @@
     chdir: "{{ claude_code_home }}/Android/Sdk/cmdline-tools"
     creates: "{{ claude_code_home }}/Android/Sdk/cmdline-tools/latest"
   when: not claude_code_sdkmanager.stat.exists and not ansible_check_mode
-
-- name: Remove the command-line tools archive
-  ansible.builtin.file:
-    path: "{{ claude_code_cache }}/{{ claude_code_android_cmdline_tools_zip }}"
-    state: absent
 
 - name: Install the SDK packages sift builds with
   ansible.builtin.command:

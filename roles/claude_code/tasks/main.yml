@@ -223,6 +223,20 @@
 - name: Install the JDKs and the Android SDK
   ansible.builtin.include_tasks: android.yml
 
+# Everything in it is unpacked by now, old versions and a stopped apply's leftovers too.
+- name: Find the downloads in the cache
+  ansible.builtin.find:
+    paths: "{{ claude_code_cache }}"
+  register: claude_code_cached
+
+- name: Empty the download cache
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ claude_code_cached.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+
 - name: Link the user skills
   ansible.builtin.include_tasks: skills.yml
   when: "'homelab' in claude_code_projects"
