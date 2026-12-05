@@ -4,7 +4,7 @@ Caddy from the Caddy apt repo for the `caddy` user, the unit and the directories
 
 The Caddyfile is `templates/Caddyfile.j2`. The handler validates it before restarting, and a bad file fails the play and leaves the running Caddy alone. `admin off` means there's no `caddy reload`; every change restarts Caddy (about a second).
 
-Every `*.hjem.sh` site imports `lan_only`, which aborts any connection whose address isn't in 192.168.1.0/24 or Trusted's 192.168.10.0/24. `jellyfin.hjem.sh` imports `lan_iot` instead, which also admits IoT's 192.168.20.0/24 for the SHIELD; give another site `lan_iot` only when an IoT device needs it. Only `nextcloud.indud.io` is public (through Cloudflare, with origin-pull mTLS). A new internal site needs `import lan_only` too.
+Every `*.hjem.sh` site except `jellyfin.hjem.sh` imports `lan_only`, which aborts any connection whose address isn't in 192.168.1.0/24 or Trusted's 192.168.10.0/24. `jellyfin.hjem.sh` imports `lan_iot`, which also admits IoT's 192.168.20.0/24 for the SHIELD; give another site `lan_iot` only when an IoT device needs it. Only `nextcloud.indud.io` is public (through Cloudflare, with origin-pull mTLS). A new internal site needs `import lan_only` too.
 
 The Cloudflare API token is `vault_caddy_cloudflare_api_token` in `inventory/group_vars/all/vault.yml`, written to `/etc/caddy/.env`. The Cloudflare origin pull CA in `files/` is public: https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/
 
