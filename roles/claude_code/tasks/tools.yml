@@ -37,9 +37,20 @@
     extra_opts: [--strip-components=1]
     owner: "{{ claude_code_user }}"
     group: "{{ claude_code_user }}"
-  when: claude_code_uv_download is changed and not ansible_check_mode
+  # On the version, not on this run's download: a cached archive from an apply that
+  # stopped before unpacking downloads as unchanged.
+  when:
+    - (claude_code_uv_installed.stdout.split(" ")[:2] | join(" ")) != "uv " ~ claude_code_uv_version
+    - not ansible_check_mode
+
+# On a fresh guest under --check, npm isn't really installed yet.
+- name: Look for npm
+  ansible.builtin.stat:
+    path: /usr/bin/npm
+  register: claude_code_npm
 
 - name: Install Codex {{ claude_code_codex_version }}
+  when: claude_code_npm.stat.exists or not ansible_check_mode
   community.general.npm:
     name: "@openai/codex"
     version: "{{ claude_code_codex_version }}"

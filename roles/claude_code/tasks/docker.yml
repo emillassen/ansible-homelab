@@ -15,12 +15,19 @@
     mode: "0755"
 
 # Docker's rules come before UFW, and this VM has no DOCKER-USER filter, so a published
-# port without an address would be open to the LAN. This makes 127.0.0.1 the default.
+# port without an address would be open to the LAN. `ip` covers the default bridge only;
+# Compose makes its own networks, which take default-network-opts. A network made before
+# this keeps its old binding until it is recreated (sift: testenv/down, then up).
 - name: Publish container ports on localhost only
   ansible.builtin.copy:
     content: |
       {
-        "ip": "127.0.0.1"
+        "ip": "127.0.0.1",
+        "default-network-opts": {
+          "bridge": {
+            "com.docker.network.bridge.host_binding_ipv4": "127.0.0.1"
+          }
+        }
       }
     dest: /etc/docker/daemon.json
     owner: root
@@ -28,9 +35,22 @@
     mode: "0644"
   notify: Restart Docker
 
+# Now, so a failure later in the role can't drop the restart: on the next apply the file
+# would match and nothing would queue it again.
+- name: Restart Docker on a changed daemon.json
+  ansible.builtin.meta: flush_handlers
+
+# On a fresh guest under --check, docker.io isn't really installed, so there is no group yet.
+- name: Look for the docker group
+  ansible.builtin.getent:
+    database: group
+    key: docker
+    fail_key: false
+
 # Root-equivalent; README "Accepted risks".
 - name: Put the user in the docker group
   ansible.builtin.user:
     name: "{{ claude_code_user }}"
     groups: docker
     append: true
+  when: ansible_facts.getent_group.docker is not none or not ansible_check_mode
