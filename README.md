@@ -38,7 +38,7 @@ The controller's pushes all use one bearer token, `vault_gatus_push_token`, whic
 
 ## Nightly deploy
 
-`ansible-nightly.timer` on `113` deploys `main` to every guest but `113` at 04:30, one at a time (AdGuard, Caddy and WireGuard last), and starts no new guest after 06:00. It skips the night if CI on that commit isn't green, `sync` fails, the Proxmox API, storage, DNS or NFS is down, or tonight's 23:30 backup didn't finish by 00:30. A guest without a good backup tonight, or still running unattended-upgrades, waits for the next night.
+`ansible-nightly.timer` on `113` deploys `main` to every guest but `113` at 04:30, one at a time (WireGuard, Caddy, then AdGuard last), and starts no new guest after 06:00. It skips the night if CI on that commit isn't green, `sync` fails, the Proxmox API, storage, DNS or NFS is down, or tonight's 23:30 backup didn't finish by 00:30. A guest without a good backup tonight, or still running unattended-upgrades, waits for the next night.
 
 Per guest: `verify` first, against the commit last deployed to it, or tonight's if it only passes that (it was applied by hand since); a guest failing both isn't touched. Then `apply -e nightly=true`, then `verify` again, which retries each check every 10 s, `verify_wait` / 10 times (default 300 s), while the app comes up. A guest whose apply would reboot it, or that fails, is **held**: the job skips it until you fix the cause and release it. Nothing is rolled back.
 
@@ -234,14 +234,14 @@ It must list exactly `/pool/ansible`, `/vms/903`, `/storage/local-zfs`, `/storag
 
 ### GitHub: Renovate
 
-Install the Renovate app on the repo. It opens a dependency dashboard issue and one PR per bump. An update only merges once the release is 3 days old (`minimumReleaseAge`), except Postgres, which Docker Hub gives no release date.
+Install the Renovate app on the repo. It opens a dependency dashboard issue and one PR per bump. An update only merges once the release is 3 days old (`minimumReleaseAge`), except Postgres, which Docker Hub gives no release date, and Claude Code, which has no wait.
 
 Renovate merges minor, patch and digest updates itself once `lint` passes. It waits for that by its own runs, so a merge can take a few hours. Anything in `.github/workflows/` merges on its own too, majors included: it only affects CI, and it merges only when the required `lint` check passes. These still wait for you:
 
 1. Majors of the apps and their parts. A Postgres major waits for approval on the dependency dashboard first.
 1. Immich: server, machine learning and Valkey come as one PR. Its Postgres image isn't tracked; update it from the matching upstream Compose file.
 1. yt-dlp for drtv-dl: rebase its DRTV patches first (`roles/drtv_dl/README.md`).
-1. Minors and majors in the root `requirements.txt`, `requirements-uv.txt` and `requirements.yml` (patches merge on their own). They take effect at `sync`, so follow one with `run check`.
+1. Minors and majors in the root `requirements.txt` and `requirements-uv.txt`, and majors in `requirements.yml` (patches, and the collections' minors, merge on their own). They take effect at `sync`, so follow one with `run check`.
 
 Two dependencies follow upstream instead of their own releases:
 
@@ -730,7 +730,7 @@ The backups are still on Holocron. Rebuild in this order:
 1. The controller key is root on every LXC and passwordless-sudo `emil` on every VM. Whoever holds `113` holds the fleet. SSH to `113` is key-only, from `.103`, `192.168.10.42` (`fw13` on Trusted), `.102` and `.225`.
 1. The vault password sits in plain text in `/home/ansible/.vault-pass` (0600). It and the controller key reach Holocron in `113`'s nightly backup.
 1. The agent key on `code` has no passphrase. It can run `sync`, `check`, `apply`, `verify`, `held`, `weekly` and `nightly --dry-run`, not `provision`, `migrate`, `hold` or `release`. With a `gh` login on `code`, an agent can't push to `main` (the ruleset requires a PR with a passing `lint`), but it can open and merge its own PR and then apply it; "I merge" is a process rule, not a technical one.
-1. Whoever holds your Claude account can start sessions on `code` from claude.ai, which run commands as `emil` (passwordless sudo) with that key and `gh` login.
+1. Whoever holds your Claude account can start sessions on `code` from claude.ai, which run commands as `emil` (passwordless sudo, and the `docker` group) with that key, the `gh` login and the tokens set up by hand there (`roles/claude_code/README.md`).
 1. New guests' host keys are trusted on first scan, over the LAN, right after creation.
 1. The token's `VM.Allocate` on the pool can delete pool guests. No task uses `state: absent`.
 1. The firewalls are inside the guests (UFW, and DOCKER-USER for published Docker ports), so root on a guest can turn its own off. Jellyfin, Mosquitto, AdGuard's DNS, Caddy, WireGuard's UDP port and Talk's TURN port stay open to the whole flat LAN, for the clients that use them directly.
@@ -739,7 +739,7 @@ The backups are still on Holocron. Rebuild in this order:
 1. Nextcloud AIO updates itself daily at 05:00 on the beta channel, as upstream recommends, outside Renovate's delay and review.
 1. The repo is public: IPs, MACs and public keys are visible, and the vault files can be attacked offline. The vault password must be long and random.
 1. Python packages are pinned by version, not hash. Galaxy collections are not signature-checked.
-1. Caddy's and Gatus's Go and xcaddy downloads and the AdGuard Home download are checked against the checksums upstream publishes, fetched at apply time over HTTPS, not pinned in the repo. A compromised upstream release passes, and an outage blocks that apply. The other GitHub downloads (the Gatus source, WGDashboard, Homepage, Zigbee2MQTT, MySpeed, BentoPDF) are trusted on HTTPS alone.
+1. Caddy's and Gatus's Go and xcaddy downloads, the AdGuard Home download, the Claude Code binary, uv and the Temurin JDKs on `code` are checked against the checksums upstream publishes, fetched at apply time over HTTPS, not pinned in the repo. A compromised upstream release passes, and an outage blocks that apply. The other GitHub downloads (the Gatus source, WGDashboard, Homepage, Zigbee2MQTT, MySpeed, BentoPDF) are trusted on HTTPS alone.
 1. A merged Renovate PR goes live at the next 04:30 deploy, breaking changes included. Minor, patch and digest updates merge without review; `lint` checks syntax and style, not whether the new version works.
 1. A nightly deploy that breaks a guest is held and alerted, not rolled back; the guest stays broken until you fix it. The report shows which commits it broke on, not why.
 1. OS updates have no automatic rollback. Last night's 23:30 backup, taken before the 01:00 updates, is the rollback; restore it by hand.

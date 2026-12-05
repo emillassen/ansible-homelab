@@ -1,0 +1,46 @@
+- name: Read the installed uv version
+  ansible.builtin.command:
+    cmd: "{{ claude_code_home }}/.local/bin/uv --version"
+  register: claude_code_uv_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# Downloaded and unpacked only when the version differs, so /tmp being emptied at a
+# reboot doesn't count as a change.
+- name: Download uv {{ claude_code_uv_version }}
+  ansible.builtin.get_url:
+    url: "{{ claude_code_uv_url }}"
+    dest: /tmp/uv-{{ claude_code_uv_version }}.tar.gz
+    checksum: "sha256:{{ claude_code_uv_url }}.sha256"
+    mode: "0644"
+  vars:
+    claude_code_uv_url: https://github.com/astral-sh/uv/releases/download/{{ claude_code_uv_version }}/uv-x86_64-unknown-linux-gnu.tar.gz
+  register: claude_code_uv_download
+  when: (claude_code_uv_installed.stdout.split(" ")[:2] | join(" ")) != "uv " ~ claude_code_uv_version
+
+- name: Create ~/.local/bin
+  ansible.builtin.file:
+    path: "{{ claude_code_home }}/.local/bin"
+    state: directory
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0755"
+
+# uv and uvx, in the place the Remote Control unit's PATH puts first (the unifi-network
+# plugin starts with uvx).
+- name: Unpack uv and uvx into ~/.local/bin
+  ansible.builtin.unarchive:
+    src: /tmp/uv-{{ claude_code_uv_version }}.tar.gz
+    dest: "{{ claude_code_home }}/.local/bin"
+    remote_src: true
+    extra_opts: [--strip-components=1]
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+  when: claude_code_uv_download is changed and not ansible_check_mode
+
+- name: Install Codex {{ claude_code_codex_version }}
+  community.general.npm:
+    name: "@openai/codex"
+    version: "{{ claude_code_codex_version }}"
+    global: true

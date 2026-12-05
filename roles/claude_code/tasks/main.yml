@@ -9,6 +9,9 @@
       - shellcheck
       - python3-venv
       - tmux
+      - nodejs
+      - npm
+      - unzip
     state: present
 
 - name: Create the managed settings directory
@@ -201,3 +204,16 @@
   loop: "{{ claude_code_projects }}"
   # On a fresh guest under --check the unit doesn't exist yet.
   when: not ansible_check_mode
+
+- name: Install uv and Codex
+  ansible.builtin.include_tasks: tools.yml
+
+- name: Install Docker
+  ansible.builtin.include_tasks: docker.yml
+
+- name: Install the JDKs and the Android SDK
+  ansible.builtin.include_tasks: android.yml
+
+- name: Link the user skills
+  ansible.builtin.include_tasks: skills.yml
+  when: "'homelab' in claude_code_projects"

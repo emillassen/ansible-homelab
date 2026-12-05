@@ -1,0 +1,105 @@
+- name: Create ~/.jdks
+  ansible.builtin.file:
+    path: "{{ claude_code_home }}/.jdks"
+    state: directory
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0755"
+
+- name: Look for the JDKs
+  ansible.builtin.stat:
+    path: "{{ claude_code_home }}/.jdks/{{ item }}/release"
+  loop: "{{ claude_code_jdks | map(attribute='tag') }}"
+  register: claude_code_jdk_stat
+
+# Checked against the checksum Adoptium publishes next to each tarball.
+- name: Download the missing JDKs
+  ansible.builtin.get_url:
+    url: "{{ claude_code_jdk_url }}"
+    dest: /tmp/{{ claude_code_jdk_url | basename }}
+    checksum: "sha256:{{ claude_code_jdk_url }}.sha256.txt"
+    mode: "0644"
+  vars:
+    claude_code_jdk_url: "{{ claude_code_jdk_base }}/{{ item.0.tag | urlencode }}/{{ claude_code_jdk_file }}"
+    claude_code_jdk_file: OpenJDK{{ item.0.major }}U-jdk_x64_linux_hotspot_{{ item.0.tag[4:] | replace('+', '_') }}.tar.gz
+    claude_code_jdk_base: https://github.com/adoptium/temurin{{ item.0.major }}-binaries/releases/download
+  loop: "{{ claude_code_jdks | zip(claude_code_jdk_stat.results) }}"
+  loop_control:
+    label: "{{ item.0.tag }}"
+  when: not item.1.stat.exists
+  register: claude_code_jdk_download
+
+# Temurin's tarball unpacks to a directory named after the tag.
+- name: Unpack them into ~/.jdks
+  ansible.builtin.unarchive:
+    src: "{{ item.dest }}"
+    dest: "{{ claude_code_home }}/.jdks"
+    remote_src: true
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+  loop: "{{ claude_code_jdk_download.results | selectattr('dest', 'defined') }}"
+  loop_control:
+    label: "{{ item.dest | basename }}"
+  when: not ansible_check_mode
+
+- name: Point jdk-17 and jdk-21 at them
+  ansible.builtin.file:
+    src: "{{ item.tag }}"
+    dest: "{{ claude_code_home }}/.jdks/jdk-{{ item.major }}"
+    state: link
+    force: true
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+  loop: "{{ claude_code_jdks }}"
+  loop_control:
+    label: jdk-{{ item.major }}
+
+- name: Create the Android SDK directory
+  ansible.builtin.file:
+    path: "{{ claude_code_home }}/Android/Sdk/cmdline-tools"
+    state: directory
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0755"
+
+- name: Look for sdkmanager
+  ansible.builtin.stat:
+    path: "{{ claude_code_home }}/Android/Sdk/cmdline-tools/latest/bin/sdkmanager"
+  register: claude_code_sdkmanager
+
+# Once; after that they update themselves through sdkmanager.
+- name: Download the Android command-line tools
+  ansible.builtin.get_url:
+    url: https://dl.google.com/android/repository/{{ claude_code_android_cmdline_tools_zip }}
+    dest: /tmp/{{ claude_code_android_cmdline_tools_zip }}
+    checksum: "sha1:{{ claude_code_android_cmdline_tools_sha1 }}"
+    mode: "0644"
+  when: not claude_code_sdkmanager.stat.exists
+
+# The zip holds cmdline-tools/; sdkmanager wants it at cmdline-tools/latest.
+- name: Unpack the Android command-line tools
+  ansible.builtin.unarchive:
+    src: /tmp/{{ claude_code_android_cmdline_tools_zip }}
+    dest: "{{ claude_code_home }}/Android/Sdk/cmdline-tools"
+    remote_src: true
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+  when: not claude_code_sdkmanager.stat.exists and not ansible_check_mode
+
+- name: Move them to cmdline-tools/latest
+  ansible.builtin.command:
+    cmd: mv cmdline-tools latest
+    chdir: "{{ claude_code_home }}/Android/Sdk/cmdline-tools"
+    creates: "{{ claude_code_home }}/Android/Sdk/cmdline-tools/latest"
+  when: not claude_code_sdkmanager.stat.exists and not ansible_check_mode
+
+- name: Install the SDK packages sift builds with
+  ansible.builtin.command:
+    cmd: "{{ claude_code_home }}/Android/Sdk/cmdline-tools/latest/bin/sdkmanager {{ item }}"
+    creates: "{{ claude_code_home }}/Android/Sdk/{{ item }}"
+  environment:
+    JAVA_HOME: "{{ claude_code_home }}/.jdks/jdk-17"
+  become: true
+  become_user: "{{ claude_code_user }}"
+  loop: "{{ claude_code_android_packages }}"
+  when: not ansible_check_mode

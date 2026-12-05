@@ -26,6 +26,16 @@ Until the login, the unit is skipped (its condition on `~/.claude/.credentials.j
 
 A new project: add it to `claude_code_projects` and `claude_code_repos`, apply, then trust it as above and start its unit.
 
+## What else sessions get
+
+- uv and uvx in `~/.local/bin`, checked against the release's checksum (the `unifi-network` plugin starts with `uvx`).
+- Node and npm (Ubuntu's), and Codex (`npm install -g`). Its model and profiles are the model defaults above.
+- Docker (Ubuntu's `docker.io` and `docker-compose-v2`) for sift's `testenv`, with `emil` in the `docker` group. Docker's rules come before UFW and this VM has no DOCKER-USER filter, so `daemon.json` sets `"ip": "127.0.0.1"`: a published port without an address listens on localhost only.
+- For sift: Temurin 17 and 21 in `~/.jdks/<tag>`, with the links `jdk-17` and `jdk-21`, and the Android SDK in `~/Android/Sdk`: the command-line tools once, then the packages in `claude_code_android_packages`. Gradle fetches anything else a build needs. A new JDK tag is unpacked next to the old one and the link moves; delete the old directory by hand.
+- The user skills, linked into `~/.claude/skills` and `~/.agents/skills` by `user-skills/link-skills.sh` in the homelab clone, on every apply.
+
+Still by hand, after the logins above: `codex login --device-auth`, and the tokens the homelab sessions use (a Home Assistant token in `~/.config/homelab/ha-token`, a Proxmox token in the homelab clone's `.claude/settings.local.json`).
+
 ## Hermes
 
 `code` took over Hermes's `192.168.1.225` on 2026-12-04: the UniFi reservation is on the MAC it was built on, so `mac_temp` and `mac_production` are the same. Hermes's VM `207` was deleted the same day.
