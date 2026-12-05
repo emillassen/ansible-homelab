@@ -40,6 +40,12 @@
 	abort @outside
 }
 
+# lan_only plus IoT (192.168.20.0/24), for sites an IoT device uses (the SHIELD's Jellyfin).
+(lan_iot) {
+	@outside not remote_ip 192.168.1.0/24 192.168.10.0/24 192.168.20.0/24
+	abort @outside
+}
+
 adguard.hjem.sh {
 	import lan_only
 	reverse_proxy 192.168.1.101:80
@@ -104,7 +110,7 @@ immich.hjem.sh {
 }
 
 jellyfin.hjem.sh {
-	import lan_only
+	import lan_iot
 	reverse_proxy 192.168.1.115:8096 {
 		flush_interval -1
 	}
