@@ -743,7 +743,7 @@ The backups are still on Holocron. Rebuild in this order:
 1. A merged Renovate PR goes live at the next 04:30 deploy, breaking changes included. Minor, patch and digest updates merge without review; `lint` checks syntax and style, not whether the new version works.
 1. A nightly deploy that breaks a guest is held and alerted, not rolled back; the guest stays broken until you fix it. The report shows which commits it broke on, not why.
 1. OS updates have no automatic rollback. Last night's 23:30 backup, taken before the 01:00 updates, is the rollback; restore it by hand.
-1. If the Proxmox host is down, nothing alerts (Gatus runs on it). You notice the outage itself.
+1. Gatus runs on the Proxmox host, so a host outage is caught only by the host's healthchecks.io ping (homelab `docs/proxmox/proxmox.md`, Down alert). It alerts by email after 15 minutes, and a WAN outage looks the same.
 1. Gatus (`124`) is the one guest allowed past the LAN's DNS block, to `9.9.9.9`, so its alerts still go out when AdGuard is down.
 1. Third-party apt repos (Docker, Jellyfin, Mosquitto) can ship a major through unattended-upgrades, outside Renovate.
 1. Backups are on Holocron, in the same house, with no off-site copy. PBS doesn't encrypt them; Holocron's disk encryption covers stolen or discarded disks, not access to the running Holocron or the share.
