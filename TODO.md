@@ -4,16 +4,6 @@ The rebuild is done (2026-11-26): all 21 guests built by Ansible, backed up to P
 23:30, deployed nightly at 04:30. How it all works is in the repo README. History, plans
 and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the laptop, not in the repo (the full old todo: `todo-2026-11-30-full.md`).
 
-## Dated
-
-1. [ ] **2026-12-06:** delete the old Postgres 18 clusters if Miniflux and Paperless ran
-       fine on 19 for a week:
-       - `! ssh emil@192.168.1.114 sudo rm -rf /var/lib/docker/volumes/miniflux_miniflux-db/postgres-18`
-       - `! ssh emil@192.168.1.119 sudo rm -rf /var/lib/docker/volumes/paperless_pgdata/postgres-18`
-
-       Rollback until then: stop the project, move `postgres-18` back to `_data/18`, set
-       the tag back to 18.x (writes made on 19 are lost).
-
 ## On hold (user's call)
 
 1. [ ] Remove the temporary keys (README "Temporary laptop key"). Kept on purpose: the
