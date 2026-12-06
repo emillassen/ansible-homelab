@@ -48,6 +48,9 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 - Homepage, Zigbee2MQTT, Gatus and MySpeed stay native on their LXCs, not Docker.
 - Home Assistant OS (VM `200`) stays outside Ansible; PBS is its restore path.
 - The migration code and the `legacy` groups stay, for rebuilds.
+- Mosquitto keeps its own migration tasks; no move to `data_copy`.
+- drtv-dl (with yt-dlp and its patches) stays in both this repo and nix-conf: they serve
+  different purposes.
 - DNS forwards upstream over DoH/DoT, privacy first; no recursive resolution, as that
   sends the queries out unencrypted where the ISP can read them.
 - The ESP32-S3-BOX-3 is retired; no panel, Bluetooth proxy or radar reuse.
