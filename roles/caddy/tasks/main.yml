@@ -39,6 +39,19 @@
     mode: "0755"
   register: caddy_build_dir_created
 
+# The spec is written after a successful build, so a Renovate bump, a revert or a
+# failed build builds again on the next run. The toolchain below is fetched only for a
+# build, so an unchanged Caddy needs neither go.dev nor GitHub at apply.
+- name: Read the spec of the installed build
+  ansible.builtin.slurp:
+    src: "{{ caddy_build_dir }}/build-spec"
+  register: caddy_spec_marker
+  failed_when: false
+
+- name: Decide whether to build
+  ansible.builtin.set_fact:
+    caddy_build: "{{ (caddy_spec_marker.content | default('') | b64decode) != lookup('ansible.builtin.template', 'build-spec.j2') }}"
+
 - name: Create the Go and xcaddy directories
   ansible.builtin.file:
     path: "{{ caddy_build_dir }}/{{ item }}"
@@ -49,7 +62,9 @@
   loop:
     - go-{{ caddy_go_version }}
     - xcaddy-{{ caddy_xcaddy_version }}
-  when: not ansible_check_mode or caddy_build_dir_created is not changed
+  when:
+    - caddy_build
+    - not ansible_check_mode or caddy_build_dir_created is not changed
 
 - name: Look up the Go {{ caddy_go_version }} checksum
   ansible.builtin.uri:
@@ -57,7 +72,9 @@
     return_content: true
   register: caddy_go_releases
   check_mode: false
-  when: not ansible_check_mode or caddy_build_dir_created is not changed
+  when:
+    - caddy_build
+    - not ansible_check_mode or caddy_build_dir_created is not changed
 
 - name: Download Go {{ caddy_go_version }}
   ansible.builtin.get_url:
@@ -71,7 +88,9 @@
         | map(attribute='sha256') | first }}
     mode: "0644"
   register: caddy_go_download
-  when: not ansible_check_mode or caddy_build_dir_created is not changed
+  when:
+    - caddy_build
+    - not ansible_check_mode or caddy_build_dir_created is not changed
 
 - name: Download xcaddy {{ caddy_xcaddy_version }}
   ansible.builtin.get_url:
@@ -80,7 +99,9 @@
     checksum: "sha512:https://github.com/caddyserver/xcaddy/releases/download/v{{ caddy_xcaddy_version }}/xcaddy_{{ caddy_xcaddy_version }}_checksums.txt"
     mode: "0644"
   register: caddy_xcaddy_download
-  when: not ansible_check_mode or caddy_build_dir_created is not changed
+  when:
+    - caddy_build
+    - not ansible_check_mode or caddy_build_dir_created is not changed
 
 - name: Unpack Go and xcaddy
   ansible.builtin.unarchive:
@@ -94,7 +115,9 @@
     - {name: "xcaddy-{{ caddy_xcaddy_version }}", opts: [], creates: xcaddy}
   loop_control:
     label: "{{ item.name }}"
-  when: not ansible_check_mode
+  when:
+    - caddy_build
+    - not ansible_check_mode
 
 - name: Find old Go and xcaddy versions
   ansible.builtin.find:
@@ -116,18 +139,6 @@
   loop: "{{ caddy_build_old.files | default([]) }}"
   loop_control:
     label: "{{ item.path | basename }}"
-
-# The spec is written after a successful build, so a Renovate bump, a revert or a
-# failed build builds again on the next run.
-- name: Read the spec of the installed build
-  ansible.builtin.slurp:
-    src: "{{ caddy_build_dir }}/build-spec"
-  register: caddy_spec_marker
-  failed_when: false
-
-- name: Decide whether to build
-  ansible.builtin.set_fact:
-    caddy_build: "{{ (caddy_spec_marker.content | default('') | b64decode) != lookup('ansible.builtin.template', 'build-spec.j2') }}"
 
 - name: Build Caddy {{ caddy_version }} with the plugins
   ansible.builtin.command:

@@ -5,10 +5,33 @@
 # has tasks/migrate_export.yml (usually: stop the app, pack or dump, pull to the
 # controller) and tasks/migrate_import.yml (push, restore, write a marker, delete the
 # staging copy); the role's README says what differs.
+# Before anything stops: a new guest that is down fails the whole run here, while the
+# old guests are still untouched.
+- name: Check the new guest
+  hosts: managed:!ansible-controller
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Check that the new guest answers
+      ansible.builtin.ping:
+
+    - name: Mark it ready
+      ansible.builtin.set_fact:
+        migrate_ready: true
+
 - name: Export from the old guest
   hosts: legacy
   gather_facts: false
   tasks:
+    # Exporting stops the app, so never without a new guest to import it.
+    - name: Check that its new guest is in this run
+      ansible.builtin.assert:
+        that: >-
+          groups['managed'] | map('extract', hostvars)
+          | selectattr('legacy_host', 'defined') | selectattr('legacy_host', 'eq', inventory_hostname)
+          | selectattr('migrate_ready', 'defined') | list | length > 0
+        fail_msg: "No new guest with legacy_host: {{ inventory_hostname }} in this run. Run with --limit <host>,{{ inventory_hostname }}"
+
     - name: Check that the old guest has something to migrate
       ansible.builtin.assert:
         that: migrate_roles | default([]) | length > 0

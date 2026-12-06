@@ -10,12 +10,6 @@
     that: data_copy_source.stat.isdir | default(false)
     fail_msg: "{{ data_copy_path }} is missing on {{ inventory_hostname }}"
 
-# Left in root's home by runs before the archive moved to data_copy_archive_dir.
-- name: Delete an archive left by an older run
-  ansible.builtin.file:
-    path: /root/migrate-{{ data_copy_name }}.tar.gz
-    state: absent
-
 - name: Create the staging directory on the controller
   ansible.builtin.file:
     path: "{{ data_copy_staging }}"

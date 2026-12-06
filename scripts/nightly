@@ -223,7 +223,12 @@ def shared_problems(c, pve):
         pve.get("/version")
         for s in pve.get(f"/nodes/{pve.node_name()}/storage"):
             content = set(s.get("content", "").split(","))
-            if s.get("active") and not s.get("shared") and content & {"images", "rootdir"} and s.get("total"):
+            # Guest disks on this host only; a storage switched off in Proxmox is no problem.
+            if s.get("shared") or not s.get("enabled", 1) or not content & {"images", "rootdir"}:
+                continue
+            if not s.get("active") or not s.get("total"):
+                out.append(f"storage {s['storage']} is inactive")
+            else:
                 free = 1 - s["used"] / s["total"]
                 if free < 0.2:
                     out.append(f"storage {s['storage']} has {free:.0%} free")

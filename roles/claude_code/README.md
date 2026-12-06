@@ -10,12 +10,18 @@ VM `code` (`218`, `192.168.1.225`): Claude Code, run as a Remote Control server 
 
 ## After the first apply
 
-Log in, trust the project and enable Remote Control once, as `emil` on `code` (each needs a terminal):
+The first apply installs `gh` and then stops at "Clone the projects": the private repos need its login. Log in over HTTPS and let it authenticate Git, then apply again:
+
+```sh
+ssh -t emil@<code> gh auth login                          # HTTPS; also for pushing and PRs
+ssh ansible-controller run apply --limit code
+```
+
+Then log in to Claude, trust the project and enable Remote Control once, as `emil` on `code` (each needs a terminal):
 
 ```sh
 ssh -t emil@<code> claude auth login
 ssh -t emil@<code> 'cd ~/code/ansible-homelab && claude'   # accept the trust prompt, then /exit
-ssh -t emil@<code> gh auth login                          # HTTPS, for pushing and PRs
 ssh emil@<code> sudo systemctl start claude-remote-control@ansible-homelab
 ssh -t emil@<code> 'cd ~/code/ansible-homelab && claude remote-control'   # answer y, then 2 (worktree)
 ```
