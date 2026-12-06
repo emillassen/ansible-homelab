@@ -17,6 +17,16 @@
     fail_msg: "VMID {{ vmid }} is {{ proxmox_guest_info.proxmox_vms[0].name }}, not {{ inventory_hostname }}"
   when: proxmox_guest_exists
 
+# Creating a guest straight onto the production MAC (a rebuild that forgot
+# net_production: false) needs the old guest off too, as net_change.yml checks for a move.
+- name: Check that the old guest is off before creating on its MAC
+  ansible.builtin.wait_for:
+    host: "{{ hostvars[legacy_host].ansible_host }}"
+    port: 22
+    state: stopped
+    timeout: 10
+  when: not proxmox_guest_exists and net_production and legacy_host is defined
+
 - name: Report what would be created
   ansible.builtin.debug:
     msg: "{{ inventory_hostname }}: VMID {{ vmid }} does not exist and would be created"
