@@ -178,6 +178,9 @@ def tree(sha):
     tmp.mkdir(parents=True)
     archive = subprocess.Popen(["git", "-C", str(SRC), "archive", sha], stdout=subprocess.PIPE)  # noqa: S603
     untar = subprocess.run(["tar", "-x", "-C", str(tmp)], stdin=archive.stdout)
+    # Our copy of the pipe closed, so a git still writing after tar stopped gets SIGPIPE
+    # instead of blocking forever.
+    archive.stdout.close()
     if archive.wait() != 0 or untar.returncode != 0:
         raise RuntimeError(f"could not unpack {sha}")
     (tmp / ".complete").touch()
@@ -223,7 +226,12 @@ def shared_problems(c, pve):
         pve.get("/version")
         for s in pve.get(f"/nodes/{pve.node_name()}/storage"):
             content = set(s.get("content", "").split(","))
-            if s.get("active") and not s.get("shared") and content & {"images", "rootdir"} and s.get("total"):
+            # Guest disks on this host only; a storage switched off in Proxmox is no problem.
+            if s.get("shared") or not s.get("enabled", 1) or not content & {"images", "rootdir"}:
+                continue
+            if not s.get("active") or not s.get("total"):
+                out.append(f"storage {s['storage']} is inactive")
+            else:
                 free = 1 - s["used"] / s["total"]
                 if free < 0.2:
                     out.append(f"storage {s['storage']} has {free:.0%} free")
@@ -434,12 +442,17 @@ def report(rec_path, rec):
     rec_path.with_suffix(".md").write_text("\n".join(lines) + "\n")
 
 
-def prune(keep_shas):
+def prune_trees(keep_shas):
+    """Keep the three newest unpacked trees and the ones in keep_shas."""
     trees = sorted((p for p in TREES.glob("*") if p.is_dir() and not p.name.endswith(".tmp")),
                    key=lambda p: p.stat().st_mtime, reverse=True)
     for p in trees[3:]:
         if p.name not in keep_shas:
             shutil.rmtree(p, ignore_errors=True)
+
+
+def prune(keep_shas):
+    prune_trees(keep_shas)
     for d, days in ((RUNS, 60), (LOGS, 30)):
         for p in d.glob("*"):
             if time.time() - p.stat().st_mtime > days * 86400:
@@ -681,7 +694,11 @@ def dry_run():
     except (requests.RequestException, KeyError) as e:
         names = {}
         print(f"couldn't list the guests in Proxmox: {e}")
-    inv = inventory(Path("/opt/ansible"))
+    # The target's inventory, as the real run reads it. The real run reuses the unpacked
+    # tree; only trees are pruned here, so previews can't pile up and history stays.
+    t = tree(sha)
+    prune_trees({sha} | {g.get("deployed") for g in state["guests"].values()})
+    inv = inventory(t)
     holds = held()
     for guest in order([g for g in inv["managed"]["hosts"] if g != "ansible-controller"], c, state):
         vmid = inv["_meta"]["hostvars"].get(guest, {}).get("vmid")

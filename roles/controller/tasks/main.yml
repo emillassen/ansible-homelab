@@ -109,70 +109,19 @@
     - src: nightly
       dest: ansible-nightly
 
-- name: Nightly verify to Gatus
-  when: controller_push_token != ""
-  block:
-    # Root-only; systemd reads it before dropping to ansible.
-    - name: Write the push URL and token
-      ansible.builtin.copy:
-        content: |
-          PUSH_URL={{ controller_push_base }}verify/external
-          PUSH_TOKEN={{ controller_push_token }}
-        dest: /etc/ansible-verify.env
-        owner: root
-        group: root
-        mode: "0600"
-      diff: false
-      no_log: true
-
-    - name: Install the verify service and timer
-      ansible.builtin.template:
-        src: "{{ item }}.j2"
-        dest: "/etc/systemd/system/{{ item }}"
-        mode: "0644"
-      loop:
-        - ansible-verify.service
-        - ansible-verify.timer
-      register: controller_verify_units
-
-    - name: Start the verify timer
-      ansible.builtin.systemd_service:
-        name: ansible-verify.timer
-        enabled: true
-        state: started
-        daemon_reload: "{{ controller_verify_units is changed }}"
-      # Check mode doesn't write the units, so on a first install there is no timer yet.
-      when: not (ansible_check_mode and controller_verify_units is changed)
-
-- name: Remove the nightly verify without a token
-  when: controller_push_token == ""
-  block:
-    - name: Look for the verify timer
-      ansible.builtin.stat:
-        path: /etc/systemd/system/ansible-verify.timer
-      register: controller_verify_timer
-
-    - name: Stop the verify timer
-      ansible.builtin.systemd_service:
-        name: ansible-verify.timer
-        enabled: false
-        state: stopped
-      when: controller_verify_timer.stat.exists
-
-    - name: Remove the verify units and push URL
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: absent
-      loop:
-        - /etc/systemd/system/ansible-verify.service
-        - /etc/systemd/system/ansible-verify.timer
-        - /etc/ansible-verify.env
-      register: controller_verify_removed
-
-    - name: Reload systemd after removing the verify units
-      ansible.builtin.systemd_service:
-        daemon_reload: true
-      when: controller_verify_removed is changed
+# Root-only; systemd reads it before dropping to ansible. Without a token the timers
+# below stay off, so the empty value is never used.
+- name: Write the verify push URL and token
+  ansible.builtin.copy:
+    content: |
+      PUSH_URL={{ controller_push_base }}verify/external
+      PUSH_TOKEN={{ controller_push_token }}
+    dest: /etc/ansible-verify.env
+    owner: root
+    group: root
+    mode: "0600"
+  diff: false
+  no_log: true
 
 # The Proxmox token and the push token; readable by ansible like the vault password.
 - name: Write the nightly deploy settings
@@ -185,41 +134,36 @@
   diff: false
   no_log: true
 
-- name: Install the nightly deploy units
+- name: Install the verify, nightly deploy and weekly units
   ansible.builtin.template:
     src: "{{ item }}.j2"
     dest: "/etc/systemd/system/{{ item }}"
     mode: "0644"
   loop:
+    - ansible-verify.service
+    - ansible-verify.timer
     - ansible-nightly.service
     - ansible-nightly.timer
     - ansible-nightly-ran.service
     - ansible-nightly-ran.timer
     - ansible-weekly.service
     - ansible-weekly.timer
-  register: controller_nightly_units
+  register: controller_units
 
 # Off until the push token is in the vault.
-- name: Start or stop the nightly deploy timers
+- name: Start or stop the timers
   ansible.builtin.systemd_service:
     name: "{{ item }}"
     enabled: "{{ controller_push_token != '' }}"
     state: "{{ 'started' if controller_push_token != '' else 'stopped' }}"
-    daemon_reload: "{{ controller_nightly_units is changed }}"
+    daemon_reload: "{{ controller_units is changed }}"
   loop:
+    - ansible-verify.timer
     - ansible-nightly.timer
     - ansible-nightly-ran.timer
+    - ansible-weekly.timer
   # Check mode doesn't write the units, so on a first install there are no timers yet.
-  when: not (ansible_check_mode and controller_nightly_units is changed)
-
-# Off until the push token is in the vault.
-- name: Start or stop the weekly list timer
-  ansible.builtin.systemd_service:
-    name: ansible-weekly.timer
-    enabled: "{{ controller_push_token != '' }}"
-    state: "{{ 'started' if controller_push_token != '' else 'stopped' }}"
-    daemon_reload: "{{ controller_nightly_units is changed }}"
-  when: not (ansible_check_mode and controller_nightly_units is changed)
+  when: not (ansible_check_mode and controller_units is changed)
 
 - name: Rotate the Ansible log
   ansible.builtin.copy:

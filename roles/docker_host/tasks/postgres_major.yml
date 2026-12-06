@@ -80,7 +80,7 @@
         - name: Dump the old database
           ansible.builtin.shell:
             cmd: >-
-              set -o pipefail &&
+              set -o pipefail && umask 077 &&
               docker exec {{ docker_host_pg_container }} pg_dump -U {{ docker_host_pg_user }} -d {{ docker_host_pg_db }} --format=custom
               > {{ docker_host_pg_dumpfile }}.part && mv {{ docker_host_pg_dumpfile }}.part {{ docker_host_pg_dumpfile }}
             executable: /bin/bash
@@ -121,13 +121,15 @@
           --clean --if-exists --no-owner --exit-on-error < {{ docker_host_pg_dumpfile }}
       changed_when: true
 
+    # Before the marker: a dump on disk always means an unfinished upgrade, so a later
+    # major can never restore one left behind by this one.
+    - name: Delete the dump
+      ansible.builtin.file:
+        path: "{{ docker_host_pg_dumpfile }}"
+        state: absent
+
     - name: Mark the upgrade done
       ansible.builtin.copy:
         content: "Restored from a dump of the old major; its cluster is in {{ docker_host_pg_volume_dir }}/postgres-<major>.\n"
         dest: "{{ docker_host_pg_marker }}"
         mode: "0644"
-
-    - name: Delete the dump
-      ansible.builtin.file:
-        path: "{{ docker_host_pg_dumpfile }}"
-        state: absent

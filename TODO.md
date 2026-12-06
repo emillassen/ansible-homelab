@@ -4,16 +4,6 @@ The rebuild is done (2026-11-26): all 21 guests built by Ansible, backed up to P
 23:30, deployed nightly at 04:30. How it all works is in the repo README. History, plans
 and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the laptop, not in the repo (the full old todo: `todo-2026-11-30-full.md`).
 
-## Dated
-
-1. [ ] **2026-12-06:** delete the old Postgres 18 clusters if Miniflux and Paperless ran
-       fine on 19 for a week:
-       - `! ssh emil@192.168.1.114 sudo rm -rf /var/lib/docker/volumes/miniflux_miniflux-db/postgres-18`
-       - `! ssh emil@192.168.1.119 sudo rm -rf /var/lib/docker/volumes/paperless_pgdata/postgres-18`
-
-       Rollback until then: stop the project, move `postgres-18` back to `_data/18`, set
-       the tag back to 18.x (writes made on 19 are lost).
-
 ## On hold (user's call)
 
 1. [ ] Remove the temporary keys (README "Temporary laptop key"). Kept on purpose: the
@@ -48,6 +38,9 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 - Homepage, Zigbee2MQTT, Gatus and MySpeed stay native on their LXCs, not Docker.
 - Home Assistant OS (VM `200`) stays outside Ansible; PBS is its restore path.
 - The migration code and the `legacy` groups stay, for rebuilds.
+- Mosquitto keeps its own migration tasks; no move to `data_copy`.
+- drtv-dl (with yt-dlp and its patches) stays in both this repo and nix-conf: they serve
+  different purposes.
 - DNS forwards upstream over DoH/DoT, privacy first; no recursive resolution, as that
   sends the queries out unencrypted where the ISP can read them.
 - The ESP32-S3-BOX-3 is retired; no panel, Bluetooth proxy or radar reuse.
