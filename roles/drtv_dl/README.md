@@ -4,7 +4,7 @@ Keeps the DRTV libraries on Holocron current. `drtv-dl` (a yt-dlp wrapper that n
 
 yt-dlp works in `/var/cache/drtv-dl/work` on the guest's own disk (`drtv-dl -t`) and moves only finished videos onto the share, instead of rewriting each one there at every step. The disk needs room for about three episodes. systemd stops a run after 36 hours (a new library of a few hundred episodes takes most of a day).
 
-A run that fails in any library fails `drtv-dl.service`, which `verify` reports as a failed unit. The output is in the journal:
+`drtv-dl.service` fails, and `verify` reports it as a failed unit, only on something to take care of. A video or show DR won't serve (not out yet, geo-blocked, gone) is only logged, and the next run tries it again; when one is, `drtv-dl-all` checks that the first episode of a random listed show still plays, and fails the run if none of five does (DR serves this guest nothing, or changed its API under yt-dlp). A library that failed for any other reason (the share, the disk, a broken download) runs once more after 30 minutes, and fails the run if it fails again. The output is in the journal, and the last run's on the page below:
 
 ```sh
 journalctl -u drtv-dl --since today
@@ -18,7 +18,7 @@ The script stays installed for runs by hand, for example `drtv-dl -n -d /mnt/drt
 https://drtv.hjem.sh (LAN only, no login) lists the shows in each library, with DR's title, the episodes on disk and whether DR still has the show, and adds and removes them:
 
 - **Add:** search DR by title, or paste a DRTV series, season or film link. A search lists DR's matching shows and films (not single episodes) and marks those already listed; "Add…" on one, or a pasted link, checks it at DR, refuses a dead or duplicate link, and suggests a library: films go to Film, and a series goes to the library named after its DR brand (`PrimaryContentUniverse`: Minisjang, Ramasjang, Ultra, DRTV). The suggestion can be changed before adding.
-- **Remove:** comments the line out as `# removed <date>: <url>`; downloaded files stay. A show DR has dropped is marked "gone from DR". Remove it, or the daily run fails on its 404.
+- **Remove:** comments the line out as `# removed <date>: <url>`; downloaded files stay. A show DR has dropped is marked "gone from DR"; remove it to keep its 404 out of the log.
 - **Download now:** starts `drtv-dl.service` early. The last run's result and log are on the page.
 
 `files/drtv_web.py` is one Flask file under gunicorn, both from Debian. It runs as root, like drtv-dl, so lists it rewrites on the share are owned as before; its systemd sandbox can write only to the libraries and its cache. A rewrite goes to a temp file renamed into place, so a run never reads half a list. DR titles and brands are cached in `/var/cache/drtv-web` and checked every 6 hours. POSTs must come from the page itself, as there is no login. It answers only to `drtv.hjem.sh` (`drtv_dl_web_host`) and to IP addresses, so a site that points its own name at the guest (DNS rebinding) is refused, and no other site may frame it.

@@ -153,8 +153,11 @@ def inventory(tree):
 
 def problems(out, limit=5):
     """The few lines of a play's output that say what failed."""
+    # Skips the numbered source lines Ansible prints around a failed task, which can
+    # hold "  - " too.
     keep = [ln.strip() for ln in out.splitlines()
-            if re.search(r"fatal:|FAILED!|UNREACHABLE!|msg:|needs a manual apply|  - ", ln)]
+            if re.search(r"fatal:|FAILED!|UNREACHABLE!|msg:|needs a manual apply|  - ", ln)
+            and not re.match(r"\d+ ", ln)]
     return " | ".join(keep[:limit])[:500] or out.strip()[-300:]
 
 
