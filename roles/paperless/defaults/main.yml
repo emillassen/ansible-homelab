@@ -16,3 +16,9 @@ paperless_project: /home/emil/paperless
 paperless_url: https://paperless.hjem.sh
 paperless_db_password: "{{ vault_paperless_db_password }}"
 paperless_secret_key: "{{ vault_paperless_secret_key }}"
+# Off-site: a nightly export is copied to Holocron's backups share, which Duplicacy
+# sends to B2 at 00:00.
+paperless_backup_nfs:
+  - {src: "192.168.1.30:/mnt/user/backups", path: /mnt/backups}
+paperless_backup_dir: /mnt/backups/paperless
+paperless_export_on_calendar: "*-*-* 22:30"

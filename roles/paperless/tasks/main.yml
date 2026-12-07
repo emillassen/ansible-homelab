@@ -54,3 +54,31 @@
     pull: missing
     state: present
   when: not ansible_check_mode or (docker_present and paperless_compose is not changed)
+
+# Last, so a Holocron outage (the mount check fails) doesn't stop Paperless itself.
+- name: Mount the backups share
+  ansible.builtin.include_role:
+    name: nfs_automount
+  vars:
+    nfs_automount_shares: "{{ paperless_backup_nfs }}"
+
+- name: Write the export service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - paperless-export.service
+    - paperless-export.timer
+  register: paperless_export_units
+
+# Under --check on a fresh guest the units aren't written yet.
+- name: Run the nightly export timer
+  ansible.builtin.systemd_service:
+    name: paperless-export.timer
+    state: started
+    enabled: true
+    daemon_reload: "{{ paperless_export_units is changed }}"
+  when: not ansible_check_mode or paperless_export_units is not changed

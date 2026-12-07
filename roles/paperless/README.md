@@ -6,7 +6,13 @@ The database password and `PAPERLESS_SECRET_KEY` are `vault_paperless_db_passwor
 
 The 2026 rebuild started empty (the old VM had no documents), so there is no `run migrate`. Documents, the database and the search index live in the `media`, `pgdata` and `data` volumes; `consume/` and `export/` are bind mounts in the project directory.
 
+## Off-site export
+
+`paperless-export.timer` runs `document_exporter --delete` into `export/` at 22:30, then copies `export/` with rsync to `/mnt/backups/paperless` on Holocron's `backups` share. Duplicacy sends that share to B2 at 00:00 (homelab `docs/Holocron/containers/duplicacy.md`). A failed run is a failed unit, which `run verify` reports. To restore, copy the export back and run `document_importer` on an empty install.
+
 ## By hand, once
+
+On Holocron, before the first export: `mkdir /mnt/user/backups/paperless && chown 1000:1000 /mnt/user/backups/paperless`.
 
 Register at `paperless.hjem.sh`: on an install with no users, the first sign-up becomes the superuser, and sign-up closes after it (`PAPERLESS_ACCOUNT_ALLOW_SIGNUPS` stays at its default, off).
 
@@ -15,3 +21,4 @@ Register at `paperless.hjem.sh`: on an install with no users, the first sign-up 
 1. https://docs.paperless-ngx.com/setup/#docker
 1. https://github.com/paperless-ngx/paperless-ngx/blob/main/docker/compose/docker-compose.postgres-tika.yml
 1. https://docs.paperless-ngx.com/configuration/
+1. https://docs.paperless-ngx.com/administration/#exporter

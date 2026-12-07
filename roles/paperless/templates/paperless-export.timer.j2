@@ -1,0 +1,9 @@
+# Managed by Ansible.
+[Unit]
+Description=Export Paperless nightly, before Duplicacy's 00:00 upload
+
+[Timer]
+OnCalendar={{ paperless_export_on_calendar }}
+
+[Install]
+WantedBy=timers.target
