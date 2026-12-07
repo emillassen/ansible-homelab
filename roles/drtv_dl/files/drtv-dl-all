@@ -1,7 +1,15 @@
 #!/usr/bin/env bash
 # Managed by Ansible. Runs drtv-dl in every library under ROOT: each directory that
-# holds a drtv-series.txt, with yt-dlp's work done under WORK (drtv-dl -t) if given. A failed library doesn't stop the others; the run fails at
-# the end if any did, so the unit fails and verify reports it.
+# holds a drtv-series.txt, with yt-dlp's work done under WORK (drtv-dl -t) if given. A
+# failed library doesn't stop the others.
+#
+# The run fails (so the unit fails and verify reports it) only on something to take
+# care of. A video or show DR won't serve (not out yet, geo-blocked, gone) is left in
+# the log, and the next run tries it again; but then one listed show must still play,
+# or DR serves us nothing at all (our address looks foreign, or DR changed its API
+# under yt-dlp) and the run fails. A library that failed for any other reason runs
+# once more after 30 minutes, so a short outage at DR or here doesn't fail the run.
+# yt-dlp must be on PATH for that check; drtv-dl.service puts the venv's there.
 set -uo pipefail
 
 root="${1:?usage: drtv-dl-all ROOT [WORK]}"
@@ -13,13 +21,67 @@ if [[ ${#lists[@]} -eq 0 ]]; then
   exit 1
 fi
 
+# yt-dlp's errors for one video or show it can't have.
+unavailable='geo restriction|not available|unavailable|No video formats found|DRM protected|HTTP Error 404|HTTP Error 410'
+
+out="$(mktemp)"
+trap 'rm -f "$out"' EXIT
+
+# One library. 0: fine; 2: only videos DR won't serve failed; 1: anything else.
+run() {
+  drtv-dl -d "$1" ${work:+-t "$work"} </dev/null 2>&1 | tee "$out"
+  [[ ${PIPESTATUS[0]} -eq 0 ]] && return 0
+  local errors
+  errors="$(grep -E '^ERROR:' "$out" | sort -u)"
+  if [[ -n "$errors" ]] && ! grep -qviE "$unavailable" <<<"$errors" \
+    && ! grep -q 'failed its check:' "$out"; then
+    return 2
+  fi
+  return 1
+}
+
 rc=0
+skipped=0
+again=()
 for list in "${lists[@]}"; do
   lib="$(dirname "$list")"
   echo "drtv-dl-all: $lib"
-  if ! drtv-dl -d "$lib" ${work:+-t "$work"} </dev/null; then
-    echo "drtv-dl-all: $lib failed" >&2
+  run "$lib"
+  case $? in
+    0) ;;
+    2) skipped=1; echo "drtv-dl-all: $lib: only videos DR won't serve failed; the next run tries them again" ;;
+    *) again+=("$lib") ;;
+  esac
+done
+
+if [[ ${#again[@]} -gt 0 ]]; then
+  echo "drtv-dl-all: ${#again[@]} library(ies) failed; running them again in 30 minutes"
+  sleep 30m
+  for lib in "${again[@]}"; do
+    echo "drtv-dl-all: $lib (again)"
+    run "$lib"
+    case $? in
+      0) ;;
+      2) skipped=1 ;;
+      *) echo "drtv-dl-all: $lib failed" >&2; rc=1 ;;
+    esac
+  done
+fi
+
+# The first episode of up to five listed shows, picked at random: one that plays
+# shows DR still serves us.
+if [[ "$skipped" == 1 && "$rc" == 0 ]]; then
+  mapfile -t urls < <(awk '$1 ~ /^https?:\/\// {print $1}' "${lists[@]}" | shuf -n 5)
+  served=0
+  for url in "${urls[@]}"; do
+    if timeout 5m yt-dlp --simulate --quiet --no-warnings --playlist-items 1 "$url" </dev/null; then
+      served=1
+      break
+    fi
+  done
+  if [[ "$served" == 0 ]]; then
+    echo "drtv-dl-all: DR serves none of ${#urls[@]} listed shows either, so it isn't one show" >&2
     rc=1
   fi
-done
+fi
 exit "$rc"

@@ -12,6 +12,8 @@ Type=oneshot
 ExecStart=/usr/local/sbin/drtv-dl-all {{ drtv_dl_root }} %C/drtv-dl/work
 CacheDirectory=drtv-dl
 Environment=XDG_CACHE_HOME=%C/drtv-dl
+# drtv-dl-all's own check runs yt-dlp.
+Environment=PATH={{ drtv_dl_venv }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # A new library of a few hundred episodes takes a day or more (about 3 min each); a
 # hung run still ends.
 TimeoutStartSec=36h
