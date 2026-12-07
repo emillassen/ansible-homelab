@@ -6,7 +6,10 @@ loki_version: "3.7.11"
 loki_project: /home/emil/loki
 # The image runs as 10001.
 loki_uid: 10001
-# Alloy receives the UCG-Fiber's syslog on 1514/udp and pushes it to Loki.
+# Alloy receives syslog over UDP and pushes it to Loki, one port per sender so each
+# gets its own labels and its own DOCKER-USER entry (docker_user_filter).
 # renovate: datasource=docker depName=grafana/alloy
 loki_alloy_version: "v1.22.0"
-loki_alloy_syslog_port: 1514
+loki_alloy_syslog_sources:
+  - {job: unifi, source: ucg-fiber, port: 1514}
+  - {job: holocron, source: holocron, port: 1515}

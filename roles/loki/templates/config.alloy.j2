@@ -1,12 +1,14 @@
 // Managed by Ansible (roles/loki).
-// UniFi sends CEF, not strict RFC3164, so lines are stored as received (raw).
-loki.source.syslog "unifi" {
+// Lines are stored as received (raw): UniFi sends CEF, not strict RFC3164.
+loki.source.syslog "syslog" {
+{% for s in loki_alloy_syslog_sources %}
   listener {
-    address       = "0.0.0.0:{{ loki_alloy_syslog_port }}"
+    address       = "0.0.0.0:{{ s.port }}"
     protocol      = "udp"
     syslog_format = "raw"
-    labels        = { job = "unifi", source = "ucg-fiber" }
+    labels        = { job = "{{ s.job }}", source = "{{ s.source }}" }
   }
+{% endfor %}
   forward_to = [loki.write.local.receiver]
 }
 
