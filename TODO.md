@@ -34,7 +34,7 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 ## Decided, don't re-suggest
 
 - No outside dead-man alert for the Proxmox host: the user notices an outage.
-- Off-site backups live in the `homelab` repo, not here.
+- Off-site backups are planned in the `homelab` repo; a guest's own export job lives in its role here (`paperless`).
 - Homepage, Zigbee2MQTT, Gatus and MySpeed stay native on their LXCs, not Docker.
 - Home Assistant OS (VM `200`) stays outside Ansible; PBS is its restore path.
 - The migration code and the `legacy` groups stay, for rebuilds.

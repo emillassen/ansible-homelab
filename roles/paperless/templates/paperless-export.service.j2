@@ -1,0 +1,17 @@
+# Managed by Ansible. Started by paperless-export.timer; start it by hand to run now:
+# systemctl start --no-block paperless-export && journalctl -fu paperless-export
+[Unit]
+Description=Export Paperless and copy the export to {{ paperless_backup_dir }}
+After=docker.service
+RequiresMountsFor={{ paperless_backup_dir | dirname }}
+
+[Service]
+Type=oneshot
+User=emil
+# The exporter updates export/ in place, and --delete drops files of deleted documents.
+# "+" runs docker as root; the copy runs as emil, so root_squash doesn't apply.
+ExecStart=+/usr/bin/docker exec paperless-ngx document_exporter /usr/src/paperless/export --delete
+ExecStart=/usr/bin/rsync -a --delete-after --delay-updates {{ paperless_project }}/export/ {{ paperless_backup_dir }}/
+# Done before Duplicacy reads the share at 00:00; the copy swaps files in at the end.
+TimeoutStartSec=80min
+Nice=10
