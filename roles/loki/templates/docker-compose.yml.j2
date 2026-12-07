@@ -20,6 +20,8 @@ services:
     volumes:
       - ./config/config.alloy:/etc/alloy/config.alloy:ro
     ports:
-      - "0.0.0.0:{{ loki_alloy_syslog_port }}:{{ loki_alloy_syslog_port }}/udp"
+{% for s in loki_alloy_syslog_sources %}
+      - "0.0.0.0:{{ s.port }}:{{ s.port }}/udp"
+{% endfor %}
     # The raw syslog format is experimental in Alloy.
     command: run --stability.level=experimental --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
