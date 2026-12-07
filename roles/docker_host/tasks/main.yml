@@ -69,11 +69,23 @@
   check_mode: false
   when: docker_present
 
+# PluginReference still named the old tag after an upgrade, so every apply upgraded
+# again and restarted Docker. The handlers record the image once Docker has restarted.
+- name: Read the recorded Loki driver
+  ansible.builtin.command:
+    cmd: cat {{ docker_loki_driver_marker }}
+  register: docker_loki_recorded
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: docker_present
+
 - name: Install the Loki driver
   community.docker.docker_plugin:
     plugin_name: "{{ docker_loki_driver_image }}"
     alias: loki
     state: enable
+  notify: Record the Loki driver
   when:
     - docker_present
     - docker_loki_installed.rc != 0
@@ -84,7 +96,7 @@
   when:
     - docker_present
     - docker_loki_installed.rc == 0
-    - not docker_loki_installed.stdout.endswith('/' ~ docker_loki_driver_image)
+    - docker_loki_recorded.stdout != docker_loki_driver_image
   block:
     - name: Disable the Loki driver
       ansible.builtin.command:
@@ -97,7 +109,9 @@
       ansible.builtin.command:
         cmd: docker plugin upgrade loki {{ docker_loki_driver_image }} --grant-all-permissions
       changed_when: true
-      notify: Restart docker
+      notify:
+        - Restart docker
+        - Record the Loki driver
   rescue:
     - name: Enable the old Loki driver again
       ansible.builtin.command:

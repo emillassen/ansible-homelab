@@ -5,3 +5,12 @@
     name: docker
     state: restarted
   when: not ansible_check_mode
+
+# After Restart docker (handlers run in this order), so a failed restart is retried.
+- name: Record the Loki driver
+  ansible.builtin.copy:
+    content: "{{ docker_loki_driver_image }}\n"
+    dest: "{{ docker_loki_driver_marker }}"
+    owner: root
+    group: root
+    mode: "0644"
