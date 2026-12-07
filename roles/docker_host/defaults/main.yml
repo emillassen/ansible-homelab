@@ -5,6 +5,7 @@
 # renovate: datasource=github-releases depName=grafana/loki
 docker_loki_driver_version: "3.7.11"
 docker_loki_driver_image: "grafana/loki-docker-driver:{{ docker_loki_driver_version }}-amd64"
+docker_loki_driver_marker: /etc/docker/loki-driver-image
 docker_loki_url: https://loki.hjem.sh/loki/api/v1/push
 # false: json-file instead (the Loki VM itself, so it doesn't log to itself through
 # Caddy; hosts whose containers set their own driver).
