@@ -3,7 +3,7 @@ vmid: 218
 cores: 4
 # Each Claude Code session takes about 0.3-0.5 GB.
 memory: 16384
-disk_gb: 32
+disk_gb: 64
 mac_temp: "BC:24:11:25:CC:95"
 # The MAC it was built on: the UniFi reservation for .225 (Hermes's address before) is on it.
 mac_production: "BC:24:11:25:CC:95"
