@@ -153,6 +153,11 @@
   roles:
     - claude_code
 
+- name: Garmin
+  hosts: managed:&code
+  roles:
+    - garmin_dev
+
 - name: Nextcloud
   hosts: managed:&nextcloud
   roles:

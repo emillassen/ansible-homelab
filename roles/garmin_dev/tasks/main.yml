@@ -1,0 +1,113 @@
+---
+- name: Install the packages the SDK needs
+  ansible.builtin.apt:
+    name: "{{ garmin_dev_packages }}"
+    state: present
+
+- name: Create the Connect IQ directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ garmin_dev_user }}"
+    group: "{{ garmin_dev_user }}"
+    mode: "0755"
+  loop:
+    - "{{ garmin_dev_home }}/.Garmin"
+    - "{{ garmin_dev_dir }}"
+    - "{{ garmin_dev_dir }}/Sdks"
+    - "{{ garmin_dev_dir }}/Devices"
+    - "{{ garmin_dev_dir }}/sdk-manager"
+
+- name: Create the download cache
+  ansible.builtin.file:
+    path: "{{ garmin_dev_cache }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  register: garmin_dev_cache_dir
+
+- name: Look for the SDK
+  ansible.builtin.stat:
+    path: "{{ garmin_dev_sdk_dir }}/bin/monkeyc"
+  register: garmin_dev_sdk_stat
+
+- name: Download the SDK
+  ansible.builtin.get_url:
+    url: "{{ garmin_dev_sdk_url }}"
+    dest: "{{ garmin_dev_cache }}/{{ garmin_dev_sdk_file }}"
+    checksum: "sha256:{{ garmin_dev_sdk_sha256 }}"
+    mode: "0644"
+  when:
+    - not garmin_dev_sdk_stat.stat.exists
+    - not (ansible_check_mode and garmin_dev_cache_dir is changed)
+
+# The zip has no top-level directory, so it gets one named after the file.
+- name: Unpack the SDK
+  ansible.builtin.unarchive:
+    src: "{{ garmin_dev_cache }}/{{ garmin_dev_sdk_file }}"
+    dest: "{{ garmin_dev_sdk_dir }}"
+    remote_src: true
+    owner: "{{ garmin_dev_user }}"
+    group: "{{ garmin_dev_user }}"
+    creates: "{{ garmin_dev_sdk_dir }}/bin/monkeyc"
+  when: not garmin_dev_sdk_stat.stat.exists and not ansible_check_mode
+
+# Tools (VS Code extension, SDK Manager) find the active SDK through this file.
+- name: Make it the current SDK
+  ansible.builtin.copy:
+    content: "{{ garmin_dev_sdk_dir }}\n"
+    dest: "{{ garmin_dev_dir }}/current-sdk.cfg"
+    owner: "{{ garmin_dev_user }}"
+    group: "{{ garmin_dev_user }}"
+    mode: "0644"
+
+- name: Put monkeyc and friends on PATH
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (roles/garmin_dev)
+      export PATH="{{ garmin_dev_sdk_dir }}/bin:$PATH"
+    dest: /etc/profile.d/garmin-connectiq.sh
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Look for the SDK Manager
+  ansible.builtin.stat:
+    path: "{{ garmin_dev_dir }}/sdk-manager/bin/sdkmanager"
+  register: garmin_dev_sdkmanager_stat
+
+# Unpacked once; it updates itself. No checksum is published.
+- name: Install the SDK Manager
+  ansible.builtin.unarchive:
+    src: "{{ garmin_dev_sdk_manager_url }}"
+    dest: "{{ garmin_dev_dir }}/sdk-manager"
+    remote_src: true
+    owner: "{{ garmin_dev_user }}"
+    group: "{{ garmin_dev_user }}"
+  when: not garmin_dev_sdkmanager_stat.stat.exists and not ansible_check_mode
+
+- name: Find the downloads in the cache
+  ansible.builtin.find:
+    paths: "{{ garmin_dev_cache }}"
+  register: garmin_dev_cached
+
+- name: Empty the download cache
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ garmin_dev_cached.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+
+# Devices and the developer key can't be had without a Garmin login or a secret.
+- name: Look for the device definitions
+  ansible.builtin.find:
+    paths: "{{ garmin_dev_dir }}/Devices"
+    file_type: directory
+  register: garmin_dev_devices
+
+- name: Say what is left to do by hand
+  ansible.builtin.debug:
+    msg: "No device definitions yet: see roles/garmin_dev/README.md, 'After the first apply'."
+  when: garmin_dev_devices.matched == 0

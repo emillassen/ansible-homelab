@@ -31,6 +31,26 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
    Technitium cluster is bigger and still immature (research 2026-12-02, in the notes
    archive).
 
+## Revisit later: post-quantum (checked 2026-12-07)
+
+Already post-quantum, from OS and Go defaults, not this repo's config: SSH between
+Debian 13 guests (`mlkem768x25519-sha256`), Caddy's sites and Cloudflare's edge for
+`nextcloud.indud.io` (`X25519MLKEM768`). WireGuard has a PresharedKey per peer. Ansible
+Vault is AES-256, which quantum doesn't meaningfully weaken.
+
+1. Require post-quantum SSH key exchange: `KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512`
+   in `roles/base/templates/00-ansible.conf.j2`. Today a client without it falls back
+   silently. First check every client (`ssh -v <host> 2>&1 | grep 'kex: algorithm'`),
+   phone SSH apps especially.
+1. Off-site backups (`homelab` repo): encrypt with a symmetric key (PBS keyfile, restic
+   or borg passphrase), not PBS's RSA master key, which a quantum computer breaks.
+1. Cloudflare to Caddy for `nextcloud.indud.io`: not checked; Caddy offers ML-KEM.
+1. Hosts outside this repo: the Proxmox host, Holocron, the UniFi gateway, Home
+   Assistant. Check SSH as above and web UIs with `openssl s_client -brief`.
+1. Signatures (ed25519 and YubiKey SSH keys, Let's Encrypt, origin-pull mTLS) once
+   OpenSSH, Let's Encrypt or YubiKey offer post-quantum ones. No rush: signatures can't
+   be broken after the fact.
+
 ## Decided, don't re-suggest
 
 - No outside dead-man alert for the Proxmox host: the user notices an outage.
