@@ -1,28 +1,43 @@
 # garmin_dev
 
-VM `code`: the Garmin Connect IQ toolchain for Monkey C watchfaces (`~/code/Garmin`, repo `emillassen/Garmin`). It is its own role so it stays out of `claude_code`.
+VM `code`: the Garmin Connect IQ toolchain for Monkey C watchfaces. The project is `~/code/Garmin` (repo `emillassen/Garmin`, cloned by `claude_code`). This is its own role so it stays out of `claude_code`.
 
 - The SDK is pinned in `defaults/main.yml` and checked against a sha256 (Garmin publishes none; it was computed on download). It unpacks to `~/.Garmin/ConnectIQ/Sdks/<zip name>`, `current-sdk.cfg` points at it, and `/etc/profile.d/garmin-connectiq.sh` puts `monkeyc` and `monkeydo` on PATH. An older SDK directory stays after a bump; delete it by hand.
-- Packages: a headless JRE (`monkeyc` runs `java`), `xvfb` and the simulator's libraries.
-- Garmin's SDK Manager is unpacked once in `~/.Garmin/ConnectIQ/sdk-manager`.
+- Packages: a headless JRE (`monkeyc` runs `java`) and `unzip`.
+- Garmin's SDK Manager is unpacked once in `~/.Garmin/ConnectIQ/sdk-manager`. It needs a Garmin login and a display, so it isn't used on the VM.
+
+## The simulator
+
+It isn't installed by this role. The SDK's simulator needs `libwebkit2gtk-4.0` and `libsoup2.4`, which Ubuntu 26.04 no longer ships and nixpkgs has removed (end-of-life, unfixed security issues). The Garmin repo runs it in an Ubuntu 22.04 container instead (`tools/sim`, using the `docker` this VM already has):
+
+```sh
+cd ~/code/Garmin
+tools/sim/sim start && tools/sim/sim run fr965 && tools/sim/sim shot out.png
+```
 
 ## After the first apply
 
-Device definitions need a Garmin login, so the role can't fetch them. Either run the SDK Manager once from a machine with a display and copy the result, or forward X:
+Two things can't be automated.
+
+Device definitions need a Garmin login. Download them with the SDK Manager on a machine with a display, then copy them over:
 
 ```sh
-# on the laptop, after downloading devices there
 rsync -a ~/.Garmin/ConnectIQ/Devices/ emil@<code>:.Garmin/ConnectIQ/Devices/
 ```
 
-The developer key signs every build and must not be committed:
+The developer key signs every build and is a secret, so generate it on the VM, outside the repo, and back it up:
 
 ```sh
-ssh emil@<code> 'cd ~/code/Garmin && openssl genrsa -out developer_key.pem 4096 && openssl pkcs8 -topk8 -inform PEM -outform DER -in developer_key.pem -out developer_key.der -nocrypt'
+cd ~/.Garmin
+openssl genrsa -out developer_key.pem 4096
+openssl pkcs8 -topk8 -inform PEM -outform DER -in developer_key.pem -out developer_key.der -nocrypt
+chmod 600 developer_key.pem developer_key.der
 ```
 
-Check it: `monkeyc --version`, then `monkeyc -d <device> -f monkey.jungle -o bin/face.prg -y developer_key.der`. A simulator under `xvfb-run` works but has no display to look at; for the real watch, copy the `.prg` to `GARMIN/Apps` over USB.
+Build with `monkeyc -d <device> -f monkey.jungle -o bin/face.prg -y ~/.Garmin/developer_key.der`, from `~/code/Garmin`.
+
+Garmin is also a Remote Control project, so, like the other projects, trust it and start its unit once (`roles/claude_code/README.md`, "After the first apply").
 
 ## Removing it
 
-Delete the "Garmin" play in `playbooks/site.yml` and `roles/garmin_dev/`. The VM keeps what was installed; to clean it, `rm -rf ~/.Garmin /etc/profile.d/garmin-connectiq.sh` and `apt remove xvfb default-jre-headless`.
+Delete the "Garmin" play in `playbooks/site.yml` and `roles/garmin_dev/`, and `Garmin` from `claude_code_projects` and `claude_code_repos`. The VM keeps what was installed; to clean it, `rm -rf ~/.Garmin /etc/profile.d/garmin-connectiq.sh` and `apt remove default-jre-headless`. Stop the simulator with `tools/sim/sim stop`.
