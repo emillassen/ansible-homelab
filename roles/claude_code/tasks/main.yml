@@ -63,6 +63,15 @@
     group: "{{ claude_code_user }}"
     mode: "0755"
 
+- name: Create the local project folders
+  ansible.builtin.file:
+    path: "{{ claude_code_dir }}/{{ item }}"
+    state: directory
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0755"
+  loop: "{{ claude_code_projects | reject('in', claude_code_repos) }}"
+
 # Made once; after that the sessions own the clone (branches, worktrees, pulls).
 - name: Clone the projects
   ansible.builtin.git:
@@ -72,7 +81,20 @@
     update: false
   become: true
   become_user: "{{ claude_code_user }}"
-  loop: "{{ claude_code_projects }}"
+  loop: "{{ claude_code_projects | select('in', claude_code_repos) }}"
+
+# A project with no entry in claude_code_repos is a plain folder: a local repo with one
+# empty commit, so --spawn worktree has a HEAD to branch from. Made once, like a clone.
+- name: Start the local projects
+  ansible.builtin.shell:
+    cmd: git init -q -b main && git commit -q --allow-empty -m 'Start the {{ item }} folder'
+    chdir: "{{ claude_code_dir }}/{{ item }}"
+    creates: "{{ claude_code_dir }}/{{ item }}/.git"
+  become: true
+  become_user: "{{ claude_code_user }}"
+  loop: "{{ claude_code_projects | reject('in', claude_code_repos) }}"
+  # chdir needs the folder; under --check it isn't made.
+  when: not ansible_check_mode
 
 # The agent key reaches the controller as the restricted agent-shell (roles/controller).
 - name: Create the agent key for the controller

@@ -4,7 +4,7 @@ VM `code` (`218`, `192.168.1.225`): Claude Code, run as a Remote Control server 
 
 - The binary is pinned in `defaults/main.yml` (Renovate, npm `@anthropic-ai/claude-code`) and checked against the checksum in Anthropic's manifest. Its auto-updater is off (`/etc/claude-code/managed-settings.json`). An update restarts the servers, which ends running sessions at the 04:30 deploy; `claude --resume` in the project picks a conversation up again.
 - `claude-remote-control@<project>` runs `claude remote-control --spawn worktree` as `emil` in `~/code/<project>`, so each new session gets its own git worktree. It restarts on a crash and comes back after a reboot. A session that was running is lost, but its conversation stays on disk.
-- Each project in `claude_code_projects` is cloned once, from `claude_code_repos`, and then left alone.
+- Each project in `claude_code_projects` is cloned once, from `claude_code_repos`, and then left alone. A project with no entry there (`Garmin`) is a local folder: the role runs `git init` and makes one empty commit, so worktree sessions have something to branch from. It has no remote.
 - Model defaults are in `defaults/main.yml`: `claude_code_settings` is merged into `~/.claude/settings.json` (Claude Code `opusplan`, effort per model), and Codex gets its base model as the first keys of `~/.codex/config.toml` (`files/codex-model-keys.py` drops other top-level copies of `model`, `model_reasoning_effort` and `review_model`, keeps everything else, and fails rather than write a file that would change anything else) plus one `~/.codex/<name>.config.toml` per profile (`codex -p deep|milestone|cheap`), which the role owns outright. Each apply puts them back, so change them there, not with `/model`.
 - The first apply makes `~/.ssh/ansible-controller`, the agent key for the controller, and prints it. It reaches `113` only through `agent-shell agent` (project README "`code`: the agents' key").
 
@@ -30,7 +30,7 @@ The service can't answer "Enable Remote Control?" itself and exits until you hav
 
 Until the login, the unit is skipped (its condition on `~/.claude/.credentials.json` fails), `run verify` reports it inactive, and each apply reports it changed.
 
-A new project: add it to `claude_code_projects` and `claude_code_repos`, apply, then trust it as above and start its unit.
+A new project: add it to `claude_code_projects` (and `claude_code_repos`, unless it's a local folder) and to `verify_units` in `inventory/host_vars/code/main.yml`, apply, then trust it as above and start its unit. "Enable Remote Control?" is asked once per machine, so only the trust prompt is new.
 
 ## What else sessions get
 
