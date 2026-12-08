@@ -1,7 +1,8 @@
 ---
 # Garmin Connect IQ (Monkey C) toolchain for watchface work on `code`. Drop it by
 # deleting the "Garmin" play in playbooks/site.yml and this role (README.md).
-garmin_dev_user: "{{ claude_code_user }}"
+# Same user as claude_code_user (that role's defaults are not visible here).
+garmin_dev_user: emil
 garmin_dev_home: /home/{{ garmin_dev_user }}
 garmin_dev_dir: "{{ garmin_dev_home }}/.Garmin/ConnectIQ"
 
