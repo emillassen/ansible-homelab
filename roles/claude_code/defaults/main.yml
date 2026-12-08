@@ -15,11 +15,13 @@ claude_code_projects:
   - homelab
   - nix-conf
   - sift
+  - Garmin
 claude_code_repos:
   ansible-homelab: https://github.com/emillassen/ansible-homelab.git
   homelab: https://github.com/emillassen/homelab.git
   nix-conf: https://github.com/emillassen/nix-conf.git
   sift: https://github.com/emillassen/sift.git
+  Garmin: https://github.com/emillassen/Garmin.git
 # Merged into ~/.claude/settings.json; the file's other keys are left alone. opusplan
 # plans on Opus and executes on Sonnet; modelSettings sets each one's effort.
 claude_code_settings:
