@@ -43,6 +43,15 @@
     - not (ansible_check_mode and garmin_dev_cache_dir is changed)
 
 # The zip has no top-level directory, so it gets one named after the file.
+- name: Create the SDK directory
+  ansible.builtin.file:
+    path: "{{ garmin_dev_sdk_dir }}"
+    state: directory
+    owner: "{{ garmin_dev_user }}"
+    group: "{{ garmin_dev_user }}"
+    mode: "0755"
+  when: not garmin_dev_sdk_stat.stat.exists
+
 - name: Unpack the SDK
   ansible.builtin.unarchive:
     src: "{{ garmin_dev_cache }}/{{ garmin_dev_sdk_file }}"
