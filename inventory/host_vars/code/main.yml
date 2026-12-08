@@ -22,3 +22,4 @@ verify_units:
   - claude-remote-control@homelab
   - claude-remote-control@nix-conf
   - claude-remote-control@sift
+  - claude-remote-control@Garmin
