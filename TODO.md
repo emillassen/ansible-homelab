@@ -4,12 +4,26 @@ The rebuild is done (2026-11-26): all 21 guests built by Ansible, backed up to P
 23:30, deployed nightly at 04:30. How it all works is in the repo README. History, plans
 and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the laptop, not in the repo (the full old todo: `todo-2026-11-30-full.md`).
 
-## On hold (user's call)
+## Finish the move to work access (README "Work access")
 
-1. [ ] Remove the temporary keys (README "Temporary laptop key"). Kept on purpose: the
-       user drives Claude Code on this laptop from work, and the passphraseless
-       `homelab-temp` key (plus `emil_ssh_key_work`) is how that reaches the controller,
-       guests and GitHub. Revisit only with a replacement, e.g. the agent key on `code`.
+`homelab-temp` and the old work key are gone from the repo (2026-12-09); these steps are by hand.
+
+1. [x] Work laptop: `work` made, its key in `work_ssh_key`; `homelab-work` deleted.
+1. [ ] At home, before the apply: `git config --unset core.sshCommand`, `--unset
+       gpg.format`, `--unset user.signingkey`; in `Host ansible-controller` in
+       `~/.ssh/config`, remove the `IdentityFile ~/.ssh/homelab-temp` and `IdentityAgent
+       none` lines and uncomment `IdentityFile ~/.ssh/emillassen.pub`. Test the YubiKey:
+       `ssh ansible-controller run held`, `ssh root@192.168.1.101` (a container),
+       `ssh emil@192.168.1.225` (a VM).
+1. [ ] With the YubiKey: `ssh ansible-controller sync`, `run apply` (every guest, so the
+       old keys go everywhere). Check the recap: any guest failed or unreachable still
+       takes the old keys, so rerun it with `--limit` until none is left. Then
+       `rm ~/.ssh/homelab-temp*`.
+1. [ ] GitHub, in the browser: delete the `homelab-temp` deploy key (repo settings) and
+       the `homelab-temp-signing` key (account SSH and GPG keys).
+1. [ ] Proxmox UI: check that root's login has two-factor (TOTP). It's the break-glass
+       from work.
+1. [ ] Next time at work: `ssh ansible-controller run held` with `work`.
 
 ## Untested, watch when it happens
 
@@ -29,14 +43,6 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
    sit at its new limit: adguard 1 GB, smokeping 512 MB, changedetection and
    grafana-loki 2 cores. The host had 13 GB available before (62 GB, about 60 GB
    allocated to VMs).
-
-## Optional, not started
-
-1. Auto rollback (CI/CD phase 3, `cicd-plan-v4.md` in the notes archive "Auto rollback").
-1. Second DNS resolver, only if AdGuard outages actually bite. Smallest: a second AdGuard
-   LXC from the same role plus adguardhome-sync, both handed out by UniFi DHCP. A
-   Technitium cluster is bigger and still immature (research 2026-12-02, in the notes
-   archive).
 
 ## Revisit later: post-quantum (checked 2026-12-07)
 
@@ -61,6 +67,8 @@ Vault is AES-256, which quantum doesn't meaningfully weaken.
 ## Decided, don't re-suggest
 
 - No outside dead-man alert for the Proxmox host: the user notices an outage.
+- No auto rollback (CI/CD phase 3) and no second DNS resolver (dropped 2026-12-09); the
+  user starts either if it's ever needed. Plans and research stay in the notes archive.
 - Off-site backups are planned in the `homelab` repo; a guest's own export job lives in its role here (`paperless`).
 - Homepage, Zigbee2MQTT, Gatus and MySpeed stay native on their LXCs, not Docker.
 - Gatus, Caddy, Homepage, WireGuard and Zigbee2MQTT build on the guest when a version

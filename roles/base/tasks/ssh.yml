@@ -7,24 +7,16 @@
     validate: /usr/sbin/sshd -t -f %s
   notify: Restart ssh
 
-# The work laptop's key, on VMs only and only through WireGuard (its traffic
-# arrives masqueraded as the WireGuard guest). README.md, "Temporary laptop key".
-- name: Note the work laptop key for this guest
-  ansible.builtin.set_fact:
-    base_work_keys: >-
-      {{ ['from="' ~ wireguard_lan_ip ~ '" ' ~ emil_ssh_key_work]
-      if ('vm' in group_names and emil_ssh_key_work | default('') != '') else [] }}
-
 # controller_ssh_key_previous is set only while rotating the controller key (README.md,
 # "Controller key"); empty keys are dropped.
 - name: Allow exactly your keys and the controller's for the login user
   ansible.posix.authorized_key:
     user: "{{ ansible_user }}"
-    key: "{{ (base_keys + base_work_keys) | select | join('\n') }}"
+    key: "{{ base_keys | select | join('\n') }}"
     exclusive: true
     state: present
   vars:
-    base_keys: "{{ [emil_ssh_key, emil_ssh_key_temp, controller_ssh_key, controller_ssh_key_previous] }}"
+    base_keys: "{{ [emil_ssh_key, controller_ssh_key, controller_ssh_key_previous] }}"
 
 - name: Remove root's keys on VMs
   ansible.builtin.file:

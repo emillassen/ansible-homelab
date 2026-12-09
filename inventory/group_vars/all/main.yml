@@ -5,12 +5,10 @@ ansible_ssh_common_args: >-
   -o HostKeyAlias={{ inventory_hostname }}
 
 emil_ssh_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXHWIy7fzt9lviN1c9Yd7fuA7hCOYE7qc6RmmtojcBB emil@emillassen.com"
-# Laptop key without a passphrase, kept while the laptop is used remotely from work
-# (TODO.md "On hold"; README.md "Temporary laptop key").
-emil_ssh_key_temp: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIOUMl3iUK0kDvdqxcSV88jpzpHfvALroKDsa4Rxjobb homelab-temp-laptop"
-# Temporary work-laptop key: on the controller, human verbs only through WireGuard (the
-# tunnel reaches the LAN as wireguard_lan_ip); also emil's key on the VMs. Removed with emil_ssh_key_temp.
-emil_ssh_key_work: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE+IyJ3jdflc3L6JJnruytmgXV01DDn538RB+rPnsowR homelab-work-laptop"
+# The work laptop's key (~/.ssh/work, with a passphrase): the controller's human verbs,
+# only through WireGuard (the tunnel reaches the LAN as wireguard_lan_ip). Nothing else.
+# Empty means no access from work. README.md, "Work access".
+work_ssh_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEyw7x1RVyAbWsEczZZ1GKyWknuYL8C0+p6MOhuwelCA work"
 wireguard_lan_ip: 192.168.1.102
 # Printed by scripts/new-controller-keys.sh.
 controller_ssh_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILN3J6Yob8INNpKUODlZxy5FSonPRb2FAa3rAChBC/zr ansible-controller"
