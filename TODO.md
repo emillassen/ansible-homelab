@@ -6,8 +6,6 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 
 ## Untested, watch when it happens
 
-1. The `work` key (README "Work access", 2026-12-09): next time at work,
-   `ssh ansible-controller run held` through WireGuard.
 1. drtv-dl's UFW "Deny incoming by default" reported `changed` in the 2026-12-09 apply, so
    its firewall may have been off or reset before. If a nightly shows it again, find out why.
 1. Gatus's fallback DNS (`9.9.9.9`, UniFi rule for `.117`): not yet tested with
