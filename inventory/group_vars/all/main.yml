@@ -8,7 +8,7 @@ emil_ssh_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXHWIy7fzt9lviN1c9Yd7fuA7hCO
 # The work laptop's key (~/.ssh/work, with a passphrase): the controller's human verbs,
 # only through WireGuard (the tunnel reaches the LAN as wireguard_lan_ip). Nothing else.
 # Empty means no access from work. README.md, "Work access".
-work_ssh_key: ""
+work_ssh_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEyw7x1RVyAbWsEczZZ1GKyWknuYL8C0+p6MOhuwelCA work"
 wireguard_lan_ip: 192.168.1.102
 # Printed by scripts/new-controller-keys.sh.
 controller_ssh_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILN3J6Yob8INNpKUODlZxy5FSonPRb2FAa3rAChBC/zr ansible-controller"
