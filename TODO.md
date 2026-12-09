@@ -30,14 +30,6 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
    grafana-loki 2 cores. The host had 13 GB available before (62 GB, about 60 GB
    allocated to VMs).
 
-## Optional, not started
-
-1. Auto rollback (CI/CD phase 3, `cicd-plan-v4.md` in the notes archive "Auto rollback").
-1. Second DNS resolver, only if AdGuard outages actually bite. Smallest: a second AdGuard
-   LXC from the same role plus adguardhome-sync, both handed out by UniFi DHCP. A
-   Technitium cluster is bigger and still immature (research 2026-12-02, in the notes
-   archive).
-
 ## Revisit later: post-quantum (checked 2026-12-07)
 
 Already post-quantum, from OS and Go defaults, not this repo's config: SSH between
@@ -61,6 +53,8 @@ Vault is AES-256, which quantum doesn't meaningfully weaken.
 ## Decided, don't re-suggest
 
 - No outside dead-man alert for the Proxmox host: the user notices an outage.
+- No auto rollback (CI/CD phase 3) and no second DNS resolver (dropped 2026-12-09); the
+  user starts either if it's ever needed. Plans and research stay in the notes archive.
 - Off-site backups are planned in the `homelab` repo; a guest's own export job lives in its role here (`paperless`).
 - Homepage, Zigbee2MQTT, Gatus and MySpeed stay native on their LXCs, not Docker.
 - Gatus, Caddy, Homepage, WireGuard and Zigbee2MQTT build on the guest when a version
