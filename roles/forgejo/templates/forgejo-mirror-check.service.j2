@@ -1,0 +1,16 @@
+# Managed by Ansible. Fails, so verify reports it, when a mirror sync failed lately.
+[Unit]
+Description=Check Forgejo's pull mirrors
+After=forgejo.service
+
+[Service]
+Type=oneshot
+User=forgejo
+Group=forgejo
+ExecStart=/usr/local/bin/forgejo-mirror-check {{ forgejo_home }}/data/forgejo.db {{ forgejo_mirror_check_hours }}
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+# SQLite in WAL mode writes its -shm file even to read.
+ReadWritePaths={{ forgejo_home }}/data

@@ -1,0 +1,24 @@
+#!/bin/bash
+# Managed by Ansible (roles/forgejo/files/forgejo-mirror-check).
+# Usage: forgejo-mirror-check <forgejo.db> <hours>
+# Forgejo records each failed mirror sync as a system notice. Prints those from the last
+# <hours> hours and exits 1 if there are any, so the unit fails and verify reports it.
+set -euo pipefail
+
+db=$1
+hours=$2
+since=$(($(date +%s) - hours * 3600))
+
+failures=$(sqlite3 -readonly "$db" \
+  "SELECT datetime(created_unix, 'unixepoch') || ' ' || replace(description, char(10), ' ')
+   FROM notice WHERE created_unix >= $since AND description LIKE '%mirror%'
+   ORDER BY created_unix;")
+
+mirrors=$(sqlite3 -readonly "$db" "SELECT count(*) FROM mirror;")
+
+if [[ -n $failures ]]; then
+  echo "Mirror syncs failed in the last $hours hours:"
+  echo "$failures"
+  exit 1
+fi
+echo "$mirrors mirrors, no failed sync in the last $hours hours."

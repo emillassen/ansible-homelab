@@ -1,0 +1,23 @@
+---
+vmid: 127
+cores: 1
+memory: 1024
+disk_gb: 4
+mac_temp: "BC:24:11:3F:60:78"
+mac_production: "BC:24:11:BA:5A:B9"
+ip_production: 192.168.1.124
+ip_static: false
+startup: ""
+# A new guest with no old one to replace: on its production MAC from the start.
+net_production: true
+ansible_host: 192.168.1.124
+ufw_allow:
+  - port: "3000"
+    proto: tcp
+    from: "{{ web_client_sources }}"
+
+# run verify (playbooks/verify.yml). forgejo-mirror-check runs at 07:00, before the
+# 07:30 verify, and a failed sync shows up as its failed unit.
+verify_units: [forgejo, forgejo-mirror-check.timer]
+verify_http:
+  - url: http://127.0.0.1:3000/api/healthz

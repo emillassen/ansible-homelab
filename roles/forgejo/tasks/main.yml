@@ -1,0 +1,252 @@
+---
+- name: Install Git and SQLite
+  ansible.builtin.apt:
+    name:
+      - git
+      - sqlite3
+    state: present
+
+- name: Create the forgejo user
+  ansible.builtin.user:
+    name: forgejo
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ forgejo_home }}"
+    create_home: false
+
+- name: Create the data directory
+  ansible.builtin.file:
+    path: "{{ forgejo_home }}"
+    state: directory
+    owner: forgejo
+    group: forgejo
+    mode: "0750"
+
+- name: Create the config directory
+  ansible.builtin.file:
+    path: "{{ forgejo_config | dirname }}"
+    state: directory
+    owner: root
+    group: forgejo
+    mode: "0750"
+
+- name: Check for the binary
+  ansible.builtin.stat:
+    path: "{{ forgejo_bin }}"
+  register: forgejo_bin_stat
+
+# get_url downloads again whenever the file on disk doesn't match the release's checksum,
+# so a Renovate bump replaces the binary.
+- name: Download Forgejo {{ forgejo_version }}
+  ansible.builtin.get_url:
+    url: https://codeberg.org/forgejo/forgejo/releases/download/v{{ forgejo_version }}/forgejo-{{ forgejo_version }}-linux-amd64
+    dest: "{{ forgejo_bin }}"
+    checksum: "sha256:https://codeberg.org/forgejo/forgejo/releases/download/v{{ forgejo_version }}/forgejo-{{ forgejo_version }}-linux-amd64.sha256"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart forgejo
+
+- name: Write app.ini
+  ansible.builtin.template:
+    src: app.ini.j2
+    dest: "{{ forgejo_config }}"
+    owner: root
+    group: forgejo
+    mode: "0640"
+  diff: false
+  no_log: true
+  notify: Restart forgejo
+
+- name: Write the service unit
+  ansible.builtin.template:
+    src: forgejo.service.j2
+    dest: /etc/systemd/system/forgejo.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart forgejo
+
+- name: Start Forgejo
+  ansible.builtin.systemd_service:
+    name: forgejo
+    state: started
+    enabled: true
+    daemon_reload: true
+  when: not ansible_check_mode or forgejo_bin_stat.stat.exists
+
+- name: Install the mirror check
+  ansible.builtin.copy:
+    src: forgejo-mirror-check
+    dest: /usr/local/bin/forgejo-mirror-check
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the mirror check units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - forgejo-mirror-check.service
+    - forgejo-mirror-check.timer
+
+- name: Start the mirror check timer
+  ansible.builtin.systemd_service:
+    name: forgejo-mirror-check.timer
+    state: started
+    enabled: true
+    daemon_reload: true
+  when: not ansible_check_mode or forgejo_bin_stat.stat.exists
+
+# The rest talks to Forgejo, so it runs with the new binary and config.
+- name: Restart Forgejo now if it changed
+  ansible.builtin.meta: flush_handlers
+
+# Under --check on a fresh guest there is no Forgejo to ask.
+- name: Admin user and mirrors
+  when: not ansible_check_mode or forgejo_bin_stat.stat.exists
+  block:
+    - name: Wait for Forgejo
+      ansible.builtin.uri:
+        url: http://127.0.0.1:{{ forgejo_port }}/api/healthz
+      register: forgejo_health
+      until: forgejo_health.status == 200
+      retries: 30
+      delay: 2
+      check_mode: false
+
+    - name: List the admin users
+      ansible.builtin.command:
+        argv: [runuser, -u, forgejo, --, "{{ forgejo_bin }}", --config, "{{ forgejo_config }}", admin, user, list, --admin]
+      register: forgejo_admins
+      changed_when: false
+      check_mode: false
+
+    - name: Create the admin user
+      ansible.builtin.command:
+        argv:
+          - runuser
+          - -u
+          - forgejo
+          - --
+          - "{{ forgejo_bin }}"
+          - --config
+          - "{{ forgejo_config }}"
+          - admin
+          - user
+          - create
+          - --admin
+          - --username
+          - "{{ forgejo_admin_user }}"
+          - --email
+          - "{{ forgejo_admin_email }}"
+          - --password
+          - "{{ forgejo_admin_password }}"
+          - --must-change-password=false
+      # The list is a header, then one line per admin: ID, username, email, active.
+      when: forgejo_admins.stdout is not search('(?m)^\\d+\\s+' ~ forgejo_admin_user ~ '\\s')
+      no_log: true
+      changed_when: true
+
+    - name: Log in as the admin user
+      ansible.builtin.uri:
+        url: http://127.0.0.1:{{ forgejo_port }}/api/v1/user
+        url_username: "{{ forgejo_admin_user }}"
+        url_password: "{{ forgejo_admin_password }}"
+        force_basic_auth: true
+        status_code: [200, 401]
+      register: forgejo_login
+      no_log: true
+      check_mode: false
+
+    - name: Set the admin password back to the vault's
+      ansible.builtin.command:
+        argv:
+          - runuser
+          - -u
+          - forgejo
+          - --
+          - "{{ forgejo_bin }}"
+          - --config
+          - "{{ forgejo_config }}"
+          - admin
+          - user
+          - change-password
+          - --username
+          - "{{ forgejo_admin_user }}"
+          - --password
+          - "{{ forgejo_admin_password }}"
+          - --must-change-password=false
+      when: forgejo_login.status == 401
+      no_log: true
+      changed_when: true
+
+    # A fine-grained token sees only its owner's repositories; owner/login filters out
+    # any it was given beyond those.
+    - name: List the GitHub repositories
+      ansible.builtin.uri:
+        url: https://api.github.com/user/repos?affiliation=owner&per_page=100&page={{ item }}
+        headers:
+          Authorization: Bearer {{ forgejo_github_token }}
+          Accept: application/vnd.github+json
+          X-GitHub-Api-Version: "2022-11-28"
+      loop: [1, 2, 3]
+      register: forgejo_github_pages
+      no_log: true
+      check_mode: false
+
+    - name: Collect the repository names
+      ansible.builtin.set_fact:
+        forgejo_github_repos: >-
+          {{ forgejo_github_pages.results | map(attribute='json') | flatten
+             | selectattr('owner.login', 'eq', forgejo_github_owner)
+             | map(attribute='name') | list }}
+
+    - name: Check that every page was read
+      ansible.builtin.assert:
+        that: forgejo_github_pages.results[-1].json | length == 0
+        fail_msg: Over 200 GitHub repositories; add a page to "List the GitHub repositories".
+        quiet: true
+
+    - name: Look for each mirror
+      ansible.builtin.uri:
+        url: http://127.0.0.1:{{ forgejo_port }}/api/v1/repos/{{ forgejo_admin_user }}/{{ item }}
+        url_username: "{{ forgejo_admin_user }}"
+        url_password: "{{ forgejo_admin_password }}"
+        force_basic_auth: true
+        status_code: [200, 404]
+      loop: "{{ forgejo_github_repos }}"
+      register: forgejo_existing
+      no_log: true
+      check_mode: false
+
+    # Code, branches and tags only: issues, pull requests and releases aren't kept in
+    # sync by a mirror. Each mirror stores the token to pull with (README "Mirrors").
+    - name: Create the missing mirrors
+      ansible.builtin.uri:
+        url: http://127.0.0.1:{{ forgejo_port }}/api/v1/repos/migrate
+        method: POST
+        url_username: "{{ forgejo_admin_user }}"
+        url_password: "{{ forgejo_admin_password }}"
+        force_basic_auth: true
+        body_format: json
+        body:
+          clone_addr: https://github.com/{{ forgejo_github_owner }}/{{ item.item }}.git
+          service: github
+          auth_token: "{{ forgejo_github_token }}"
+          mirror: true
+          mirror_interval: "{{ forgejo_mirror_interval }}"
+          private: true
+          repo_owner: "{{ forgejo_admin_user }}"
+          repo_name: "{{ item.item }}"
+        status_code: 201
+        timeout: 600
+      loop: "{{ forgejo_existing.results | selectattr('status', 'eq', 404) | list }}"
+      loop_control:
+        label: "{{ item.item }}"
+      no_log: true
+      changed_when: true

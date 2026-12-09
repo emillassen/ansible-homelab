@@ -739,7 +739,7 @@ The backups are still on Holocron. Rebuild in this order:
 1. Nextcloud AIO updates itself daily at 05:00 on the beta channel, as upstream recommends, outside Renovate's delay and review.
 1. The repo is public: IPs, MACs and public keys are visible, and the vault files can be attacked offline. The vault password must be long and random.
 1. Python packages are pinned by version, not hash. Galaxy collections are not signature-checked.
-1. Caddy's and Gatus's Go and xcaddy downloads, the AdGuard Home download, the Claude Code binary, uv and the Temurin JDKs on `code` are checked against the checksums upstream publishes, fetched at apply time over HTTPS, not pinned in the repo. A compromised upstream release passes, and an outage blocks that apply. The other GitHub downloads (the Gatus source, WGDashboard, Homepage, Zigbee2MQTT, MySpeed, BentoPDF) are trusted on HTTPS alone.
+1. Caddy's and Gatus's Go and xcaddy downloads, the AdGuard Home download, the Forgejo binary, the Claude Code binary, uv and the Temurin JDKs on `code` are checked against the checksums upstream publishes, fetched at apply time over HTTPS, not pinned in the repo. A compromised upstream release passes, and an outage blocks that apply. The other GitHub downloads (the Gatus source, WGDashboard, Homepage, Zigbee2MQTT, MySpeed, BentoPDF) are trusted on HTTPS alone.
 1. A merged Renovate PR goes live at the next 04:30 deploy, breaking changes included. Minor, patch and digest updates merge without review; `lint` checks syntax and style, not whether the new version works.
 1. A nightly deploy that breaks a guest is held and alerted, not rolled back; the guest stays broken until you fix it. The report shows which commits it broke on, not why.
 1. OS updates have no automatic rollback. Last night's 23:30 backup, taken before the 01:00 updates, is the rollback; restore it by hand.
@@ -747,6 +747,7 @@ The backups are still on Holocron. Rebuild in this order:
 1. Gatus (`124`) is the one guest allowed past the LAN's DNS block, to `9.9.9.9`, so its alerts still go out when AdGuard is down.
 1. Third-party apt repos (Docker, Jellyfin, Mosquitto) can ship a major through unattended-upgrades, outside Renovate.
 1. Backups are on Holocron, in the same house, with no off-site copy. PBS doesn't encrypt them; Holocron's disk encryption covers stolen or discarded disks, not access to the running Holocron or the share.
+1. Forgejo (`127`, `roles/forgejo`) keeps a read-only GitHub token for all your repositories, private ones included, in its database. Root on that guest, or its PBS backup, can read every private repository's code; the token can't push.
 1. PBS doesn't hold the NFS-backed app data (Immich library, Nextcloud data, books) or Jellyfin's media; backing those up is Holocron's job.
 
 ## Resources

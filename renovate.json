@@ -46,7 +46,8 @@
         "TwiN/gatus",
         "Yeraze/meshmonitor",
         "advplyr/audiobookshelf",
-        "paperless-ngx/paperless-ngx"
+        "paperless-ngx/paperless-ngx",
+        "forgejo/forgejo"
       ],
       "extractVersion": "^v(?<version>.+)$"
     },

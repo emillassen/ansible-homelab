@@ -51,6 +51,7 @@ gatus_endpoints:
   - {group: Infrastructure, name: AdGuard Home, url: "http://192.168.1.101"}
   - {group: Infrastructure, name: WGDashboard, url: "http://192.168.1.102:10086"}
   - {group: Infrastructure, name: Smokeping, url: "http://192.168.1.109/smokeping/smokeping.cgi"}
+  - {group: Infrastructure, name: Forgejo, url: "http://192.168.1.124:3000/api/healthz"}
   - {group: Infrastructure, name: MySpeed, url: "http://192.168.1.110:5216"}
   - {group: Infrastructure, name: Grafana, url: "https://grafana.hjem.sh/"}
   # Only Caddy may reach Loki's port, so this goes through it.

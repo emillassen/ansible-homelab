@@ -1,0 +1,13 @@
+---
+- name: Import the data directory
+  ansible.builtin.include_role:
+    name: data_copy
+    tasks_from: dir_import
+  vars:
+    data_copy_name: forgejo
+    data_copy_path: "{{ forgejo_home }}"
+    data_copy_owner: forgejo
+    data_copy_group: forgejo
+    data_copy_service: forgejo
+    # The first apply already started an empty Forgejo here.
+    data_copy_clean: true

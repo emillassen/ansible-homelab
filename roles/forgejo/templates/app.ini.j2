@@ -1,0 +1,65 @@
+; Managed by Ansible (roles/forgejo/templates/app.ini.j2). Forgejo can read but not
+; write this file, so it never adds settings of its own.
+APP_NAME = Forgejo
+RUN_USER = forgejo
+RUN_MODE = prod
+WORK_PATH = {{ forgejo_home }}
+
+[server]
+PROTOCOL = http
+HTTP_ADDR = 0.0.0.0
+HTTP_PORT = {{ forgejo_port }}
+DOMAIN = {{ forgejo_domain }}
+ROOT_URL = https://{{ forgejo_domain }}/
+APP_DATA_PATH = {{ forgejo_home }}/data
+; HTTPS clones only, through Caddy.
+DISABLE_SSH = true
+START_SSH_SERVER = false
+LFS_START_SERVER = false
+; No Gravatar or other outside assets.
+OFFLINE_MODE = true
+
+[database]
+DB_TYPE = sqlite3
+PATH = {{ forgejo_home }}/data/forgejo.db
+SQLITE_JOURNAL_MODE = WAL
+
+[repository]
+ROOT = {{ forgejo_home }}/repositories
+DEFAULT_PRIVATE = private
+
+[security]
+INSTALL_LOCK = true
+SECRET_KEY = {{ forgejo_secret_key }}
+INTERNAL_TOKEN = {{ forgejo_internal_token }}
+
+; Off, but Forgejo still wants its signing key and would write a new one here.
+[oauth2]
+ENABLED = false
+JWT_SECRET = {{ forgejo_jwt_secret }}
+
+[service]
+DISABLE_REGISTRATION = true
+REQUIRE_SIGNIN_VIEW = true
+DEFAULT_KEEP_EMAIL_PRIVATE = true
+
+[session]
+COOKIE_SECURE = true
+
+[mailer]
+ENABLED = false
+
+[mirror]
+ENABLED = true
+DEFAULT_INTERVAL = {{ forgejo_mirror_interval }}
+MIN_INTERVAL = 10m
+
+[actions]
+ENABLED = false
+
+[cron.update_checker]
+ENABLED = false
+
+[log]
+MODE = console
+LEVEL = Info

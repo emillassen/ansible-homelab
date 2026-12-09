@@ -1,0 +1,22 @@
+# Managed by Ansible.
+[Unit]
+Description=Forgejo
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=forgejo
+Group=forgejo
+WorkingDirectory={{ forgejo_home }}
+Environment=USER=forgejo HOME={{ forgejo_home }} FORGEJO_WORK_DIR={{ forgejo_home }}
+ExecStart={{ forgejo_bin }} web --config {{ forgejo_config }}
+Restart=always
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ forgejo_home }}
+
+[Install]
+WantedBy=multi-user.target
