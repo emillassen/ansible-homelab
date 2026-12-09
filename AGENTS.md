@@ -1,0 +1,36 @@
+# Agents
+
+Rules for any coding agent in this repo (Claude Code, Codex, others). `CLAUDE.md` only imports this file. How the homelab works is in `README.md` and each role's `README.md`; read the relevant one before changing a role.
+
+## Asking first
+
+- `run apply`, `run weekly` (it pushes to Gatus) and merging a PR need the user's go-ahead for that exact step or PR. "Do everything" is not a go-ahead to merge. `sync`, `run check`, `run verify`, `run held` and `run nightly --dry-run` are fine without asking.
+- `provision`, `migrate`, `hold`, `release` and `nightly` (except `--dry-run`) are the user's only; the agent key on `code` can't run them.
+- Never push to `main`: open a PR, and `lint` must pass.
+- UniFi is read-only for agents. DHCP reservations are the user's to make; don't change the MCP's policy to allow writes.
+- Vault edits wait for the user's YubiKey at home. Never suggest typing the vault password on the work laptop.
+
+## Before starting
+
+The user runs several sessions in parallel. Before adding a project, folder or service, `git fetch` and check `git log origin/main` and `gh pr list --state all` for the same work, and ask whether another session already has it.
+
+## Driving the controller from `code`
+
+- `ssh ansible-controller <verb>` (README, top).
+- "busy: another sync or run holds the lock" between 04:30 and about 05:00 is the nightly deploy. Retry after it ends.
+- The nightly deploy skips the controller (113), so a change to `scripts/` or `roles/base` shows as `changed` on 113 in `run check` until `run apply --limit ansible-controller` (ask first).
+- `code` can't SSH to the guests (UFW allows only the controller and the laptops). Root on 113 is via the Proxmox web UI shell, then `pct enter 113`.
+- The work laptop's key runs only the controller's verbs, through WireGuard, and logs in to no guest (README, "Work access").
+- From the laptop at home, a burst of SSH logins to the controller trips UniFi IPS and SSH times out. Offer to run the step from `code` instead.
+
+## New Remote Control project on `code`
+
+`roles/claude_code/README.md` has the steps. Without a terminal: set `projects["/home/emil/code/<p>"].hasTrustDialogAccepted = true` and `remoteControlSpawnMode: "worktree"` in `~/.claude.json`, then `sudo systemctl enable --now claude-remote-control@<p>`. `--spawn worktree` needs at least one commit in the folder.
+
+## Git in a worktree
+
+`gh pr close --delete-branch` fails in a worktree (it tries to check out `main`); delete the branch with `git push origin --delete <branch>`.
+
+## Reviews with Codex
+
+A whole-repo `codex -p deep exec` review runs out of the ChatGPT quota before it reports. Split it into three runs: (1) `playbooks/`, `scripts/`, bootstrap, inventory, workflows, `roles/controller`; (2) the shared roles and every `migrate_*.yml`; (3) the service roles, skipping `roles/drtv_dl/files/`. Capture with `-o <file>` and tell it not to spawn subagents or load skills. `codex review --uncommitted` on a diff is cheap.

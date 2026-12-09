@@ -3,3 +3,6 @@
 *.retry
 collections/
 __pycache__/
+# Local agent state: worktrees and per-machine settings.
+.claude/worktrees/
+.claude/settings.local.json
