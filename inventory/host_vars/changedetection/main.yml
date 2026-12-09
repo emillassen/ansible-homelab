@@ -1,6 +1,6 @@
 ---
 vmid: 209
-cores: 4
+cores: 2
 memory: 4096
 disk_gb: 32
 mac_temp: "BC:24:11:73:02:02"

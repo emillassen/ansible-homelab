@@ -1,7 +1,7 @@
 ---
 vmid: 215
 cores: 4
-memory: 8192
+memory: 6144
 # The clone is 32 GB; grown to 64 by hand (roles/nextcloud/README.md).
 disk_gb: 64
 mac_temp: "BC:24:11:36:DF:C4"
