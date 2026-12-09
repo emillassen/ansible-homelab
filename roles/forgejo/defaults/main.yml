@@ -1,0 +1,32 @@
+---
+# The binary is checked against the release's .sha256 file, so a bump needs no hash edit.
+# renovate: datasource=forgejo-releases depName=forgejo/forgejo
+forgejo_version: "17.0.2"
+forgejo_bin: /usr/local/bin/forgejo
+forgejo_config: /etc/forgejo/app.ini
+# Repositories, the SQLite database and everything else Forgejo writes. Copied by `run migrate`.
+forgejo_home: /var/lib/forgejo
+forgejo_port: 3000
+forgejo_domain: git.hjem.sh
+
+# Created once from the vault. Forgejo keeps the password in its database; if it no
+# longer matches the vault (changed in the web UI), the next apply sets it back, as
+# the API calls below log in with it.
+forgejo_admin_user: emil
+forgejo_admin_email: admin@hjem.sh
+forgejo_admin_password: "{{ vault_forgejo_admin_password }}"
+# app.ini's SECRET_KEY (encrypts the stored GitHub token), INTERNAL_TOKEN and
+# [oauth2] JWT_SECRET (README "Secrets" says how to make each).
+forgejo_secret_key: "{{ vault_forgejo_secret_key }}"
+forgejo_internal_token: "{{ vault_forgejo_internal_token }}"
+forgejo_jwt_secret: "{{ vault_forgejo_jwt_secret }}"
+
+# Every repository this GitHub account owns (forks and archived ones too) gets a pull
+# mirror under forgejo_admin_user, created at the next apply after it appears. A
+# repository deleted on GitHub stays here. The token is a fine-grained one with
+# read-only Contents and Metadata on all repositories (README).
+forgejo_github_owner: emillassen
+forgejo_github_token: "{{ vault_forgejo_github_token }}"
+forgejo_mirror_interval: 1h
+# forgejo-mirror-check fails when a sync failed within this window.
+forgejo_mirror_check_hours: 26

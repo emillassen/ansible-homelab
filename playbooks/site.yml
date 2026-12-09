@@ -96,6 +96,11 @@
   roles:
     - drtv_dl
 
+- name: Forgejo
+  hosts: managed:&forgejo
+  roles:
+    - forgejo
+
 - name: WireGuard
   hosts: managed:&wireguard
   roles:
