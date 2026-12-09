@@ -19,7 +19,7 @@ Every peer has its own PresharedKey (since 2026-12-03), for post-quantum resista
 
 ## Per-peer SSH
 
-Every peer gets `192.168.1.0/24` and is masqueraded to `.102`, so the guests can't tell peers apart. The `FORWARD` chain can, because it runs before the NAT and WireGuard has already dropped any packet whose source isn't the peer's `AllowedIPs`. SSH through the tunnel is allowed only from `10.0.0.3` (work laptop) and `10.0.0.4` (`fw13`); `10.0.0.2` and `10.0.0.5` are phones.
+Every peer gets `192.168.1.0/24` and is masqueraded to `.102`, so the guests can't tell peers apart. The `FORWARD` chain can, because it runs before the NAT and WireGuard has already dropped any packet whose source isn't the peer's `AllowedIPs`. SSH through the tunnel is allowed only from `10.0.0.3` (work laptop, which reaches only the controller: README.md, "Work access") and `10.0.0.4` (`fw13`); `10.0.0.2` and `10.0.0.5` are phones.
 
 The rules are the `PostUp`/`PostDown` fields of `wg0` in WGDashboard (Home → `wg0` → edit), so they live in `wg0.conf`, which is data. Paste each field whole:
 

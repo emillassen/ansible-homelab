@@ -422,32 +422,34 @@ This replaces the controller's client key. Its host key stays, so `known_hosts` 
 
 On `code`, as `emil`: `rm ~/.ssh/ansible-controller ~/.ssh/ansible-controller.pub`. Then `run apply --limit code` makes and prints a new one; continue as in [`code`: the agents' key](#code-the-agents-key-optional).
 
-## Temporary laptop key
+## Work access
 
-Kept on purpose while this laptop is used remotely from work (TODO.md, "On hold"). A key without a passphrase at `~/.ssh/homelab-temp` stands in for the YubiKey: it is `emil_ssh_key_temp` (controller and every guest), and a write deploy key on this repo. A second one, `~/.ssh/homelab-temp-signing`, signs the repo's commits (GitHub won't take a deploy key as a signing key). A third, `emil_ssh_key_work`, lets the work laptop (`C:\Users\<you>\.ssh\homelab-work`) run commands on the controller and log in to the VMs as `emil`, only from `wireguard_lan_ip`, where WireGuard traffic reaches the LAN. To remove them, once there's a replacement:
+The work laptop has no YubiKey and isn't yours, so it gets one key, `work_ssh_key`, that only runs your commands on the controller (`sync` and `run`, the same as yours), and only through WireGuard. Those can only run what is on `main`. It logs in to no guest, `code` included. Everything else from work goes through the browser: Remote Control on `code`, GitHub to merge, and the Proxmox UI (two-factor) for a shell, `pct enter <id>` or `qm guest exec <id> -- <command>`, or a restore. Vault edits wait for the YubiKey: the vault files are public, so the password is never typed on the work laptop.
 
-1. Set `emil_ssh_key_temp: ""` and `emil_ssh_key_work: ""` in `inventory/group_vars/all/main.yml`, commit and push with the YubiKey, then:
+Make the key on the work laptop, in PowerShell, with a passphrase:
 
-   ```sh
-   git config --unset core.sshCommand
-   git config --unset gpg.format
-   git config --unset user.signingkey
-   ssh ansible-controller sync
-   ssh ansible-controller run apply
-   ```
+```powershell
+ssh-keygen -t ed25519 -f $HOME\.ssh\work -C work
+```
 
-1. In `Host ansible-controller` in `~/.ssh/config`, remove the `IdentityFile ~/.ssh/homelab-temp` and `IdentityAgent none` lines and uncomment `IdentityFile ~/.ssh/emillassen.pub`.
-1. Delete the deploy key and the signing key on GitHub, then the files:
+In `$HOME\.ssh\config`:
 
-   ```sh
-   gh repo deploy-key list
-   gh repo deploy-key delete <id>
-   gh ssh-key list
-   gh ssh-key delete <id>
-   rm ~/.ssh/homelab-temp ~/.ssh/homelab-temp.pub ~/.ssh/homelab-temp-signing ~/.ssh/homelab-temp-signing.pub
-   ```
+```
+Host ansible-controller
+  HostName 192.168.1.103
+  User ansible
+  IdentityFile ~/.ssh/work
+  IdentitiesOnly yes
+  StrictHostKeyChecking yes
+```
 
-1. On the work laptop, delete `homelab-work` and `homelab-work.pub` from `.ssh` and the `Host ansible-controller` block from `.ssh\config`.
+A new laptop also needs the controller's host key, the same line as in [Laptop: SSH to the controller](#laptop-ssh-to-the-controller):
+
+```powershell
+Add-Content $HOME\.ssh\known_hosts '192.168.1.103 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN7/JqYY7GI01EM9kvQxQYfSD4TaQSfjeMlM2uRvVqoe'
+```
+
+Put `work.pub` in `work_ssh_key` in `inventory/group_vars/all/main.yml` and merge it. The controller doesn't accept the new key until it's applied, so apply with a key it already takes: ask the agent on `code`, or from home `ssh ansible-controller sync` and `run apply --limit ansible-controller`. Then test with `ssh ansible-controller run held`. Replacing the key is the same; to take the access away, set `work_ssh_key: ""`.
 
 ## Backups
 
@@ -735,7 +737,7 @@ The backups are still on Holocron. Rebuild in this order:
 1. The token's `VM.Allocate` on the pool can delete pool guests. No task uses `state: absent`.
 1. The firewalls are inside the guests (UFW, and DOCKER-USER for published Docker ports), so root on a guest can turn its own off. Jellyfin, Mosquitto, AdGuard's DNS, Caddy, WireGuard's UDP port and Talk's TURN port stay open to the whole flat LAN, for the clients that use them directly.
 1. unattended-upgrades takes every origin, so third-party apt repos are not pinned. Lists refresh at 00:30, installs run at 01:00 and guests reboot at 02:00 when needed.
-1. The temporary laptop keys have no passphrase. Whoever copies `homelab-temp` gets root on every guest, `run` on the controller (including `provision` and `migrate`), push to this repo and commits that show as verified.
+1. The work key runs on a laptop you don't control. Whoever has it unlocked on the laptop, with its WireGuard tunnel up, can run any of your controller commands, `provision` and `migrate` included: not new code, but enough to stop guests or hold the nightly deploy. Revoke it by emptying `work_ssh_key` and applying the controller, from home or through the agent key on `code`.
 1. Nextcloud AIO updates itself daily at 05:00 on the beta channel, as upstream recommends, outside Renovate's delay and review.
 1. The repo is public: IPs, MACs and public keys are visible, and the vault files can be attacked offline. The vault password must be long and random.
 1. Python packages are pinned by version, not hash. Galaxy collections are not signature-checked.

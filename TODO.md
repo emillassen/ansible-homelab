@@ -4,12 +4,26 @@ The rebuild is done (2026-11-26): all 21 guests built by Ansible, backed up to P
 23:30, deployed nightly at 04:30. How it all works is in the repo README. History, plans
 and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the laptop, not in the repo (the full old todo: `todo-2026-11-30-full.md`).
 
-## On hold (user's call)
+## Finish the move to work access (README "Work access")
 
-1. [ ] Remove the temporary keys (README "Temporary laptop key"). Kept on purpose: the
-       user drives Claude Code on this laptop from work, and the passphraseless
-       `homelab-temp` key (plus `emil_ssh_key_work`) is how that reaches the controller,
-       guests and GitHub. Revisit only with a replacement, e.g. the agent key on `code`.
+`homelab-temp` and the old work key are gone from the repo (2026-12-09); these steps are by hand.
+
+1. [ ] Work laptop: make `work` (README "Work access"), paste `work.pub` into `work_ssh_key`
+       before the PR merges. Without it, work has no terminal access until the next apply.
+1. [ ] From work, with the old `homelab-work` key, which still works until the apply:
+       `ssh ansible-controller sync`, `run apply` (every guest, so the old keys go
+       everywhere). Check the recap: any guest failed or unreachable still takes the old
+       keys, so rerun it with `--limit` until none is left. Then switch `.ssh\config` to
+       `work`, test with `run held`, and delete `homelab-work` and `homelab-work.pub`.
+1. [ ] GitHub, in the browser: delete the `homelab-temp` deploy key (repo settings) and
+       the `homelab-temp-signing` key (account SSH and GPG keys).
+1. [ ] Proxmox UI: check that root's login has two-factor (TOTP). It's the break-glass
+       from work.
+1. [ ] At home: `git config --unset core.sshCommand`, `--unset gpg.format`, `--unset
+       user.signingkey`; in `Host ansible-controller` in `~/.ssh/config`, remove the
+       `IdentityFile ~/.ssh/homelab-temp` and `IdentityAgent none` lines and uncomment
+       `IdentityFile ~/.ssh/emillassen.pub`; `rm ~/.ssh/homelab-temp*`. Then test the
+       YubiKey: the controller, a container (root), a VM (emil) and a signed push.
 
 ## Untested, watch when it happens
 
