@@ -22,6 +22,13 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 1. Renovate release dates (PR #68): the next Loki or Grafana release should get a PR
    about 3 days later. An image that never gets a PR (Docker Hub, over 1000 tags) stays
    under "Pending Status Checks" without `renovate-stuck` noticing.
+1. The resize of 2026-12-09 (PR #153): around 2026-12-23, rerun the per-guest memory and
+   CPU usage from Proxmox's RRD data on pve (`pvesh get /nodes/pve/<qemu|lxc>/<vmid>/rrddata
+   --timeframe month --cf MAX`, `mem`/`maxmem` and `cpu`·`maxcpu`). Nextcloud should stay well
+   under 6 GB (check `free -m` there: VM numbers count page cache), and nothing should
+   sit at its new limit: adguard 1 GB, smokeping 512 MB, changedetection and
+   grafana-loki 2 cores. The host had 13 GB available before (62 GB, about 60 GB
+   allocated to VMs).
 
 ## Optional, not started
 
@@ -56,6 +63,8 @@ Vault is AES-256, which quantum doesn't meaningfully weaken.
 - No outside dead-man alert for the Proxmox host: the user notices an outage.
 - Off-site backups are planned in the `homelab` repo; a guest's own export job lives in its role here (`paperless`).
 - Homepage, Zigbee2MQTT, Gatus and MySpeed stay native on their LXCs, not Docker.
+- Gatus, Caddy, Homepage, WireGuard and Zigbee2MQTT build on the guest when a version
+  changes (Go, pnpm, npm); their memory is sized for the build, not the service's peak.
 - Home Assistant OS (VM `200`) stays outside Ansible; PBS is its restore path.
 - The migration code and the `legacy` groups stay, for rebuilds.
 - Mosquitto keeps its own migration tasks; no move to `data_copy`.
