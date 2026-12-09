@@ -8,22 +8,22 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 
 `homelab-temp` and the old work key are gone from the repo (2026-12-09); these steps are by hand.
 
-1. [ ] Work laptop: make `work` (README "Work access"), paste `work.pub` into `work_ssh_key`
-       before the PR merges. Without it, work has no terminal access until the next apply.
-1. [ ] From work, with the old `homelab-work` key, which still works until the apply:
-       `ssh ansible-controller sync`, `run apply` (every guest, so the old keys go
-       everywhere). Check the recap: any guest failed or unreachable still takes the old
-       keys, so rerun it with `--limit` until none is left. Then switch `.ssh\config` to
-       `work`, test with `run held`, and delete `homelab-work` and `homelab-work.pub`.
+1. [x] Work laptop: `work` made, its key in `work_ssh_key`; `homelab-work` deleted.
+1. [ ] At home, before the apply: `git config --unset core.sshCommand`, `--unset
+       gpg.format`, `--unset user.signingkey`; in `Host ansible-controller` in
+       `~/.ssh/config`, remove the `IdentityFile ~/.ssh/homelab-temp` and `IdentityAgent
+       none` lines and uncomment `IdentityFile ~/.ssh/emillassen.pub`. Test the YubiKey:
+       `ssh ansible-controller run held`, `ssh root@192.168.1.101` (a container),
+       `ssh emil@192.168.1.225` (a VM).
+1. [ ] With the YubiKey: `ssh ansible-controller sync`, `run apply` (every guest, so the
+       old keys go everywhere). Check the recap: any guest failed or unreachable still
+       takes the old keys, so rerun it with `--limit` until none is left. Then
+       `rm ~/.ssh/homelab-temp*`.
 1. [ ] GitHub, in the browser: delete the `homelab-temp` deploy key (repo settings) and
        the `homelab-temp-signing` key (account SSH and GPG keys).
 1. [ ] Proxmox UI: check that root's login has two-factor (TOTP). It's the break-glass
        from work.
-1. [ ] At home: `git config --unset core.sshCommand`, `--unset gpg.format`, `--unset
-       user.signingkey`; in `Host ansible-controller` in `~/.ssh/config`, remove the
-       `IdentityFile ~/.ssh/homelab-temp` and `IdentityAgent none` lines and uncomment
-       `IdentityFile ~/.ssh/emillassen.pub`; `rm ~/.ssh/homelab-temp*`. Then test the
-       YubiKey: the controller, a container (root), a VM (emil) and a signed push.
+1. [ ] Next time at work: `ssh ansible-controller run held` with `work`.
 
 ## Untested, watch when it happens
 
