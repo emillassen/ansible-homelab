@@ -4,29 +4,12 @@ The rebuild is done (2026-11-26): all 21 guests built by Ansible, backed up to P
 23:30, deployed nightly at 04:30. How it all works is in the repo README. History, plans
 and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the laptop, not in the repo (the full old todo: `todo-2026-11-30-full.md`).
 
-## Finish the move to work access (README "Work access")
-
-`homelab-temp` and the old work key are gone from the repo (2026-12-09); these steps are by hand.
-
-1. [x] Work laptop: `work` made, its key in `work_ssh_key`; `homelab-work` deleted.
-1. [ ] At home, before the apply: `git config --unset core.sshCommand`, `--unset
-       gpg.format`, `--unset user.signingkey`; in `Host ansible-controller` in
-       `~/.ssh/config`, remove the `IdentityFile ~/.ssh/homelab-temp` and `IdentityAgent
-       none` lines and uncomment `IdentityFile ~/.ssh/emillassen.pub`. Test the YubiKey:
-       `ssh ansible-controller run held`, `ssh root@192.168.1.101` (a container),
-       `ssh emil@192.168.1.225` (a VM).
-1. [ ] With the YubiKey: `ssh ansible-controller sync`, `run apply` (every guest, so the
-       old keys go everywhere). Check the recap: any guest failed or unreachable still
-       takes the old keys, so rerun it with `--limit` until none is left. Then
-       `rm ~/.ssh/homelab-temp*`.
-1. [ ] GitHub, in the browser: delete the `homelab-temp` deploy key (repo settings) and
-       the `homelab-temp-signing` key (account SSH and GPG keys).
-1. [ ] Proxmox UI: check that root's login has two-factor (TOTP). It's the break-glass
-       from work.
-1. [ ] Next time at work: `ssh ansible-controller run held` with `work`.
-
 ## Untested, watch when it happens
 
+1. The `work` key (README "Work access", 2026-12-09): next time at work,
+   `ssh ansible-controller run held` through WireGuard.
+1. drtv-dl's UFW "Deny incoming by default" reported `changed` in the 2026-12-09 apply, so
+   its firewall may have been off or reset before. If a nightly shows it again, find out why.
 1. Gatus's fallback DNS (`9.9.9.9`, UniFi rule for `.117`): not yet tested with
    AdGuard stopped or after a reboot.
 1. `data_copy` fixes after the migration: the next rebuild is their first real run.
@@ -92,3 +75,6 @@ Vault is AES-256, which quantum doesn't meaningfully weaken.
    `become: false`; use task `vars: ansible_become: false` (fetch without slurp).
 1. Windows PowerShell strips inner double quotes on `ssh host '...'`; send scripts as a
    here-string piped to `bash` with `` -replace "`r", "" ``.
+1. UniFi IPS ("Scanning Activity") drops SSH from `fw13` (Trusted) to the controller after
+   a burst of logins (2026-12-09: ping still answered, SSH timed out). Wait it out or run
+   from `code`, which is on the same network; no suppression, by choice.
