@@ -1,6 +1,6 @@
 ---
 vmid: 218
-cores: 4
+cores: 6
 # Each Claude Code session takes about 0.3-0.5 GB.
 memory: 16384
 disk_gb: 64
