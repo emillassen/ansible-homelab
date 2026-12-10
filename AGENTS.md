@@ -6,7 +6,7 @@ Rules for any coding agent in this repo (Claude Code, Codex, others). `CLAUDE.md
 
 - `run apply`, `run weekly` (it pushes to Gatus) and merging a PR need the user's go-ahead for that exact step or PR. "Do everything" is not a go-ahead to merge. `sync`, `run check`, `run verify`, `run held` and `run nightly --dry-run` are fine without asking.
 - `provision`, `migrate`, `hold`, `release` and `nightly` (except `--dry-run`) are the user's only; the agent key on `code` can't run them.
-- Never push to `main`: open a PR, and `lint` must pass.
+- Never push to `main`: open a PR, and `lint` must pass. Once the user approves the merge: `gh pr merge --squash --delete-branch --auto`, never `--admin`.
 - UniFi is read-only for agents. DHCP reservations are the user's to make; don't change the MCP's policy to allow writes.
 - Vault edits wait for the user's YubiKey at home. Never suggest typing the vault password on the work laptop.
 
