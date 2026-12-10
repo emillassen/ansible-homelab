@@ -16,7 +16,6 @@
     - "{{ garmin_dev_dir }}"
     - "{{ garmin_dev_dir }}/Sdks"
     - "{{ garmin_dev_dir }}/Devices"
-    - "{{ garmin_dev_dir }}/sdk-manager"
 
 - name: Create the download cache
   ansible.builtin.file:
@@ -62,7 +61,7 @@
     creates: "{{ garmin_dev_sdk_dir }}/bin/monkeyc"
   when: not garmin_dev_sdk_stat.stat.exists and not ansible_check_mode
 
-# Tools (VS Code extension, SDK Manager) find the active SDK through this file.
+# Tools (VS Code extension, the simulator container) find the active SDK through this file.
 - name: Make it the current SDK
   ansible.builtin.copy:
     content: "{{ garmin_dev_sdk_dir }}\n"
@@ -81,20 +80,12 @@
     group: root
     mode: "0644"
 
-- name: Look for the SDK Manager
-  ansible.builtin.stat:
-    path: "{{ garmin_dev_dir }}/sdk-manager/bin/sdkmanager"
-  register: garmin_dev_sdkmanager_stat
-
-# Unpacked once; it updates itself. No checksum is published.
-- name: Install the SDK Manager
-  ansible.builtin.unarchive:
-    src: "{{ garmin_dev_sdk_manager_url }}"
-    dest: "{{ garmin_dev_dir }}/sdk-manager"
-    remote_src: true
-    owner: "{{ garmin_dev_user }}"
-    group: "{{ garmin_dev_user }}"
-  when: not garmin_dev_sdkmanager_stat.stat.exists and not ansible_check_mode
+# Earlier versions unpacked Garmin's SDK Manager here: unverified (no checksum is
+# published), self-updating, and unusable on the VM (it needs a login and a display).
+- name: Remove the SDK Manager
+  ansible.builtin.file:
+    path: "{{ garmin_dev_dir }}/sdk-manager"
+    state: absent
 
 - name: Find the downloads in the cache
   ansible.builtin.find:

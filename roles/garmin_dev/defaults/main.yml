@@ -15,10 +15,6 @@ garmin_dev_sdk_dir: "{{ garmin_dev_dir }}/Sdks/{{ garmin_dev_sdk_file | regex_re
 garmin_dev_sdk_sha256: 1653cc98edd70029670a3e3fcd4ad6e746974a8b758a7b736a4e11506dfd8bc8
 garmin_dev_sdk_url: https://developer.garmin.com/downloads/connect-iq/sdks/{{ garmin_dev_sdk_file }}
 
-# Garmin's SDK Manager (needs a Garmin login, so it can't be automated) is what
-# downloads device definitions; this only fetches the tool itself.
-garmin_dev_sdk_manager_url: https://developer.garmin.com/downloads/connect-iq/sdk-manager/connectiq-sdk-manager-linux.zip
-
 # Only what the compiler needs. The simulator isn't installed here: it needs
 # libwebkit2gtk-4.0 and libsoup2.4, which Ubuntu 26.04 and nixpkgs have both dropped,
 # so it runs in an Ubuntu 22.04 container from the Garmin repo (tools/sim).
