@@ -4,7 +4,7 @@ VM `code`: the Garmin Connect IQ toolchain for Monkey C watchfaces. The project 
 
 - The SDK is pinned in `defaults/main.yml` and checked against a sha256 (Garmin publishes none; it was computed on download). It unpacks to `~/.Garmin/ConnectIQ/Sdks/<zip name>`, `current-sdk.cfg` points at it, and `/etc/profile.d/garmin-connectiq.sh` puts `monkeyc` and `monkeydo` on PATH. An older SDK directory stays after a bump; delete it by hand.
 - Packages: a headless JRE (`monkeyc` runs `java`) and `unzip`.
-- Garmin's SDK Manager is unpacked once in `~/.Garmin/ConnectIQ/sdk-manager`. It needs a Garmin login and a display, so it isn't used on the VM.
+- Garmin's SDK Manager isn't installed: it needs a Garmin login and a display, and Garmin publishes no checksum for it. The role removes the copy earlier versions unpacked in `~/.Garmin/ConnectIQ/sdk-manager`.
 
 ## The simulator
 
