@@ -34,3 +34,7 @@ The user runs several sessions in parallel. Before adding a project, folder or s
 ## Reviews with Codex
 
 A whole-repo `codex -p deep exec` review runs out of the ChatGPT quota before it reports. Split it into three runs: (1) `playbooks/`, `scripts/`, bootstrap, inventory, workflows, `roles/controller`; (2) the shared roles and every `migrate_*.yml`; (3) the service roles, skipping `roles/drtv_dl/files/`. Capture with `-o <file>` and tell it not to spawn subagents or load skills. `codex review --uncommitted` on a diff is cheap.
+
+## Model routing
+
+The user-level `model-routing` skill has the table. A role edit or a new service is Sonnet at medium, and `run check` is the test. Planned on Opus at high and reviewed by Codex before `run apply`: `migrate_*.yml` and database major upgrades (dump and restore), the controller's lock and the nightly deploy, `base` (SSH, UFW, keys), WireGuard, Caddy, the vault, and backups. Renovate bumps are Codex `cheap`.
