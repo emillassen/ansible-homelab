@@ -126,9 +126,32 @@ linkding.hjem.sh {
 	reverse_proxy 192.168.1.114:9090
 }
 
+# Push only from the Docker VMs that log here, /ready only from Gatus, anything from the
+# Loki VM (Grafana). Anything else is dropped. ansible_host covers a rebuild's temporary address.
 loki.hjem.sh {
 	import lan_only
-	reverse_proxy 192.168.1.118:3100
+	@push {
+		path /loki/api/v1/push
+		remote_ip{% for h in groups['docker'] if hostvars[h].docker_loki_default | default(true) %} {{ [hostvars[h].ip_production, hostvars[h].ansible_host] | unique | join(' ') }}{% endfor %}
+
+	}
+	@ready {
+		path /ready
+		remote_ip {{ [hostvars['gatus'].ip_production, hostvars['gatus'].ansible_host] | unique | join(' ') }}
+	}
+	@grafana remote_ip {{ [hostvars['grafana-loki'].ip_production, hostvars['grafana-loki'].ansible_host] | unique | join(' ') }}
+	handle @push {
+		reverse_proxy 192.168.1.118:3100
+	}
+	handle @ready {
+		reverse_proxy 192.168.1.118:3100
+	}
+	handle @grafana {
+		reverse_proxy 192.168.1.118:3100
+	}
+	handle {
+		abort
+	}
 }
 
 meshmonitor.hjem.sh {
