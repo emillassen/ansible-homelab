@@ -1,0 +1,10 @@
+# Managed by Ansible (roles/github_runner). Removes every image no container uses: between
+# jobs, that is every image, so the next run of each contract job pulls its servers again.
+[Unit]
+Description=Remove Docker images no container uses
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker image prune --all --force

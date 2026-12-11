@@ -1,0 +1,25 @@
+# Managed by Ansible (roles/github_runner).
+[Unit]
+Description=GitHub Actions runner for {{ github_runner_repo }}
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+User={{ github_runner_user }}
+WorkingDirectory={{ github_runner_dir }}
+# run.sh, not bin/Runner.Listener: it restarts the listener after a self-update.
+ExecStart={{ github_runner_dir }}/run.sh
+# Jobs see these. ANDROID_HOME is where the setup action finds sdkmanager.
+Environment=ANDROID_HOME={{ github_runner_android_home }}
+Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/bin/github-runner-cleanup
+Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=/usr/local/bin/github-runner-cleanup
+# As the runner's own svc.sh does: stop the listener, let a running job's processes end.
+KillMode=process
+KillSignal=SIGTERM
+TimeoutStopSec=5min
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

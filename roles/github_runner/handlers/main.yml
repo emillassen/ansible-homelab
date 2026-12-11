@@ -1,0 +1,15 @@
+---
+# Under --check on a fresh guest, docker.io isn't really installed, so there is no unit.
+- name: Restart Docker
+  ansible.builtin.systemd_service:
+    name: docker
+    state: restarted
+  when: ansible_facts.getent_group.docker is not none or not ansible_check_mode
+
+# A running job is cut off and fails; re-run it from GitHub.
+- name: Restart the runner
+  ansible.builtin.systemd_service:
+    name: github-runner
+    state: restarted
+    daemon_reload: true
+  when: not ansible_check_mode

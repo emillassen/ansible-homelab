@@ -1,0 +1,77 @@
+---
+# For sift's testenv. Ubuntu's packages, as on code: nothing here needs the latest. Not
+# docker_host: its Loki logging and published-port checks are for services, and these
+# containers live for one job.
+- name: Install Docker
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose-v2
+    state: present
+
+- name: Create /etc/docker
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# On a fresh guest under --check, docker.io isn't really installed, so there is no group yet.
+- name: Look for the docker group
+  ansible.builtin.getent:
+    database: group
+    key: docker
+    fail_key: false
+
+# Root-equivalent; README "Accepted risks".
+- name: Put the runner user in the docker group
+  ansible.builtin.user:
+    name: "{{ github_runner_user }}"
+    groups: docker
+    append: true
+  when: ansible_facts.getent_group.docker is not none or not ansible_check_mode
+  notify: Restart the runner
+
+# Docker's rules come before UFW, so a published port without an address would be open to
+# the LAN. sift's compose file binds 127.0.0.1 itself; this covers a job that doesn't.
+- name: Publish container ports on localhost only
+  ansible.builtin.copy:
+    content: |
+      {
+        "ip": "127.0.0.1",
+        "default-network-opts": {
+          "bridge": {
+            "com.docker.network.bridge.host_binding_ipv4": "127.0.0.1"
+          }
+        }
+      }
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Docker
+
+- name: Restart Docker on a changed daemon.json
+  ansible.builtin.meta: flush_handlers
+
+# Images stay between jobs, so the next run doesn't pull them again; this drops the ones
+# no job has used since a Renovate bump replaced them.
+- name: Install the weekly image prune
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - docker-image-prune.service
+    - docker-image-prune.timer
+
+- name: Start the weekly image prune
+  ansible.builtin.systemd_service:
+    name: docker-image-prune.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode

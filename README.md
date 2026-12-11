@@ -749,6 +749,7 @@ The backups are still on Holocron. Rebuild in this order:
 1. Gatus (`124`) is the one guest allowed past the LAN's DNS block, to `9.9.9.9`, so its alerts still go out when AdGuard is down.
 1. Third-party apt repos (Docker, Jellyfin, Mosquitto) can ship a major through unattended-upgrades, outside Renovate.
 1. Backups are on Holocron, in the same house, with no off-site copy. PBS doesn't encrypt them; Holocron's disk encryption covers stolen or discarded disks, not access to the running Holocron or the share.
+1. The runner on `ci` (`219`, `roles/github_runner`) runs whatever reaches a branch of sift, Renovate's dependency bumps and server images included, as a user in the `docker` group, on the LAN. It holds no token but its own runner registration.
 1. Forgejo (`127`, `roles/forgejo`) keeps a read-only GitHub token for all your repositories, private ones included, in its database. Root on that guest, or its PBS backup, can read every private repository's code; the token can't push.
 1. PBS doesn't hold the NFS-backed app data (Immich library, Nextcloud data, books) or Jellyfin's media; backing those up is Holocron's job.
 

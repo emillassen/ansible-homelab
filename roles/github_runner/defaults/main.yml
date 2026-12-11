@@ -1,0 +1,27 @@
+---
+# The repository the runner takes jobs from, and the label its workflow asks for
+# (`runs-on: [self-hosted, <label>]`).
+github_runner_repo: emillassen/sift
+github_runner_label: sift
+github_runner_user: runner
+github_runner_dir: /opt/actions-runner
+# A fine-grained token for github_runner_repo alone, with Administration read and write:
+# the apply trades it for a one-hour registration token, on the controller, only when the
+# runner isn't registered yet. It never reaches the guest.
+github_runner_admin_token: "{{ vault_github_runner_token }}"
+
+# Installed once, checked against the SHA-256 in the release notes. After that the runner
+# updates itself, as GitHub expects: a runner more than 30 days behind is refused jobs, so
+# a pin left waiting on a merge would stop CI. A bump here changes only a rebuilt guest.
+# renovate: datasource=github-releases depName=actions/runner
+github_runner_version: "2.339.0"
+
+# Downloads wait here, root-only, between their checksum check and unpacking.
+github_runner_cache: /var/cache/ansible-github-runner
+
+# The SDK in /opt/android-sdk: only the command-line tools, from Google's repository2-3.xml
+# (the same zip as roles/claude_code). Sift's setup action installs the platform and
+# build-tools it compiles against, so a bump there needs nothing here.
+github_runner_android_home: /opt/android-sdk
+github_runner_android_cmdline_tools_zip: commandlinetools-linux-17093898_latest.zip
+github_runner_android_cmdline_tools_sha1: 004febf4fc1c08a429c3a8bb9811ce5b48c69652

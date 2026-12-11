@@ -1,0 +1,52 @@
+---
+# What sift's jobs call that the runner doesn't bring: testenv's seed scripts (curl,
+# python3, openssl, htpasswd) and the Android command-line tools (unzip).
+- name: Install the tools the jobs use
+  ansible.builtin.apt:
+    name:
+      - git
+      - curl
+      - jq
+      - python3
+      - openssl
+      - apache2-utils
+      - unzip
+      - zip
+    state: present
+
+- name: Create the runner user
+  ansible.builtin.user:
+    name: "{{ github_runner_user }}"
+    shell: /bin/bash
+    create_home: true
+
+- name: Install Docker
+  ansible.builtin.include_tasks: docker.yml
+
+- name: Create the download cache
+  ansible.builtin.file:
+    path: "{{ github_runner_cache }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  register: github_runner_cache_dir
+
+- name: Install the Android command-line tools
+  ansible.builtin.include_tasks: android.yml
+
+- name: Install and register the runner
+  ansible.builtin.include_tasks: runner.yml
+
+- name: Find the downloads in the cache
+  ansible.builtin.find:
+    paths: "{{ github_runner_cache }}"
+  register: github_runner_cached
+
+- name: Empty the download cache
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ github_runner_cached.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
