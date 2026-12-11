@@ -12,7 +12,7 @@ VM `ci` (`219`): a self-hosted GitHub Actions runner for `emillassen/sift`, so i
 
 ## The token
 
-`vault_github_runner_token` is one fine-grained personal access token for every runner: Resource owner your account, Repository access "Only select repositories" with each repository that has a runner (`sift` for now), permission Administration read and write (Metadata read-only comes with it). A new runner's repository is added to the same token, under Settings → Developer settings → Fine-grained tokens → Edit, with nothing to change in the vault. An apply uses it only when the runner isn't registered yet, on the controller, to get a one-hour registration token; it never reaches the guest. GitHub mails you before it expires; an expired one matters only to the next rebuild.
+Each runner's repository has a token of its own, in host vars as `github_runner_admin_token`; `ci`'s is `vault_github_sift_runner_token`. It's a fine-grained personal access token: Resource owner your account, Repository access "Only select repositories" with `sift` alone, permission Administration read and write (Metadata read-only comes with it). One token per repository, because Administration can turn off a repository's ruleset: a shared token would put ansible-homelab's required `lint`, and so the nightly deploy, in reach of a runner's token. An apply uses it only when the runner isn't registered yet, on the controller, to get a one-hour registration token; it never reaches the guest. GitHub mails you before it expires; an expired one matters only to the next rebuild.
 
 ## Re-register
 
