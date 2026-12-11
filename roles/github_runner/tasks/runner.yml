@@ -52,13 +52,20 @@
   when: not github_runner_installed.stat.exists and not ansible_check_mode
   changed_when: true
 
+# The runner runs a hook only if its name ends in .sh, .ps1 or .js.
 - name: Install the job cleanup
   ansible.builtin.copy:
-    src: github-runner-cleanup
-    dest: /usr/local/bin/github-runner-cleanup
+    src: github-runner-cleanup.sh
+    dest: /usr/local/bin/github-runner-cleanup.sh
     owner: root
     group: root
     mode: "0755"
+
+# Its first name, which the runner refused: every job failed at "Set up runner".
+- name: Remove the cleanup's old name
+  ansible.builtin.file:
+    path: /usr/local/bin/github-runner-cleanup
+    state: absent
 
 - name: Install the runner unit
   ansible.builtin.template:

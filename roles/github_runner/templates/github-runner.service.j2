@@ -12,8 +12,8 @@ WorkingDirectory={{ github_runner_dir }}
 ExecStart={{ github_runner_dir }}/run.sh
 # Jobs see these. ANDROID_HOME is where the setup action finds sdkmanager.
 Environment=ANDROID_HOME={{ github_runner_android_home }}
-Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/bin/github-runner-cleanup
-Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=/usr/local/bin/github-runner-cleanup
+Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/bin/github-runner-cleanup.sh
+Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=/usr/local/bin/github-runner-cleanup.sh
 # As the runner's own svc.sh does: stop the listener, let a running job's processes end.
 KillMode=process
 KillSignal=SIGTERM
