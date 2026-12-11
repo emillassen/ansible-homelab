@@ -4,7 +4,7 @@
 gatus_version: "5.38.0"
 # Gatus needs a newer Go than Debian 13 has. Checked against go.dev's published checksum.
 # renovate: datasource=golang-version depName=go
-gatus_go_version: "1.27.4"
+gatus_go_version: "1.27.5"
 
 gatus_build_dir: /opt/gatus-build
 gatus_bin: /usr/local/bin/gatus
