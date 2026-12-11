@@ -14,9 +14,9 @@ ExecStart={{ github_runner_dir }}/run.sh
 Environment=ANDROID_HOME={{ github_runner_android_home }}
 Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/bin/github-runner-cleanup.sh
 Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=/usr/local/bin/github-runner-cleanup.sh
-# As the runner's own svc.sh does: stop the listener, let a running job's processes end.
-KillMode=process
-KillSignal=SIGTERM
+# Every process in the unit gets the stop signal, the listener under run.sh included.
+# KillMode=process signalled run.sh alone: a restart left the old listener serving jobs
+# with the old environment, beside the new one. A running job is cut off and fails.
 TimeoutStopSec=5min
 Restart=always
 RestartSec=10
