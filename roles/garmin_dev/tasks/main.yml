@@ -87,18 +87,10 @@
     path: "{{ garmin_dev_dir }}/sdk-manager"
     state: absent
 
-- name: Find the downloads in the cache
-  ansible.builtin.find:
-    paths: "{{ garmin_dev_cache }}"
-  register: garmin_dev_cached
-
-- name: Empty the download cache
+- name: Remove the downloaded SDK zip
   ansible.builtin.file:
-    path: "{{ item.path }}"
+    path: "{{ garmin_dev_cache }}/{{ garmin_dev_sdk_file }}"
     state: absent
-  loop: "{{ garmin_dev_cached.files }}"
-  loop_control:
-    label: "{{ item.path | basename }}"
 
 # Devices and the developer key can't be had without a Garmin login or a secret.
 - name: Look for the device definitions
