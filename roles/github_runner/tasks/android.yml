@@ -1,0 +1,43 @@
+---
+- name: Create the Android SDK directory
+  ansible.builtin.file:
+    path: "{{ github_runner_android_home }}/cmdline-tools"
+    state: directory
+    owner: "{{ github_runner_user }}"
+    group: "{{ github_runner_user }}"
+    mode: "0755"
+
+- name: Look for sdkmanager
+  ansible.builtin.stat:
+    path: "{{ github_runner_android_home }}/cmdline-tools/latest/bin/sdkmanager"
+  register: github_runner_sdkmanager
+
+# Once; after that they update themselves through sdkmanager.
+- name: Download the Android command-line tools
+  ansible.builtin.get_url:
+    url: https://dl.google.com/android/repository/{{ github_runner_android_cmdline_tools_zip }}
+    dest: "{{ github_runner_cache }}/{{ github_runner_android_cmdline_tools_zip }}"
+    checksum: "sha1:{{ github_runner_android_cmdline_tools_sha1 }}"
+    mode: "0644"
+  when:
+    - not github_runner_sdkmanager.stat.exists
+    - not (ansible_check_mode and github_runner_cache_dir is changed)
+
+# The zip holds cmdline-tools/; sdkmanager wants it at cmdline-tools/latest.
+- name: Unpack the Android command-line tools
+  ansible.builtin.unarchive:
+    src: "{{ github_runner_cache }}/{{ github_runner_android_cmdline_tools_zip }}"
+    dest: "{{ github_runner_android_home }}/cmdline-tools"
+    remote_src: true
+    owner: "{{ github_runner_user }}"
+    group: "{{ github_runner_user }}"
+  when: not github_runner_sdkmanager.stat.exists and not ansible_check_mode
+
+- name: Move them to cmdline-tools/latest
+  ansible.builtin.command:
+    cmd: mv cmdline-tools latest
+    chdir: "{{ github_runner_android_home }}/cmdline-tools"
+    creates: "{{ github_runner_android_home }}/cmdline-tools/latest"
+  become: true
+  become_user: "{{ github_runner_user }}"
+  when: not github_runner_sdkmanager.stat.exists and not ansible_check_mode

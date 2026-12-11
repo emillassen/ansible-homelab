@@ -163,6 +163,11 @@
   roles:
     - garmin_dev
 
+- name: GitHub runner
+  hosts: managed:&ci
+  roles:
+    - github_runner
+
 - name: Nextcloud
   hosts: managed:&nextcloud
   roles:

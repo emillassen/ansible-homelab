@@ -1,0 +1,25 @@
+---
+vmid: 219
+cores: 4
+# A sift run peaks at about 8 GB in Gradle, beside testenv's servers (llama.cpp and
+# Karakeep the largest), one job at a time.
+memory: 12288
+# Docker images, Gradle's and Robolectric's caches, the JDKs setup-java unpacks, the SDK.
+disk_gb: 100
+mac_temp: "BC:24:11:4C:B8:14"
+mac_production: "BC:24:11:4C:B8:14"
+ip_production: 192.168.1.125
+ip_static: false
+startup: ""
+# A new guest with no old one to replace: on its production MAC from the start.
+net_production: true
+ansible_host: 192.168.1.125
+
+# roles/github_runner: the repository it takes jobs from, the label sift's workflows ask for
+# (`runs-on: [self-hosted, sift]`), and the token that registers it (role README).
+github_runner_repo: emillassen/sift
+github_runner_label: sift
+github_runner_admin_token: "{{ vault_github_sift_runner_token }}"
+
+# run verify (playbooks/verify.yml). No container runs between jobs.
+verify_units: [github-runner, docker, docker-image-prune.timer]
