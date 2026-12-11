@@ -5,7 +5,7 @@ cores: 4
 # Karakeep the largest), one job at a time.
 memory: 12288
 # Docker images, Gradle's and Robolectric's caches, the JDKs setup-java unpacks, the SDK.
-disk_gb: 100
+disk_gb: 96
 mac_temp: "BC:24:11:4C:B8:14"
 mac_production: "BC:24:11:4C:B8:14"
 ip_production: 192.168.1.125
