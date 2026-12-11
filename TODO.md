@@ -38,8 +38,6 @@ hit the ChatGPT limit. In order:
 1. WireGuard: every peer reaches the whole LAN; only port 22 is filtered. Limit the work
    laptop (`10.0.0.3`) to `192.168.1.103:22` and `192.168.1.88:443` in `PostUp`/`PostDown`
    (`roles/wireguard/README.md`). Check the live state with `iptables -L FORWARD` on 118.
-1. UniFi "Allow Internal to Trusted" (all): any guest can open connections to fw13.
-   Delete or narrow it (the user's to do; first find out what needs it).
 1. Caddy `tls_insecure_skip_verify` to PVE and PBS: trust `pve-root-ca.pem`
    (`tls_trust_pool`, `tls_server_name`), and pin PBS's certificate.
 1. `nextcloud.indud.io`: the origin-pull mTLS uses Cloudflare's global certificate, which
@@ -59,10 +57,9 @@ hit the ChatGPT limit. In order:
    - make `data_copy`'s path guard require two components and run it before the stop;
    - `pinDigests` for Docker images and the Loki plugin;
    - send Gatus pushes over HTTPS through Caddy.
-1. UniFi (the user's): update the firmware on the U7 Pro and U7 Pro XG; rename "Kuma
-   fallback DNS" to Gatus and limit it to 53/853.
+1. The UniFi findings (`Allow Internal to Trusted`, AP firmware, `Kuma fallback DNS`)
+   are in the homelab repo's network security plan, "Open follow-ups".
 1. Open questions:
-   - What needs "Allow Internal to Trusted"?
    - Should Claude Code keep skipping the 3-day `minimumReleaseAge`? It runs with sudo,
      the agent key and `gh` on `code`.
    - Does Duplicacy encrypt the Paperless export on B2?
