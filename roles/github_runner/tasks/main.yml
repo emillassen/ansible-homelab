@@ -1,10 +1,11 @@
 ---
 # What sift's jobs call that the runner doesn't bring: testenv's seed scripts (curl,
-# python3, openssl, htpasswd) and the Android command-line tools (unzip).
+# python3, openssl, htpasswd), the Android command-line tools (unzip) and unsubscribe.yml (gh).
 - name: Install the tools the jobs use
   ansible.builtin.apt:
     name:
       - git
+      - gh
       - curl
       - jq
       - python3
