@@ -34,7 +34,10 @@ hit the ChatGPT limit. In order:
 1. Loki has no auth, and `loki.hjem.sh` is open to the LAN and every WireGuard peer:
    read, push and delete. Add `basic_auth` (vault) and put the credentials in
    `docker_loki_url`, Alloy and Grafana. Or let it answer only `/loki/api/v1/push` from
-   the Docker VMs and Grafana.
+   the Docker VMs, `/ready` from Gatus, and Grafana (check Grafana's Loki data source URL
+   first).
+1. Caddy: an `admin_only` snippet from `admin_sources` for `pve`, `pbs`, `wgd` and
+   `adguard`. Not `.102`: every VPN peer arrives as `.102`.
 1. WireGuard: every peer reaches the whole LAN; only port 22 is filtered. Limit the work
    laptop (`10.0.0.3`) to `192.168.1.103:22` and `192.168.1.88:443` in `PostUp`/`PostDown`
    (`roles/wireguard/README.md`). Check the live state with `iptables -L FORWARD` on 118.
