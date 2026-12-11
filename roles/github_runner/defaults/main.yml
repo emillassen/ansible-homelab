@@ -1,13 +1,12 @@
 ---
 # The repository the runner takes jobs from, and the label its workflow asks for
-# (`runs-on: [self-hosted, <label>]`).
-github_runner_repo: emillassen/sift
-github_runner_label: sift
+# (`runs-on: [self-hosted, <label>]`): set per host, in host_vars. A personal account's
+# runner serves one repository, so another repository is another host.
 github_runner_user: runner
 github_runner_dir: /opt/actions-runner
-# A fine-grained token for github_runner_repo alone, with Administration read and write:
-# the apply trades it for a one-hour registration token, on the controller, only when the
-# runner isn't registered yet. It never reaches the guest.
+# One fine-grained token for every repository with a runner, with Administration read and
+# write: the apply trades it for a one-hour registration token, on the controller, only when
+# the runner isn't registered yet. It never reaches the guest.
 github_runner_admin_token: "{{ vault_github_runner_token }}"
 
 # Installed once, checked against the SHA-256 in the release notes. After that the runner

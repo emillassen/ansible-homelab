@@ -15,5 +15,10 @@ startup: ""
 net_production: true
 ansible_host: 192.168.1.125
 
+# roles/github_runner: the repository it takes jobs from, and the label sift's workflows
+# ask for (`runs-on: [self-hosted, sift]`).
+github_runner_repo: emillassen/sift
+github_runner_label: sift
+
 # run verify (playbooks/verify.yml). No container runs between jobs.
 verify_units: [github-runner, docker, docker-image-prune.timer]

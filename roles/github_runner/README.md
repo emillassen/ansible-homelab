@@ -1,6 +1,6 @@
 # github_runner
 
-VM `ci` (`219`): a self-hosted GitHub Actions runner for `emillassen/sift`, so its CI costs no Actions minutes. Sift is private, and its 2,000 free minutes a month went in a day of Renovate PRs at about 90 minutes a run. The workflow picks it with `runs-on: [self-hosted, sift]`. ansible-homelab stays on GitHub's runners: it's public, so they're free, and a self-hosted runner on a public repository would run a stranger's fork PR on the LAN.
+VM `ci` (`219`): a self-hosted GitHub Actions runner for `emillassen/sift`, so its CI costs no Actions minutes. Sift is private, and its 2,000 free minutes a month went in a day of Renovate PRs at about 90 minutes a run. The workflow picks it with `runs-on: [self-hosted, sift]`. The repository and label are host vars (`github_runner_repo`, `github_runner_label`): a personal account's runner serves one repository, so a runner for another repository is another host with this role. ansible-homelab stays on GitHub's runners: it's public, so they're free, and a self-hosted runner on a public repository would run a stranger's fork PR on the LAN.
 
 - One runner, so one job at a time: a sift run's six contract jobs take turns, about 90 minutes in all.
 - The runner is GitHub's release, installed once at the pinned version and checked against the SHA-256 in its release notes. After that it updates itself: GitHub refuses jobs to a runner more than 30 days behind, so a pin waiting on a merge would stop CI. `github_runner_version` only matters to a rebuilt guest.
@@ -12,7 +12,7 @@ VM `ci` (`219`): a self-hosted GitHub Actions runner for `emillassen/sift`, so i
 
 ## The token
 
-`vault_github_runner_token` is a fine-grained personal access token: Resource owner your account, Repository access "Only select repositories" with `sift` alone, permission Administration read and write (Metadata read-only comes with it). An apply uses it only when the runner isn't registered yet, on the controller, to get a one-hour registration token; it never reaches the guest. GitHub mails you before it expires; an expired one matters only to the next rebuild.
+`vault_github_runner_token` is one fine-grained personal access token for every runner: Resource owner your account, Repository access "Only select repositories" with each repository that has a runner (`sift` for now), permission Administration read and write (Metadata read-only comes with it). A new runner's repository is added to the same token, under Settings → Developer settings → Fine-grained tokens → Edit, with nothing to change in the vault. An apply uses it only when the runner isn't registered yet, on the controller, to get a one-hour registration token; it never reaches the guest. GitHub mails you before it expires; an expired one matters only to the next rebuild.
 
 ## Re-register
 
