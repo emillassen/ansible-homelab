@@ -25,6 +25,48 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
    grafana-loki 2 cores. The host had 13 GB available before (62 GB, about 60 GB
    allocated to VMs).
 
+## Security review (2026-12-10)
+
+Nothing critical or high. The full report, with file:line evidence, is
+`~/security-review-ansible-homelab-2026-12-10.md` on `code`. Codex didn't check it: every run
+hit the ChatGPT limit. In order:
+
+1. Loki has no auth, and `loki.hjem.sh` is open to the LAN and every WireGuard peer:
+   read, push and delete. Add `basic_auth` (vault) and put the credentials in
+   `docker_loki_url`, Alloy and Grafana. Or let it answer only `/loki/api/v1/push` from
+   the Docker VMs and Grafana.
+1. WireGuard: every peer reaches the whole LAN; only port 22 is filtered. Limit the work
+   laptop (`10.0.0.3`) to `192.168.1.103:22` and `192.168.1.88:443` in `PostUp`/`PostDown`
+   (`roles/wireguard/README.md`). Check the live state with `iptables -L FORWARD` on 118.
+1. UniFi "Allow Internal to Trusted" (all): any guest can open connections to fw13.
+   Delete or narrow it (the user's to do; first find out what needs it).
+1. Caddy `tls_insecure_skip_verify` to PVE and PBS: trust `pve-root-ca.pem`
+   (`tls_trust_pool`, `tls_server_name`), and pin PBS's certificate.
+1. `nextcloud.indud.io`: the origin-pull mTLS uses Cloudflare's global certificate, which
+   every Cloudflare account shares. Move to zone-level AOP with an own certificate.
+1. Docker DOCKER-USER filter: order the unit `Before=docker.service` (it's open for
+   seconds after every reboot), and drop the `--ctorigdst` match (it fails open if the
+   address changes).
+1. Mosquitto: no ACL, so any login can publish to any topic. Add `acl_file` per user.
+1. changedetection: `MAX_CONCURRENT_CHROME_PROCESSES=10` on 4 GB with no `mem_limit`
+   (go to 2-3); the password is set by hand after a rebuild.
+1. Hardening, one or two lines each:
+   - sandbox `drtv-web.service` and add `MAX_CONTENT_LENGTH`;
+   - sandbox `wg-dashboard.service`;
+   - build WGDashboard with `npm ci --ignore-scripts`;
+   - `nosuid,nodev` on the NFS mounts;
+   - assert `controller_ssh_key` and `emil_ssh_key` are non-empty in `base/tasks/ssh.yml`;
+   - make `data_copy`'s path guard require two components and run it before the stop;
+   - `pinDigests` for Docker images and the Loki plugin;
+   - send Gatus pushes over HTTPS through Caddy.
+1. UniFi (the user's): update the firmware on the U7 Pro and U7 Pro XG; rename "Kuma
+   fallback DNS" to Gatus and limit it to 53/853.
+1. Open questions:
+   - What needs "Allow Internal to Trusted"?
+   - Should Claude Code keep skipping the 3-day `minimumReleaseAge`? It runs with sudo,
+     the agent key and `gh` on `code`.
+   - Does Duplicacy encrypt the Paperless export on B2?
+
 ## Revisit later: post-quantum (checked 2026-12-07)
 
 Already post-quantum, from OS and Go defaults, not this repo's config: SSH between
