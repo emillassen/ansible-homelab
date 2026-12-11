@@ -40,4 +40,4 @@ Garmin is also a Remote Control project, so, like the other projects, trust it a
 
 ## Removing it
 
-Delete the "Garmin" play in `playbooks/site.yml` and `roles/garmin_dev/`, and `Garmin` from `claude_code_projects` and `claude_code_repos`. The VM keeps what was installed; to clean it, `rm -rf ~/.Garmin /etc/profile.d/garmin-connectiq.sh` and `apt remove default-jre-headless`. Stop the simulator with `tools/sim/sim stop`.
+Delete the "Garmin" play in `playbooks/site.yml` and `roles/garmin_dev/`, and `Garmin` from `claude_code_projects` and `claude_code_repos`. The VM keeps what was installed; to clean it, `rm -rf ~/.Garmin/ConnectIQ /etc/profile.d/garmin-connectiq.sh` and `apt remove default-jre-headless`. That leaves the developer key in `~/.Garmin`: a watchface signed with it can only be updated with the same key, so delete it only after backing it up, or when retiring it. Stop the simulator with `tools/sim/sim stop`.
