@@ -6,7 +6,7 @@ Layout:
 
 1. `inventory/hosts.yml`: every guest. `site.yml` only touches hosts in `managed`; `legacy` holds the old guest during a rebuild, used only to copy data.
 1. `inventory/host_vars/<host>/main.yml`: IDs, sizes, MACs, IPs, ports.
-1. `roles/base`, `roles/ufw`: every guest. `roles/controller`: `113`. One role per service.
+1. `roles/base`, `roles/ufw`, `roles/node_exporter`: every guest. `roles/controller`: `113`. One role per service.
 1. `scripts/`: `sync`, `run`, `agent-shell`, `verify-push` and `nightly` for the controller, and `new-controller-keys.sh` for the laptop.
 
 On the controller the commands are `ansible-sync` and `ansible-run`. Over SSH as `ansible` they are `sync` and `run`:

@@ -27,6 +27,14 @@ ufw_ssh_sources:
   - 192.168.1.102
 ufw_routed: deny
 ufw_allow: []
+# Open on every guest next to its own ufw_allow: node_exporter, only from Prometheus
+# (roles/node_exporter, roles/grafana).
+ufw_allow_common:
+  - port: "{{ node_exporter_port }}"
+    proto: tcp
+    from: "{{ prometheus_source }}"
+node_exporter_port: 9100
+prometheus_source: "{{ hostvars['grafana-loki'].ip_production }}"
 # Who may reach a web UI directly: Caddy (.88), Gatus (.117, its monitors use
 # addresses) and the admin laptop (.10.42, on Trusted). Everyone else goes through Caddy.
 web_client_sources:

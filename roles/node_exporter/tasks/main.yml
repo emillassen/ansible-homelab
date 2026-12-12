@@ -1,0 +1,25 @@
+---
+# Without Recommends: prometheus-node-exporter-collectors adds timers (apt, smartmon and
+# others) that write textfile metrics nothing here reads.
+- name: Install node_exporter
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    state: present
+    install_recommends: false
+
+- name: Set node_exporter's arguments
+  ansible.builtin.template:
+    src: prometheus-node-exporter.default.j2
+    dest: /etc/default/prometheus-node-exporter
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart node_exporter
+  when: not ansible_check_mode or 'prometheus-node-exporter' in ansible_facts.packages
+
+- name: Run node_exporter
+  ansible.builtin.service:
+    name: prometheus-node-exporter
+    state: started
+    enabled: true
+  when: not ansible_check_mode or 'prometheus-node-exporter' in ansible_facts.packages

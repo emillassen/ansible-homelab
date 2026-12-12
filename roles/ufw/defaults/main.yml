@@ -1,4 +1,5 @@
 ---
 ufw_ssh_sources: []
+ufw_allow_common: []
 ufw_allow: []
 ufw_routed: deny
