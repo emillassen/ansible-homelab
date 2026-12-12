@@ -457,16 +457,16 @@ Every guest is backed up at 23:30 to Proxmox Backup Server (PBS), VM `217`. PBS 
 
 PBS is set up by hand from these steps and is not managed by this repo: the controller is restored from PBS, so PBS has to be rebuildable without Ansible. It is not in the `ansible` pool, so the controller's token can't touch it.
 
-|                         |                                                                                        |
-| ----------------------- | -------------------------------------------------------------------------------------- |
-| VM                      | `217`, name `pbs`, 2 cores, 4 GB RAM, 32 GB disk                                       |
-| Address                 | `pbs.hjem.sh`, `192.168.1.122`, MAC `BC:24:11:B4:B5:EA`                                |
-| Web UI                  | `https://pbs.hjem.sh` (through Caddy) or `https://192.168.1.122:8007`, user `root@pam` |
-| Login                   | `root@pam` with TOTP 2FA (step 11); the VM console and SSH ask only for the password   |
-| Datastore               | `homelab` at `/mnt/pbs/homelab`, on Holocron's `proxmox-backup-server` share           |
-| Proxmox storage         | `pbs`, token `pve@pbs!pve`                                                             |
-| Retention               | 14 daily, 8 weekly, 6 monthly                                                          |
-| In the password manager | PBS root password, TOTP recovery keys, token secret, PBS fingerprint                   |
+|                         |                                                                                                          |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| VM                      | `217`, name `pbs`, 2 cores, 4 GB RAM, 32 GB disk                                                         |
+| Address                 | `pbs.hjem.sh`, `192.168.1.122`, MAC `BC:24:11:B4:B5:EA`                                                  |
+| Web UI                  | `https://pbs.hjem.sh` (through Caddy) or `https://192.168.1.122:8007`, user `root@pam`                   |
+| Login                   | `root@pam` with TOTP 2FA (step 11); the VM console asks only for the password; SSH is key-only (step 12) |
+| Datastore               | `homelab` at `/mnt/pbs/homelab`, on Holocron's `proxmox-backup-server` share                             |
+| Proxmox storage         | `pbs`, token `pve@pbs!pve`                                                                               |
+| Retention               | 14 daily, 8 weekly, 6 monthly                                                                            |
+| In the password manager | PBS root password, TOTP recovery keys, token secret, PBS fingerprint                                     |
 
 The steps below set it up from scratch. After losing the Proxmox host, follow them too, with the changes in "After losing the Proxmox host".
 
@@ -666,7 +666,26 @@ Configuration → Access Control → Two Factor Authentication:
 
 TOTP, not a YubiKey: WebAuthn is bound to one address, and the UI is reached as both `pbs.hjem.sh` and `192.168.1.122:8007`. The backup job logs in with the token, which 2FA doesn't touch. Locked out: log in on `217`'s console in Proxmox (password only), `proxmox-backup-manager user tfa list root@pam`, then `proxmox-backup-manager user tfa delete root@pam <id>`.
 
-### 12. Proxmox host and PBS: Pushover alerts
+### 12. PBS: SSH key-only login
+
+1. From the laptop: `ssh-copy-id root@192.168.1.122`
+1. Check the key works: `ssh -o PasswordAuthentication=no root@192.168.1.122 true && echo ok`
+1. On PBS:
+
+   ```sh
+   cat > /etc/ssh/sshd_config.d/10-no-password.conf <<EOF
+   PermitRootLogin prohibit-password
+   PasswordAuthentication no
+   KbdInteractiveAuthentication no
+   EOF
+   sshd -t && systemctl reload ssh
+   ```
+
+1. Check from the laptop that passwords are refused: `ssh -o PubkeyAuthentication=no root@192.168.1.122`
+
+NB. The key is on a hardware token. Without it, use `217`'s console in Proxmox.
+
+### 13. Proxmox host and PBS: Pushover alerts
 
 The Proxmox host mails the same way as PBS (step 10): under Datacenter → Notifications, `mail-to-root` and `default-matcher` disabled, an SMTP target `fastmail` from `pve@<your domain>` with recipient `root@pam`, a matcher `fastmail-matcher` set to "Always match" with target `fastmail`, and an address on `root@pam` under Datacenter → Permissions → Users.
 
