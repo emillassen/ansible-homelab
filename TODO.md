@@ -74,12 +74,6 @@ its `docs/yubikey-plan.md`. Two phases change this repo:
 1. 3b: drop the old `emil_ssh_key` and apply every guest, after a fresh login through an
    sk key has been tested.
 
-## Planned
-
-1. Holocron (Unraid): check that its own notifications (SMART warnings, a disk leaving
-   the array, parity errors) reach Pushover. Set in Unraid's settings, not here. Its fill
-   is already in `run verify`, through every guest's NFS shares.
-
 ## Revisit later: post-quantum (checked 2026-12-07)
 
 Already post-quantum, from OS and Go defaults, not this repo's config: SSH between
@@ -106,8 +100,8 @@ Vault is AES-256, which quantum doesn't meaningfully weaken.
 - Metrics stop at node_exporter on the guests and pve-exporter (the Hosts and Proxmox
   dashboards, 2026-12-12). No cAdvisor, Caddy, AdGuard, PBS or Holocron exporters, and no
   exporter on pve itself: services are sized per guest from those two dashboards,
-  AdGuard's UI has its own stats, and failures already alert (Gatus, `run verify`, PBS's
-  and pve's own Pushover notices, ZFS and SMART included). Also skipped: UniFi
+  AdGuard's UI has its own stats, and failures already alert (Gatus, `run verify`, PBS's,
+  pve's and Unraid's own Pushover notices, ZFS and SMART included). Also skipped: UniFi
   (unpoller), database internals, Home Assistant.
 - No auto rollback (CI/CD phase 3) and no second DNS resolver (dropped 2026-12-09); the
   user starts either if it's ever needed. Plans and research stay in the notes archive.
