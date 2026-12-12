@@ -81,7 +81,22 @@ its `docs/yubikey-plan.md`. Two phases change this repo:
    `node_exporter` on every guest (a port in `base`/UFW from 118 only) or one
    `prometheus-pve-exporter` reading pve's API (no change on the guests, but no
    in-guest view: VM memory counts page cache). Provision the dashboard from the repo
-   like `container-logs.json`.
+   like `container-logs.json`. Graphs only: alerts stay in Gatus and Pushover. Worth
+   collecting, most useful first:
+   1. pve: thin pool and storage fill, SMART and temperatures (a full thin pool
+      stops every guest), and memory (about 60 of 62 GB allocated).
+   1. PBS: datastore fill and each guest's last backup age. There's no off-site copy.
+   1. Disk fill per guest: Loki (32 GB, 90 days), Immich, Paperless, Nextcloud.
+   1. Holocron (Unraid): array fill and disk health, through its node_exporter plugin.
+      The NFS shares and the B2 copies depend on it.
+   1. Loki's own `/metrics`: ingestion and discarded lines. The driver is non-blocking,
+      so it drops lines without a trace when Loki is slow.
+   1. CPU and RAM per container (cAdvisor), in place of the manual RRD check after
+      a resize.
+   1. Caddy's built-in metrics: requests, 5xx errors and latency per site (only from 118).
+   1. AdGuard: queries, block rate, upstream errors and latency.
+
+   Skipped for now: UniFi (unpoller), database internals, Home Assistant.
 
 ## Revisit later: post-quantum (checked 2026-12-07)
 
