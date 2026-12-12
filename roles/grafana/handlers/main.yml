@@ -18,3 +18,14 @@
   when:
     - not ansible_check_mode
     - grafana_migrated.stat.exists
+
+- name: Restart pve-exporter
+  community.docker.docker_compose_v2:
+    project_src: "{{ grafana_project }}"
+    services:
+      - pve-exporter
+    state: restarted
+  when:
+    - not ansible_check_mode
+    - grafana_migrated.stat.exists
+    - grafana_pve_exporter_token | length > 0

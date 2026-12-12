@@ -10,6 +10,7 @@ grafana_uid: "1000"
 grafana_dashboards:
   - container-logs.json
   - hosts.json
+  - proxmox.json
 # Grafana stays stopped until `run migrate` has copied data/ (grafana.db, plugins).
 grafana_marker: "{{ grafana_project }}/data/.migrated"
 # Prometheus, in the same compose project: Grafana is its only client.
@@ -18,3 +19,11 @@ grafana_prometheus_version: "v3.16.0"
 # Not copied on a rebuild, like Loki's logs. Whichever limit comes first.
 grafana_prometheus_retention_time: 30d
 grafana_prometheus_retention_size: 3GB
+# prometheus-pve-exporter reads pve's API with a read-only token (README, "Proxmox host:
+# monitoring token"). Without the secret in the vault it isn't run and Prometheus doesn't
+# scrape pve.
+# renovate: datasource=docker depName=prompve/prometheus-pve-exporter
+grafana_pve_exporter_version: "3.12.0"
+grafana_pve_exporter_user: monitoring@pve
+grafana_pve_exporter_token_name: prometheus
+grafana_pve_exporter_token: "{{ vault_pve_exporter_token | default('') }}"

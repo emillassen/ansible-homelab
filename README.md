@@ -104,6 +104,18 @@ pveum acl list | grep ansible
 
 The token secret is printed once. Destroying and recreating `903` deletes its ACL; re-run the `/vms/903` line afterwards. With `--privsep 0` the token has exactly the user's rights. The user has no password, so it can't log in. `113` is not in the pool, so the token can't touch its own controller.
 
+### Proxmox host: monitoring token for Prometheus
+
+The Proxmox dashboard in Grafana reads pve's API through `prometheus-pve-exporter` on grafana-loki (`roles/grafana`), with its own read-only token:
+
+```sh
+pveum user add monitoring@pve --comment "Prometheus on grafana-loki, API token only"
+pveum acl modify / --users monitoring@pve --roles PVEAuditor
+pveum user token add monitoring@pve prometheus --privsep 0 --comment "pve-exporter on grafana-loki"
+```
+
+Put the secret in the vault as `vault_pve_exporter_token`, then `run apply --limit grafana-loki`. Until it's there, the exporter doesn't run and the dashboard is empty. PVEAuditor reads everything and changes nothing, and the user has no password.
+
 Then check that the API certificate covers the host's IP. The SAN must list `IP Address:192.168.1.100`:
 
 ```sh
@@ -129,6 +141,8 @@ scp root@192.168.1.100:/etc/pve/pve-root-ca.pem files/pve-root-ca.pem
 
 ```yaml
 vault_proxmox_token_secret: "<secret>"
+# Optional: the monitoring token above. Without it the Proxmox dashboard is empty.
+vault_pve_exporter_token: "<secret>"
 ```
 
 ### Laptop: SSH to the controller

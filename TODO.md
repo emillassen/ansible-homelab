@@ -80,10 +80,10 @@ its `docs/yubikey-plan.md`. Two phases change this repo:
    on every guest and Loki's `/metrics`, for the Hosts dashboard (`roles/grafana`,
    `roles/node_exporter`). Provision each new dashboard from the repo, like `hosts.json`.
    Graphs only: alerts stay in Gatus and Pushover. Still to add, most useful first:
-   1. pve: thin pool and storage fill, SMART and temperatures (a full thin pool
-      stops every guest), and memory (about 60 of 62 GB allocated).
-      `prometheus-pve-exporter` reading pve's API needs a read-only PVEAuditor token (made
-      on pve, then vaulted); SMART and temperatures need an exporter on pve itself.
+   1. pve: the exporter, its scrape job and the Proxmox dashboard are in the repo, off
+      until the monitoring token is made and vaulted (README, "Proxmox host: monitoring
+      token for Prometheus"). ZFS pool health, SMART and temperatures still need an
+      exporter on pve itself.
    1. PBS: datastore fill and each guest's last backup age. There's no off-site copy.
    1. Holocron (Unraid): array fill and disk health, through its node_exporter plugin.
       The NFS shares and the B2 copies depend on it. node_exporter on the guests skips NFS.
