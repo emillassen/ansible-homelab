@@ -1,9 +1,15 @@
 ---
-# The repository the runner takes jobs from, and the label its workflow asks for
-# (`runs-on: [self-hosted, <label>]`): set per host, in host_vars. A personal account's
-# runner serves one repository, so another repository is another host.
-github_runner_user: runner
-github_runner_dir: /opt/actions-runner
+# Set per host, in host_vars: github_runner_repo, the repository every runner on the host takes
+# jobs from (a personal account's runner serves one repository, so another repository is
+# another host), and github_runners, one entry per runner:
+#   name:         its name in GitHub; the first keeps inventory_hostname
+#   user:         a user of its own, so no runner reads another's workspace or ~/.gradle
+#   dir:          where it's installed; its jobs run in <dir>/_work
+#   unit:         its systemd unit
+#   label:        what a workflow asks for, `runs-on: [self-hosted, <label>]`
+#   android_home: an SDK of its own, since jobs install platforms into it
+#   docker:       true puts its user in the docker group and runs the job cleanup around
+#                 every job. At most one per host: the cleanup removes every container.
 # github_runner_admin_token, also per host: a fine-grained token for that repository alone,
 # with Administration read and write. The apply trades it for a one-hour registration token,
 # on the controller, only when the runner isn't registered yet. It never reaches the guest.
@@ -17,9 +23,8 @@ github_runner_version: "2.339.0"
 # Downloads wait here, root-only, between their checksum check and unpacking.
 github_runner_cache: /var/cache/ansible-github-runner
 
-# The SDK in /opt/android-sdk: only the command-line tools, from Google's repository2-3.xml
-# (the same zip as roles/claude_code). Sift's setup action installs the platform and
-# build-tools it compiles against, so a bump there needs nothing here.
-github_runner_android_home: /opt/android-sdk
+# Each runner's SDK (android_home): only the command-line tools, from Google's
+# repository2-3.xml (the same zip as roles/claude_code). Sift's setup action installs the
+# platform and build-tools it compiles against, so a bump there needs nothing here.
 github_runner_android_cmdline_tools_zip: commandlinetools-linux-17093898_latest.zip
 github_runner_android_cmdline_tools_sha1: 004febf4fc1c08a429c3a8bb9811ce5b48c69652

@@ -17,11 +17,27 @@ startup: ""
 net_production: true
 ansible_host: 192.168.1.125
 
-# roles/github_runner: the repository it takes jobs from, the label sift's workflows ask for
-# (`runs-on: [self-hosted, sift]`), and the token that registers it (role README).
+# roles/github_runner: the repository, the token that registers its runners (role README), and
+# two runners. `ci` takes sift's contract jobs, with Docker for testenv; `ci-build` takes `bar`,
+# with no Docker, so it can run beside them. Both at once peak at about 10 of 12 GB (a full
+# `bar` at 7.3 GB beside the largest contract job at 3.5).
 github_runner_repo: emillassen/sift
-github_runner_label: sift
 github_runner_admin_token: "{{ vault_github_sift_runner_token }}"
+github_runners:
+  - name: ci
+    user: runner
+    dir: /opt/actions-runner
+    unit: github-runner
+    label: sift
+    android_home: /opt/android-sdk
+    docker: true
+  - name: ci-build
+    user: runner-build
+    dir: /opt/actions-runner-build
+    unit: github-runner-build
+    label: sift-build
+    android_home: /opt/android-sdk-build
+    docker: false
 
 # run verify (playbooks/verify.yml). No container runs between jobs.
-verify_units: [github-runner, docker, docker-image-prune.timer]
+verify_units: [github-runner, github-runner-build, docker, docker-image-prune.timer]

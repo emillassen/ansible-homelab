@@ -1,15 +1,15 @@
 ---
 - name: Create the runner directory
   ansible.builtin.file:
-    path: "{{ github_runner_dir }}"
+    path: "{{ github_runner.dir }}"
     state: directory
-    owner: "{{ github_runner_user }}"
-    group: "{{ github_runner_user }}"
+    owner: "{{ github_runner.user }}"
+    group: "{{ github_runner.user }}"
     mode: "0755"
 
 - name: Look for the runner
   ansible.builtin.stat:
-    path: "{{ github_runner_dir }}/config.sh"
+    path: "{{ github_runner.dir }}/config.sh"
   register: github_runner_installed
 
 # GitHub publishes no checksum file; each release's notes carry one per platform between
@@ -39,38 +39,23 @@
 - name: Unpack the runner
   ansible.builtin.unarchive:
     src: "{{ github_runner_download.dest }}"
-    dest: "{{ github_runner_dir }}"
+    dest: "{{ github_runner.dir }}"
     remote_src: true
-    owner: "{{ github_runner_user }}"
-    group: "{{ github_runner_user }}"
+    owner: "{{ github_runner.user }}"
+    group: "{{ github_runner.user }}"
   when: not github_runner_installed.stat.exists and not ansible_check_mode
 
 # Its own script, installing the .NET runtime's libraries (libicu and the rest).
 - name: Install the runner's dependencies
   ansible.builtin.command:
-    cmd: "{{ github_runner_dir }}/bin/installdependencies.sh"
+    cmd: "{{ github_runner.dir }}/bin/installdependencies.sh"
   when: not github_runner_installed.stat.exists and not ansible_check_mode
   changed_when: true
-
-# The runner runs a hook only if its name ends in .sh, .ps1 or .js.
-- name: Install the job cleanup
-  ansible.builtin.copy:
-    src: github-runner-cleanup.sh
-    dest: /usr/local/bin/github-runner-cleanup.sh
-    owner: root
-    group: root
-    mode: "0755"
-
-# Its first name, which the runner refused: every job failed at "Set up runner".
-- name: Remove the cleanup's old name
-  ansible.builtin.file:
-    path: /usr/local/bin/github-runner-cleanup
-    state: absent
 
 - name: Install the runner unit
   ansible.builtin.template:
     src: github-runner.service.j2
-    dest: /etc/systemd/system/github-runner.service
+    dest: /etc/systemd/system/{{ github_runner.unit }}.service
     owner: root
     group: root
     mode: "0644"
@@ -78,7 +63,7 @@
 
 - name: Look for the registration
   ansible.builtin.stat:
-    path: "{{ github_runner_dir }}/.runner"
+    path: "{{ github_runner.dir }}/.runner"
   register: github_runner_registered
 
 # On the controller, so the admin token never reaches the guest. The registration token
@@ -98,11 +83,11 @@
   no_log: true
   when: not github_runner_registered.stat.exists and not ansible_check_mode
 
-# --replace takes over the registration a rebuilt guest of the same name left behind.
+# --replace takes over the registration a rebuilt guest's runner of the same name left behind.
 - name: Register the runner
   ansible.builtin.command:
     argv:
-      - "{{ github_runner_dir }}/config.sh"
+      - "{{ github_runner.dir }}/config.sh"
       - --unattended
       - --replace
       - --url
@@ -110,22 +95,22 @@
       - --token
       - "{{ github_runner_registration.json.token }}"
       - --name
-      - "{{ inventory_hostname }}"
+      - "{{ github_runner.name }}"
       - --labels
-      - "{{ github_runner_label }}"
+      - "{{ github_runner.label }}"
       - --work
       - _work
-    chdir: "{{ github_runner_dir }}"
-    creates: "{{ github_runner_dir }}/.runner"
+    chdir: "{{ github_runner.dir }}"
+    creates: "{{ github_runner.dir }}/.runner"
   become: true
-  become_user: "{{ github_runner_user }}"
+  become_user: "{{ github_runner.user }}"
   no_log: true
   when: not github_runner_registered.stat.exists and not ansible_check_mode
   notify: Restart the runner
 
 - name: Start the runner
   ansible.builtin.systemd_service:
-    name: github-runner
+    name: "{{ github_runner.unit }}"
     enabled: true
     state: started
     daemon_reload: true

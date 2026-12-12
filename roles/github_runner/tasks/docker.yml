@@ -26,11 +26,14 @@
 
 # Root-equivalent; README "Accepted risks". Before the runner's unit exists, so it starts in
 # the group; no restart here, which the flush below would run before there is a unit.
-- name: Put the runner user in the docker group
+- name: Put the Docker runner's user in the docker group
   ansible.builtin.user:
-    name: "{{ github_runner_user }}"
+    name: "{{ item.user }}"
     groups: docker
     append: true
+  loop: "{{ github_runners | selectattr('docker') }}"
+  loop_control:
+    label: "{{ item.user }}"
   when: ansible_facts.getent_group.docker is not none or not ansible_check_mode
 
 # Docker's rules come before UFW, so a published port without an address would be open to

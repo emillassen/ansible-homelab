@@ -1,18 +1,19 @@
 ---
 - name: Create the Android SDK directory
   ansible.builtin.file:
-    path: "{{ github_runner_android_home }}/cmdline-tools"
+    path: "{{ github_runner.android_home }}/cmdline-tools"
     state: directory
-    owner: "{{ github_runner_user }}"
-    group: "{{ github_runner_user }}"
+    owner: "{{ github_runner.user }}"
+    group: "{{ github_runner.user }}"
     mode: "0755"
 
 - name: Look for sdkmanager
   ansible.builtin.stat:
-    path: "{{ github_runner_android_home }}/cmdline-tools/latest/bin/sdkmanager"
+    path: "{{ github_runner.android_home }}/cmdline-tools/latest/bin/sdkmanager"
   register: github_runner_sdkmanager
 
-# Once; after that they update themselves through sdkmanager.
+# Once; after that they update themselves through sdkmanager. get_url skips the download when
+# the cached zip already has this checksum, so a second runner reuses it.
 - name: Download the Android command-line tools
   ansible.builtin.get_url:
     url: https://dl.google.com/android/repository/{{ github_runner_android_cmdline_tools_zip }}
@@ -27,17 +28,17 @@
 - name: Unpack the Android command-line tools
   ansible.builtin.unarchive:
     src: "{{ github_runner_cache }}/{{ github_runner_android_cmdline_tools_zip }}"
-    dest: "{{ github_runner_android_home }}/cmdline-tools"
+    dest: "{{ github_runner.android_home }}/cmdline-tools"
     remote_src: true
-    owner: "{{ github_runner_user }}"
-    group: "{{ github_runner_user }}"
+    owner: "{{ github_runner.user }}"
+    group: "{{ github_runner.user }}"
   when: not github_runner_sdkmanager.stat.exists and not ansible_check_mode
 
 - name: Move them to cmdline-tools/latest
   ansible.builtin.command:
     cmd: mv cmdline-tools latest
-    chdir: "{{ github_runner_android_home }}/cmdline-tools"
-    creates: "{{ github_runner_android_home }}/cmdline-tools/latest"
+    chdir: "{{ github_runner.android_home }}/cmdline-tools"
+    creates: "{{ github_runner.android_home }}/cmdline-tools/latest"
   become: true
-  become_user: "{{ github_runner_user }}"
+  become_user: "{{ github_runner.user }}"
   when: not github_runner_sdkmanager.stat.exists and not ansible_check_mode
