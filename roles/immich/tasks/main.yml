@@ -34,6 +34,78 @@
     mode: "0600"
   no_log: true
 
+# Valkey and the database come from upstream's docker-compose.yml for immich_version,
+# digests included, as Immich's upgrade guide says. A release's file never changes, so
+# it's fetched once per version and kept: a night with GitHub down doesn't hold the guest.
+# Fetched under --check too, or check couldn't show the new images.
+- name: Create the compose cache
+  ansible.builtin.file:
+    path: "{{ immich_cache }}"
+    state: directory
+    mode: "0755"
+  check_mode: false
+
+# get_url asks GitHub even when the file is there (If-Modified-Since), so look first.
+- name: Look for upstream's compose file in the cache
+  ansible.builtin.stat:
+    path: "{{ immich_cache }}/docker-compose-{{ immich_version }}.yml"
+  register: immich_upstream_cached
+
+- name: Fetch upstream's compose file for {{ immich_version }}
+  ansible.builtin.get_url:
+    url: https://github.com/immich-app/immich/releases/download/{{ immich_version }}/docker-compose.yml
+    dest: "{{ immich_cache }}/docker-compose-{{ immich_version }}.yml"
+    mode: "0644"
+  check_mode: false
+  when: not immich_upstream_cached.stat.exists
+
+- name: Read upstream's compose file
+  ansible.builtin.slurp:
+    src: "{{ immich_cache }}/docker-compose-{{ immich_version }}.yml"
+  register: immich_upstream_compose
+
+- name: Take the Valkey and database images from it
+  ansible.builtin.set_fact:
+    immich_valkey_image: "{{ immich_upstream.services.redis.image }}"
+    immich_postgres_image: "{{ immich_upstream.services.database.image }}"
+  vars:
+    immich_upstream: "{{ immich_upstream_compose.content | b64decode | from_yaml }}"
+
+- name: Check both are the images the template expects, pinned by digest
+  ansible.builtin.assert:
+    that:
+      - immich_valkey_image is match('docker\\.io/valkey/valkey:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}@sha256:[0-9a-f]{64}$')
+      - immich_postgres_image is match('ghcr\\.io/immich-app/postgres:[0-9]+-[A-Za-z0-9_.-]{1,120}@sha256:[0-9a-f]{64}$')
+    fail_msg: >-
+      Upstream's compose for {{ immich_version }} names other images ({{ immich_valkey_image }},
+      {{ immich_postgres_image }}): compare it with templates/docker-compose.yml.j2.
+    quiet: true
+
+# A fresh guest has no database yet; an existing one that can't be read fails the run.
+- name: Look for the database
+  ansible.builtin.stat:
+    path: "{{ immich_project }}/postgres/PG_VERSION"
+  register: immich_pg_present
+
+- name: Read the database's Postgres major
+  ansible.builtin.slurp:
+    src: "{{ immich_project }}/postgres/PG_VERSION"
+  register: immich_pg_version
+  when: immich_pg_present.stat.exists
+
+# A new Postgres major can't read the old one's data: it needs a dump and restore first.
+- name: Refuse a release that wants another Postgres major
+  ansible.builtin.assert:
+    that: immich_pg_wanted == immich_pg_running
+    fail_msg: >-
+      Immich {{ immich_version }} wants Postgres {{ immich_pg_wanted }}, the database is
+      {{ immich_pg_running }}: hold the guest and upgrade the database by hand first.
+    quiet: true
+  vars:
+    immich_pg_wanted: "{{ immich_postgres_image | regex_search('postgres:([0-9]+)-', '\\1') | first }}"
+    immich_pg_running: "{{ immich_pg_version.content | b64decode | trim }}"
+  when: immich_pg_present.stat.exists
+
 - name: Write the compose file
   ansible.builtin.template:
     src: docker-compose.yml.j2

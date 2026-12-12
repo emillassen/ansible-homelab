@@ -7,6 +7,7 @@
   ],
   "timezone": "Europe/Copenhagen",
   "minimumReleaseAge": "3 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
   "automerge": false,
   "pip_requirements": {
     "managerFilePatterns": ["/(^|/)requirements(-[a-z]+)?\\.txt$/"]
@@ -58,44 +59,35 @@
       "extractVersion": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
     },
     {
-      "description": "Postgres: over 1000 tags on Docker Hub, so no release dates, and no GitHub releases instead; don't hold it for a missing date",
-      "matchPackageNames": ["postgres"],
-      "minimumReleaseAgeBehaviour": "timestamp-optional"
-    },
-    {
       "description": "A Postgres major needs a dump and restore, so it waits for approval on the dependency dashboard",
       "matchPackageNames": ["postgres"],
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
     },
     {
-      "description": "Immich server, machine learning and Valkey: one PR, read the release notes, merge by hand. Its Postgres image isn't extracted; update it from the upstream Compose file",
-      "matchFileNames": ["roles/immich/defaults/main.yml"],
-      "groupName": "immich",
-      "separateMajorMinor": false,
-      "automerge": false
+      "description": "Hand merges open early on Saturday, in time for Sunday's 08:00 weekly list: every major outside CI. Not Postgres: its PR opens when you approve it",
+      "matchUpdateTypes": ["major"],
+      "matchFileNames": ["!.github/workflows/**"],
+      "matchPackageNames": ["!postgres"],
+      "schedule": ["* 0-5 * * 6"]
     },
     {
-      "description": "Controller tooling takes effect at sync, not apply: ansible-core's minors (its feature releases, which drop deprecated features), uv's 0.x minors and every major merge by hand, then sync and run check",
-      "matchFileNames": [
-        "requirements.txt",
-        "requirements-uv.txt",
-        "requirements.yml"
-      ],
-      "automerge": false,
-      "matchUpdateTypes": ["minor", "major"]
-    },
-    {
-      "description": "Galaxy collections follow semver, so their minors merge on their own like patches; the nightly syncs first and holds a guest that breaks",
-      "matchFileNames": ["requirements.yml"],
+      "description": "ansible-core's minors are its feature releases, which drop deprecated features: merge by hand, then sync and run check",
+      "matchPackageNames": ["ansible-core"],
       "matchUpdateTypes": ["minor"],
-      "automerge": true,
-      "platformAutomerge": false
+      "automerge": false,
+      "schedule": ["* 0-5 * * 6"]
+    },
+    {
+      "description": "uv is pinned for the controller (requirements-uv.txt) and for code: one PR for both. Its minors merge on their own; a uv that breaks sync fails the whole night, so nothing half-deploys",
+      "matchPackageNames": ["uv", "astral-sh/uv"],
+      "groupName": "uv"
     },
     {
       "description": "yt-dlp for drtv-dl: its two DRTV patches are rebased onto each version (in nix-conf, then copied), so it merges by hand",
       "matchFileNames": ["roles/drtv_dl/files/requirements.txt"],
-      "automerge": false
+      "automerge": false,
+      "schedule": ["* 0-5 * * 6"]
     },
     {
       "description": "Claude Code on code: no release-age wait, so an update deploys at the next 04:30",
