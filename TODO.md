@@ -24,6 +24,10 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
    sit at its new limit: adguard 1 GB, smokeping 512 MB, changedetection and
    grafana-loki 2 cores. The host had 13 GB available before (62 GB, about 60 GB
    allocated to VMs).
+1. `gh` on `code` lost sift's Actions and checks at 20:46 on 2026-12-11, when something
+   rewrote `~/.config/gh/hosts.yml`: every call answers "Resource not accessible by personal
+   access token", while PRs and merges still work. Find what wrote it, and give the login
+   Actions and Checks read on sift again (`roles/claude_code/README.md`, `gh auth login`).
 
 ## Security review (2026-12-10)
 
