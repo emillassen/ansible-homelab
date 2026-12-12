@@ -1,0 +1,9 @@
+---
+# Not before `run migrate`: a start without data/ makes a new, empty Grafana.
+- name: Restart grafana
+  community.docker.docker_compose_v2:
+    project_src: "{{ grafana_project }}"
+    state: restarted
+  when:
+    - not ansible_check_mode
+    - grafana_migrated.stat.exists

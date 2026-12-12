@@ -1,0 +1,11 @@
+# Managed by Ansible (roles/grafana). Dashboards from the repo, read-only in the UI.
+apiVersion: 1
+providers:
+  - name: homelab
+    folder: Homelab
+    type: file
+    allowUiUpdates: false
+    # Grafana reads the folder again this often, so a changed JSON needs no restart.
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards
