@@ -10,13 +10,13 @@ VM `code` (`218`, `192.168.1.225`): Claude Code, run as a Remote Control server 
 
 ## After the first apply
 
-The first apply installs `gh` and then stops at "Clone the projects": the private repos need its login. `gh` logs in with a fine-grained token, not a classic one. Make it for the repos in `claude_code_repos` with:
+The first apply installs `gh` and then stops at "Clone the projects": the private repos need its login. `gh` logs in with a fine-grained token, not a classic one. Make it for all repositories, with no expiration, and:
 
-- Contents and Pull requests: read and write.
-- Actions: read, on sift, so sessions can read its CI runs and checks.
+- Contents, Pull requests and Workflows: read and write.
+- Actions and Commit statuses: read-only.
 - No Administration.
 
-A push that changes `.github/workflows/` also needs Workflows write. Then log in with it, let it authenticate Git, and apply again:
+Fine-grained tokens can't read check runs, so `gh pr checks` fails on a private repo such as sift. Use `gh run list --branch <branch>` and `gh run watch` instead. Then log in with it, let it authenticate Git, and apply again:
 
 ```sh
 ssh -t emil@<code> gh auth login --with-token             # paste the token; also for pushing and PRs
