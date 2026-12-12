@@ -10,10 +10,17 @@ VM `code` (`218`, `192.168.1.225`): Claude Code, run as a Remote Control server 
 
 ## After the first apply
 
-The first apply installs `gh` and then stops at "Clone the projects": the private repos need its login. Log in over HTTPS and let it authenticate Git, then apply again:
+The first apply installs `gh` and then stops at "Clone the projects": the private repos need its login. `gh` logs in with a fine-grained token, not a classic one. Make it for the repos in `claude_code_repos` with:
+
+- Contents and Pull requests: read and write.
+- Actions: read, on sift, so sessions can read its CI runs and checks.
+- No Administration.
+
+A push that changes `.github/workflows/` also needs Workflows write. Then log in with it, let it authenticate Git, and apply again:
 
 ```sh
-ssh -t emil@<code> gh auth login                          # HTTPS; also for pushing and PRs
+ssh -t emil@<code> gh auth login --with-token             # paste the token; also for pushing and PRs
+ssh -t emil@<code> gh auth setup-git
 ssh ansible-controller run apply --limit code
 ```
 
