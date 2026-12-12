@@ -1,0 +1,7 @@
+# Managed by Ansible (roles/grafana). Holds the token secret.
+default:
+  user: {{ grafana_pve_exporter_user }}
+  token_name: {{ grafana_pve_exporter_token_name }}
+  token_value: "{{ grafana_pve_exporter_token }}"
+  # pve's own CA (files/pve-root-ca.pem), passed to requests as the bundle to trust.
+  verify_ssl: /etc/prometheus/pve-root-ca.pem

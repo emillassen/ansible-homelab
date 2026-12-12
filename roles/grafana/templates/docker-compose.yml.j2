@@ -32,6 +32,20 @@ services:
     networks:
       - metrics
 
+{% if grafana_pve_exporter_token %}
+  # pve's API with a read-only token. No published port: only Prometheus asks it.
+  pve-exporter:
+    container_name: pve-exporter
+    image: prompve/prometheus-pve-exporter:{{ grafana_pve_exporter_version }}
+    restart: unless-stopped
+    volumes:
+      - ./pve-exporter/pve.yml:/etc/prometheus/pve.yml:ro
+      - ./pve-exporter/pve-root-ca.pem:/etc/prometheus/pve-root-ca.pem:ro
+    user: "{{ grafana_uid }}"
+    networks:
+      - metrics
+
+{% endif %}
 # A fixed subnet, so UFW can let Prometheus reach this VM's own node_exporter.
 networks:
   metrics:

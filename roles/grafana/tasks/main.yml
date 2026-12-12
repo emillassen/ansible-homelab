@@ -22,6 +22,7 @@
     - "{{ grafana_project }}/dashboards"
     - "{{ grafana_project }}/prometheus"
     - "{{ grafana_project }}/prometheus/data"
+    - "{{ grafana_project }}/pve-exporter"
 
 # Grafana reads providers only at start.
 - name: Write the dashboard provider
@@ -52,6 +53,34 @@
     mode: "0644"
   notify: Restart prometheus
 
+- name: Copy pve's CA for the exporter
+  ansible.builtin.copy:
+    src: "{{ proxmox_ca_path }}"
+    dest: "{{ grafana_project }}/pve-exporter/pve-root-ca.pem"
+    owner: emil
+    group: emil
+    mode: "0644"
+  notify: Restart pve-exporter
+
+- name: Write the pve exporter config
+  ansible.builtin.template:
+    src: pve.yml.j2
+    dest: "{{ grafana_project }}/pve-exporter/pve.yml"
+    owner: emil
+    group: emil
+    mode: "0600"
+  diff: false
+  no_log: true
+  notify: Restart pve-exporter
+  when: grafana_pve_exporter_token | length > 0
+
+# Without the token the exporter is gone from the compose file; its old secret goes too.
+- name: Remove the pve exporter config without a token
+  ansible.builtin.file:
+    path: "{{ grafana_project }}/pve-exporter/pve.yml"
+    state: absent
+  when: grafana_pve_exporter_token | length == 0
+
 # Picked up within updateIntervalSeconds, no restart.
 - name: Write the dashboards
   ansible.builtin.copy:
@@ -77,10 +106,12 @@
   register: grafana_migrated
 
 # Without the copied data it would start a new, empty Grafana with admin/admin.
+# remove_orphans stops pve-exporter once its token is taken out of the vault.
 - name: Run Grafana once its data is here
   community.docker.docker_compose_v2:
     project_src: "{{ grafana_project }}"
     pull: missing
+    remove_orphans: true
     state: present
   when:
     - grafana_migrated.stat.exists
