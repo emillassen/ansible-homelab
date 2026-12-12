@@ -1,6 +1,8 @@
 ---
 vmid: 219
-cores: 4
+# Gradle's build and lint, the bulk of a sift run, use more than 4; memory doesn't grow
+# with cores (a 2 GB Gradle heap, one test fork).
+cores: 8
 # A sift run peaks at about 8 GB in Gradle, beside testenv's servers (llama.cpp and
 # Karakeep the largest), one job at a time.
 memory: 12288
