@@ -1,4 +1,5 @@
-# Managed by Ansible (roles/immich). Follows Immich's docker-compose.yml for {{ immich_version }}.
+# Managed by Ansible (roles/immich). Follows Immich's docker-compose.yml for {{ immich_version }};
+# the Valkey and database images are taken from it.
 # db.env (DB_PASSWORD, POSTGRES_PASSWORD) is written from the vault.
 name: immich
 
@@ -37,14 +38,14 @@ services:
 
   redis:
     container_name: immich_redis
-    image: docker.io/valkey/valkey:{{ immich_valkey_version }}
+    image: "{{ immich_valkey_image }}"
     healthcheck:
       test: redis-cli ping || exit 1
     restart: always
 
   database:
     container_name: immich_postgres
-    image: {{ immich_postgres_image }}
+    image: "{{ immich_postgres_image }}"
     env_file:
       - db.env
     environment:

@@ -1,6 +1,6 @@
 # Fails, so GitHub emails, when a Renovate PR that should merge on its own has been open
 # more than 5 days (the 3-day release age plus a little). Such a PR is stuck, e.g. on a
-# release age that never passes. PRs that wait for a hand merge are left out.
+# lint that keeps failing. PRs that wait for a hand merge are left out.
 name: renovate-stuck
 on:
   schedule:

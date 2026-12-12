@@ -248,21 +248,23 @@ It must list exactly `/pool/ansible`, `/vms/903`, `/storage/local-zfs`, `/storag
 
 ### GitHub: Renovate
 
-Install the Renovate app on the repo. It opens a dependency dashboard issue and one PR per bump. An update only merges once the release is 3 days old (`minimumReleaseAge`), except Postgres, which Docker Hub gives no release date, and Claude Code, which has no wait.
+Install the Renovate app on the repo. It opens a dependency dashboard issue and one PR per bump. An update only merges once the release is 3 days old (`minimumReleaseAge`), except Claude Code, which has no wait. One with no release date (Postgres: Docker Hub gives none past 1000 tags) doesn't wait, so it can't sit under "Pending Status Checks" for good. Security fixes Renovate knows of open at once, outside the schedule below: GitHub's advisories cover the Python and npm pins, not the Docker images.
 
-Renovate merges minor, patch and digest updates itself once `lint` passes. It waits for that by its own runs, so a merge can take a few hours. Anything in `.github/workflows/` merges on its own too, majors included: it only affects CI, and it merges only when the required `lint` check passes. These still wait for you:
+Renovate merges minor, patch and digest updates itself once `lint` passes. It waits for that by its own runs, so a merge can take a few hours. Anything in `.github/workflows/` merges on its own too, majors included: it only affects CI, and it merges only when the required `lint` check passes. These still wait for you. Renovate opens them on Saturdays before 06:00, so they're in Sunday's weekly list and a Saturday merge deploys on Sunday night:
 
-1. Majors of the apps and their parts. A Postgres major waits for approval on the dependency dashboard first.
-1. Immich: server, machine learning and Valkey come as one PR. Its Postgres image isn't tracked; update it from the matching upstream Compose file.
+1. Majors, outside CI: the apps and their parts, Immich's included (read its release notes), and the controller's tooling. A Postgres major waits for approval on the dependency dashboard first, and opens when you approve it.
+1. ansible-core's minors, its feature releases, which drop deprecated features. It takes effect at `sync`, so follow one with `run check`.
 1. yt-dlp for drtv-dl: rebase its DRTV patches first (`roles/drtv_dl/README.md`).
-1. Minors and majors in the root `requirements.txt` and `requirements-uv.txt`, and majors in `requirements.yml` (patches, and the collections' minors, merge on their own). They take effect at `sync`, so follow one with `run check`.
 
-Two dependencies follow upstream instead of their own releases:
+uv, pinned for the controller and for `code`, comes as one PR and merges on its own like the rest; a uv that breaks `sync` fails the whole night, not one guest.
 
+Three dependencies follow upstream instead of their own releases:
+
+1. Immich's Valkey and database images aren't pinned: the role takes them, digests included, from the release's `docker-compose.yml` (`roles/immich/README.md`).
 1. Zigbee2MQTT's pnpm has no pin: the role installs the version the tag's `package.json` names in `packageManager`.
 1. Gotenberg is held below 9 (`allowedVersions`) to match the Gotenberg major in Paperless's upstream Compose file. Raise the limit when Paperless moves.
 
-A merge deploys at 04:30 (see "Nightly deploy"). For one that needs a procedure first (a Postgres major, an Immich release that changes Compose or the database), `run hold <host>` before merging.
+A merge deploys at 04:30 (see "Nightly deploy"). For one that needs a procedure first (a Postgres major, an Immich major that changes Compose or the database), `run hold <host>` before merging.
 
 ### GitHub: CI and the ruleset on `main`
 
