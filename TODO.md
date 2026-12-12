@@ -17,12 +17,12 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 1. Renovate release dates (PR #68): the next Loki or Grafana release should get a PR
    about 3 days later. An image that never gets a PR (Docker Hub, over 1000 tags) stays
    under "Pending Status Checks" without `renovate-stuck` noticing.
-1. The resize of 2026-12-09 (PR #153): around 2026-12-23, rerun the per-guest memory and
-   CPU usage from Proxmox's RRD data on pve (`pvesh get /nodes/pve/<qemu|lxc>/<vmid>/rrddata
---timeframe month --cf MAX`, `mem`/`maxmem` and `cpu`·`maxcpu`). Nextcloud should stay well
-   under 6 GB (check `free -m` there: VM numbers count page cache), and nothing should
-   sit at its new limit: adguard 1 GB, smokeping 512 MB, changedetection and
-   grafana-loki 2 cores. The host had 13 GB available before (62 GB, about 60 GB
+1. The resize of 2026-12-09 (PR #153): around 2026-12-23, check the per-guest memory and
+   CPU usage on the Proxmox dashboard (its data starts 2026-12-12), or from Proxmox's RRD
+   data on pve (`pvesh get /nodes/pve/<qemu|lxc>/<vmid>/rrddata --timeframe month --cf MAX`,
+   `mem`/`maxmem` and `cpu`·`maxcpu`). Nextcloud should stay well under 6 GB (check
+   `free -m` there: VM numbers count page cache), and nothing should sit at its new
+   limit: adguard 1 GB, smokeping 512 MB, changedetection and grafana-loki 2 cores. The host had 13 GB available before (62 GB, about 60 GB
    allocated to VMs).
 
 ## Security review (2026-12-10)
@@ -76,23 +76,9 @@ its `docs/yubikey-plan.md`. Two phases change this repo:
 
 ## Planned
 
-1. More in Prometheus. It runs on grafana-loki next to Grafana and scrapes node_exporter
-   on every guest and Loki's `/metrics`, for the Hosts dashboard (`roles/grafana`,
-   `roles/node_exporter`). Provision each new dashboard from the repo, like `hosts.json`.
-   Graphs only: alerts stay in Gatus and Pushover. Still to add, most useful first:
-   1. pve: the exporter, its scrape job and the Proxmox dashboard are in the repo, off
-      until the monitoring token is made and vaulted (README, "Proxmox host: monitoring
-      token for Prometheus"). ZFS pool health, SMART and temperatures still need an
-      exporter on pve itself.
-   1. PBS: datastore fill and each guest's last backup age. There's no off-site copy.
-   1. Holocron (Unraid): array fill and disk health, through its node_exporter plugin.
-      The NFS shares and the B2 copies depend on it. node_exporter on the guests skips NFS.
-   1. CPU and RAM per container (cAdvisor), in place of the manual RRD check after
-      a resize.
-   1. Caddy's built-in metrics: requests, 5xx errors and latency per site (only from 118).
-   1. AdGuard: queries, block rate, upstream errors and latency.
-
-   Skipped for now: UniFi (unpoller), database internals, Home Assistant.
+1. Holocron (Unraid): check that its own notifications (SMART warnings, a disk leaving
+   the array, parity errors) reach Pushover. Set in Unraid's settings, not here. Its fill
+   is already in `run verify`, through every guest's NFS shares.
 
 ## Revisit later: post-quantum (checked 2026-12-07)
 
@@ -117,6 +103,12 @@ Vault is AES-256, which quantum doesn't meaningfully weaken.
 ## Decided, don't re-suggest
 
 - No outside dead-man alert for the Proxmox host: the user notices an outage.
+- Metrics stop at node_exporter on the guests and pve-exporter (the Hosts and Proxmox
+  dashboards, 2026-12-12). No cAdvisor, Caddy, AdGuard, PBS or Holocron exporters, and no
+  exporter on pve itself: services are sized per guest from those two dashboards,
+  AdGuard's UI has its own stats, and failures already alert (Gatus, `run verify`, PBS's
+  and pve's own Pushover notices, ZFS and SMART included). Also skipped: UniFi
+  (unpoller), database internals, Home Assistant.
 - No auto rollback (CI/CD phase 3) and no second DNS resolver (dropped 2026-12-09); the
   user starts either if it's ever needed. Plans and research stay in the notes archive.
 - PBS has no off-site copy, by choice. A guest's own export job lives in its role here (`paperless`); Duplicacy sends the export shares to B2 (`homelab` repo).
