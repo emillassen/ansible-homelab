@@ -1,19 +1,26 @@
 # Managed by Ansible (roles/github_runner).
 [Unit]
-Description=GitHub Actions runner for {{ github_runner_repo }}
+Description=GitHub Actions runner {{ github_runner.name }} for {{ github_runner_repo }}
+{% if github_runner.docker %}
 After=network-online.target docker.service
 Wants=network-online.target
 Requires=docker.service
+{% else %}
+After=network-online.target
+Wants=network-online.target
+{% endif %}
 
 [Service]
-User={{ github_runner_user }}
-WorkingDirectory={{ github_runner_dir }}
+User={{ github_runner.user }}
+WorkingDirectory={{ github_runner.dir }}
 # run.sh, not bin/Runner.Listener: it restarts the listener after a self-update.
-ExecStart={{ github_runner_dir }}/run.sh
+ExecStart={{ github_runner.dir }}/run.sh
 # Jobs see these. ANDROID_HOME is where the setup action finds sdkmanager.
-Environment=ANDROID_HOME={{ github_runner_android_home }}
+Environment=ANDROID_HOME={{ github_runner.android_home }}
+{% if github_runner.docker %}
 Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/bin/github-runner-cleanup.sh
 Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=/usr/local/bin/github-runner-cleanup.sh
+{% endif %}
 # Every process in the unit gets the stop signal, the listener under run.sh included.
 # KillMode=process signalled run.sh alone: a restart left the old listener serving jobs
 # with the old environment, beside the new one. A running job is cut off and fails.

@@ -6,10 +6,14 @@
     state: restarted
   when: ansible_facts.getent_group.docker is not none or not ansible_check_mode
 
-# A running job is cut off and fails; re-run it from GitHub.
+# Every runner on the host, whichever one changed. A running job is cut off and fails;
+# re-run it from GitHub.
 - name: Restart the runner
   ansible.builtin.systemd_service:
-    name: github-runner
+    name: "{{ item.unit }}"
     state: restarted
     daemon_reload: true
+  loop: "{{ github_runners }}"
+  loop_control:
+    label: "{{ item.unit }}"
   when: not ansible_check_mode

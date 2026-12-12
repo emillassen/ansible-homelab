@@ -15,11 +15,21 @@
       - zip
     state: present
 
-- name: Create the runner user
+# Exactly one runner may have Docker: its cleanup removes every container on the host.
+- name: Check the runners
+  ansible.builtin.assert:
+    that: (github_runners | selectattr('docker') | list | length) <= 1
+    fail_msg: More than one runner in github_runners has docker true; the job cleanup would remove the other's containers.
+    quiet: true
+
+- name: Create the runner users
   ansible.builtin.user:
-    name: "{{ github_runner_user }}"
+    name: "{{ item.user }}"
     shell: /bin/bash
     create_home: true
+  loop: "{{ github_runners }}"
+  loop_control:
+    label: "{{ item.user }}"
 
 - name: Install Docker
   ansible.builtin.include_tasks: docker.yml
@@ -35,9 +45,32 @@
 
 - name: Install the Android command-line tools
   ansible.builtin.include_tasks: android.yml
+  loop: "{{ github_runners }}"
+  loop_control:
+    loop_var: github_runner
+    label: "{{ github_runner.name }}"
 
-- name: Install and register the runner
+# The runner runs a hook only if its name ends in .sh, .ps1 or .js.
+- name: Install the job cleanup
+  ansible.builtin.copy:
+    src: github-runner-cleanup.sh
+    dest: /usr/local/bin/github-runner-cleanup.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+# Its first name, which the runner refused: every job failed at "Set up runner".
+- name: Remove the cleanup's old name
+  ansible.builtin.file:
+    path: /usr/local/bin/github-runner-cleanup
+    state: absent
+
+- name: Install and register the runners
   ansible.builtin.include_tasks: runner.yml
+  loop: "{{ github_runners }}"
+  loop_control:
+    loop_var: github_runner
+    label: "{{ github_runner.name }}"
 
 - name: Find the downloads in the cache
   ansible.builtin.find:
