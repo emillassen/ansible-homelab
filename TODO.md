@@ -24,10 +24,11 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
    sit at its new limit: adguard 1 GB, smokeping 512 MB, changedetection and
    grafana-loki 2 cores. The host had 13 GB available before (62 GB, about 60 GB
    allocated to VMs).
-1. `gh` on `code` lost sift's Actions and checks at 20:46 on 2026-12-11, when something
-   rewrote `~/.config/gh/hosts.yml`: every call answers "Resource not accessible by personal
-   access token", while PRs and merges still work. Find what wrote it, and give the login
-   Actions and Checks read on sift again (`roles/claude_code/README.md`, `gh auth login`).
+1. `gh` on `code` lost sift's Actions and checks at 20:46 on 2026-12-11, when the classic
+   token was replaced with a fine-grained one (the homelab security review; classic revoked):
+   Actions and checks answer "Resource not accessible by personal access token", while PRs and
+   merges still work. Give the token Actions read on sift (`roles/claude_code/README.md`), then
+   check that `gh api repos/emillassen/sift/commits/main/check-runs` answers too.
 
 ## Security review (2026-12-10)
 
@@ -55,7 +56,8 @@ hit the ChatGPT limit. In order:
    - sandbox `wg-dashboard.service`;
    - build WGDashboard with `npm ci --ignore-scripts`;
    - `nosuid,nodev` on the NFS mounts;
-   - assert `controller_ssh_key` and `emil_ssh_key` are non-empty in `base/tasks/ssh.yml`;
+   - assert `controller_ssh_key` and `emil_ssh_key` are non-empty in `base/tasks/ssh.yml`
+     (with YubiKey phase 3a below, which makes `emil_ssh_key` a list);
    - make `data_copy`'s path guard require two components and run it before the stop;
    - `pinDigests` for Docker images and the Loki plugin;
    - send Gatus pushes over HTTPS through Caddy.
@@ -65,6 +67,17 @@ hit the ChatGPT limit. In order:
    - Should Claude Code keep skipping the 3-day `minimumReleaseAge`? It runs with sudo,
      the agent key and `gh` on `code`.
    - Does Duplicacy encrypt the Paperless export on B2?
+
+## YubiKey SSH keys (nix-conf)
+
+nix-conf's `TODO.md` plans the move to FIDO2 SSH keys on two YubiKeys; the detail is in
+its `docs/yubikey-plan.md`. Two phases change this repo:
+
+1. 3a: add both `ed25519-sk` keys next to `emil_ssh_key`
+   (`inventory/group_vars/all/main.yml`). `base` and the controller's `authorized_keys.j2`
+   take a single key today, so they need a list. Apply every guest before 3b.
+1. 3b: drop the old `emil_ssh_key` and apply every guest, after a fresh login through an
+   sk key has been tested.
 
 ## Revisit later: post-quantum (checked 2026-12-07)
 
