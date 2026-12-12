@@ -6,5 +6,8 @@ grafana_version: "13.4.0"
 grafana_project: /home/emil/grafana
 # The container runs as emil (uid 1000), who owns data/.
 grafana_uid: "1000"
+# Provisioned from files/dashboards/, folder Homelab, read-only in the UI.
+grafana_dashboards:
+  - container-logs.json
 # Grafana stays stopped until `run migrate` has copied data/ (grafana.db, plugins).
 grafana_marker: "{{ grafana_project }}/data/.migrated"

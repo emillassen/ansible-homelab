@@ -7,6 +7,39 @@
     group: emil
     mode: "0755"
 
+# Outside data/: `run migrate` replaces data/, and these come from the repo.
+- name: Create the provisioning and dashboard directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: emil
+    group: emil
+    mode: "0755"
+  loop:
+    - "{{ grafana_project }}/provisioning"
+    - "{{ grafana_project }}/provisioning/dashboards"
+    - "{{ grafana_project }}/dashboards"
+
+# Grafana reads providers only at start.
+- name: Write the dashboard provider
+  ansible.builtin.copy:
+    src: provisioning/dashboards/homelab.yml
+    dest: "{{ grafana_project }}/provisioning/dashboards/homelab.yml"
+    owner: emil
+    group: emil
+    mode: "0644"
+  notify: Restart grafana
+
+# Picked up within updateIntervalSeconds, no restart.
+- name: Write the dashboards
+  ansible.builtin.copy:
+    src: "dashboards/{{ item }}"
+    dest: "{{ grafana_project }}/dashboards/{{ item }}"
+    owner: emil
+    group: emil
+    mode: "0644"
+  loop: "{{ grafana_dashboards }}"
+
 - name: Write the compose file
   ansible.builtin.template:
     src: docker-compose.yml.j2
