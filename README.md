@@ -257,6 +257,7 @@ A merge deploys at 04:30 (see "Nightly deploy"). For one that needs a procedure 
 1. `ansible-playbook --syntax-check` on every playbook, without the vault password
 1. `ansible-lint`, with existing findings in `.ansible-lint-ignore`. Fix one and delete its line. Don't add new lines.
 1. `shellcheck` on every tracked shell script
+1. `prettier --check` on every tracked Markdown file, with Prettier's defaults
 1. `renovate-config-validator --strict`
 
 The ruleset on `main` requires a PR and a passing `lint` check, with no approvals required and no bypass. Every change, yours too, goes through a PR:
@@ -685,26 +686,9 @@ TOTP, not a YubiKey: WebAuthn is bound to one address, and the UI is reached as 
 
 NB. The key is on a hardware token. Without it, use `217`'s console in Proxmox.
 
-### 13. Proxmox host and PBS: Pushover alerts
+### 13. PBS: Pushover alerts
 
-The Proxmox host mails the same way as PBS (step 10): under Datacenter → Notifications, `mail-to-root` and `default-matcher` disabled, an SMTP target `fastmail` from `pve@<your domain>` with recipient `root@pam`, a matcher `fastmail-matcher` set to "Always match" with target `fastmail`, and an address on `root@pam` under Datacenter → Permissions → Users.
-
-Warnings and errors (degraded ZFS pool, SMART errors, failed backup, verify or GC) also go to Pushover, on top of mail. Do the same in both web UIs: on the Proxmox host under Datacenter → Notifications, on PBS under Configuration → Notifications. The user key and the token of the Pushover app "Proxmox" are on pushover.net.
-
-1. Add → Webhook: name `pushover`, method `POST`, URL `https://api.pushover.net/1/messages.json`, header `Content-Type` = `application/json`, secrets `token` (the app's token) and `user` (the user key). Body:
-
-   ```json
-   {
-     "token": "{{ secrets.token }}",
-     "user": "{{ secrets.user }}",
-     "title": {{ json title }},
-     "message": {{ json message }}
-   }
-   ```
-
-   `json` adds the quotes and escaping, so `title` and `message` have none. Then Test on the target.
-
-1. Matchers → Add: name `pushover-alerts`, target `pushover`, mode "At least one rule does not match", one rule: Match Severity `info`, `notice`. Everything else (`warning`, `error`, `unknown`) reaches Pushover. Leave the mail matchers as they are: Pushover cuts messages at 1024 characters, so the full text, such as a backup log, is in the mail.
+Warnings and errors (failed backup, verify or GC) also go to Pushover, on top of mail. The steps are in the `homelab` repo, `docs/proxmox/proxmox.md`, "Pushover alerts"; on PBS the UI is Configuration → Notifications.
 
 On PBS, the datastore's notification mode (Datastore → `homelab` → Options) stays on the global notification settings, so its jobs go through these matchers.
 
@@ -721,7 +705,7 @@ The backups are still on Holocron. Rebuild in this order:
    ```
 
 1. Step 7 in full: the jobs, the user and a **new** token (the old secret went with the old PBS). Save the new secret and fingerprint.
-1. Steps 8, 10 and 12: storage, backup job, mail, update notices and Pushover alerts.
+1. Steps 8, 10, 12 and 13: storage, backup job, mail, update notices and Pushover alerts. The host's own mail and Pushover alerts are in the `homelab` repo, `docs/proxmox/proxmox.md`.
 1. On the Proxmox host, list the backups and restore `113` first, with its own ID. `113` is not in the `ansible` pool:
 
    ```sh
@@ -764,7 +748,7 @@ The backups are still on Holocron. Rebuild in this order:
 1. A merged Renovate PR goes live at the next 04:30 deploy, breaking changes included. Minor, patch and digest updates merge without review; `lint` checks syntax and style, not whether the new version works.
 1. A nightly deploy that breaks a guest is held and alerted, not rolled back; the guest stays broken until you fix it. The report shows which commits it broke on, not why.
 1. OS updates have no automatic rollback. Last night's 23:30 backup, taken before the 01:00 updates, is the rollback; restore it by hand.
-1. Gatus runs on the Proxmox host, so a host outage is caught only by the host's healthchecks.io ping (homelab `docs/proxmox/proxmox.md`, Down alert). It alerts by email after 15 minutes, and a WAN outage looks the same.
+1. Gatus runs on the same Proxmox host it watches, so a host outage is caught only by the host's healthchecks.io ping (homelab `docs/proxmox/proxmox.md`, Down alert). It alerts by email after 15 minutes, and a WAN outage looks the same.
 1. Gatus (`124`) is the one guest allowed past the LAN's DNS block, to `9.9.9.9`, so its alerts still go out when AdGuard is down.
 1. Third-party apt repos (Docker, Jellyfin, Mosquitto) can ship a major through unattended-upgrades, outside Renovate.
 1. Backups are on Holocron, in the same house, with no off-site copy. PBS doesn't encrypt them; Holocron's disk encryption covers stolen or discarded disks, not access to the running Holocron or the share.

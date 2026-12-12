@@ -4,9 +4,9 @@ Default-deny UFW on every guest. SSH is open only from `ufw_ssh_sources`, servic
 
 ```yaml
 ufw_allow:
-  - port: "53"          # anyone
+  - port: "53" # anyone
     proto: udp
-  - port: "3000"        # only these sources
+  - port: "3000" # only these sources
     proto: tcp
     from: "{{ web_client_sources }}"
 ```

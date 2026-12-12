@@ -20,6 +20,8 @@ jobs:
       ANSIBLE_LINT_VERSION: 26.11.1
       # renovate: datasource=npm depName=renovate
       RENOVATE_VERSION: 45.17.1
+      # renovate: datasource=npm depName=prettier
+      PRETTIER_VERSION: 3.10.2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -46,5 +48,7 @@ jobs:
         run: |
           git ls-files -z | xargs -0 grep -lZ -m1 '^#!.*\(ba\)\?sh' -- 2>/dev/null \
             | xargs -0 shellcheck
+      - name: Prettier
+        run: git ls-files -z '*.md' | xargs -0 npx --yes "prettier@$PRETTIER_VERSION" --check --no-config --no-editorconfig --
       - name: Renovate config
         run: npx --yes --package "renovate@$RENOVATE_VERSION" -- renovate-config-validator --strict

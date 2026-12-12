@@ -6,12 +6,12 @@ What Ansible can't do here is in the bootstrap section of the [project README](.
 
 ## Who can run what
 
-| Key                      | Login on `113` | Allowed                                                                          |
-| ------------------------ | -------------- | -------------------------------------------------------------------------------- |
-| yours                    | `root`         | anything                                                                         |
-| yours                    | `ansible`      | `sync`, `run check`, `run apply`, `run verify`, `run provision`, `run migrate`, `run nightly`, `run hold`, `run release`, `run held`, `run weekly` |
+| Key                      | Login on `113` | Allowed                                                                                                                                                   |
+| ------------------------ | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| yours                    | `root`         | anything                                                                                                                                                  |
+| yours                    | `ansible`      | `sync`, `run check`, `run apply`, `run verify`, `run provision`, `run migrate`, `run nightly`, `run hold`, `run release`, `run held`, `run weekly`        |
 | `code-ansible`           | `ansible`      | `sync`, `run check`, `run apply`, `run verify`, `run held`, `run weekly`, `run nightly --dry-run`, from `code` (`.225`) only, when `agent_ssh_key` is set |
-| the controller's own key | `root`         | anything (the controller manages itself)                                         |
+| the controller's own key | `root`         | anything (the controller manages itself)                                                                                                                  |
 
 Every call through `agent-shell` is logged to the journal with the tag `agent-shell`:
 

@@ -7,6 +7,7 @@ Rules for any coding agent in this repo (Claude Code, Codex, others). `CLAUDE.md
 - `run apply`, `run weekly` (it pushes to Gatus) and merging a PR need the user's go-ahead for that exact step or PR. "Do everything" is not a go-ahead to merge. `sync`, `run check`, `run verify`, `run held` and `run nightly --dry-run` are fine without asking.
 - `provision`, `migrate`, `hold`, `release` and `nightly` (except `--dry-run`) are the user's only; the agent key on `code` can't run them.
 - Never push to `main`: open a PR, and `lint` must pass. Once the user approves the merge: `gh pr merge --squash --delete-branch --auto`, never `--admin`.
+- Markdown is formatted with Prettier's defaults (no config committed); `lint` checks it. Run `npx --yes prettier --write <file>` before opening a PR.
 - UniFi is read-only for agents. DHCP reservations are the user's to make; don't change the MCP's policy to allow writes.
 - Vault edits wait for the user's YubiKey at home. Never suggest typing the vault password on the work laptop.
 
@@ -21,7 +22,7 @@ The user runs several sessions in parallel. Before adding a project, folder or s
 - The nightly deploy skips the controller (113), so a change to `scripts/` or `roles/base` shows as `changed` on 113 in `run check` until `run apply --limit ansible-controller` (ask first).
 - `code` can't SSH to the guests (UFW allows only the controller and the laptops). Root on 113 is via the Proxmox web UI shell, then `pct enter 113`.
 - The work laptop's key runs only the controller's verbs, through WireGuard, and logs in to no guest (README, "Work access").
-- From the laptop at home, a burst of SSH logins to the controller trips UniFi IPS and SSH times out. Offer to run the step from `code` instead.
+- From the laptop at home, a burst of SSH logins to the controller trips UniFi IPS ("Scanning Activity") and SSH times out, while ping still answers. Offer to run the step from `code` instead, or wait it out. IPS has no suppression, by choice.
 
 ## New Remote Control project on `code`
 

@@ -25,13 +25,13 @@ Each mirror stores the token it was created with. After rotating it, put the new
 
 Five vault values (`.venv/bin/ansible-vault edit inventory/group_vars/all/vault.yml`):
 
-| Variable | Value |
-|---|---|
-| `vault_forgejo_admin_password` | `openssl rand -base64 32 \| tr -d '/+=' \| cut -c1-32` |
-| `vault_forgejo_secret_key` | the same |
-| `vault_forgejo_internal_token` | `openssl rand -base64 48 \| tr -d '/+=' \| cut -c1-64` |
-| `vault_forgejo_jwt_secret` | `openssl rand -base64 32 \| tr '+/' '-_' \| tr -d '='` (32 bytes, base64url: Forgejo rejects anything else) |
-| `vault_forgejo_github_token` | the token above |
+| Variable                       | Value                                                                                                       |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `vault_forgejo_admin_password` | `openssl rand -base64 32 \| tr -d '/+=' \| cut -c1-32`                                                      |
+| `vault_forgejo_secret_key`     | the same                                                                                                    |
+| `vault_forgejo_internal_token` | `openssl rand -base64 48 \| tr -d '/+=' \| cut -c1-64`                                                      |
+| `vault_forgejo_jwt_secret`     | `openssl rand -base64 32 \| tr '+/' '-_' \| tr -d '='` (32 bytes, base64url: Forgejo rejects anything else) |
+| `vault_forgejo_github_token`   | the token above                                                                                             |
 
 Changing `vault_forgejo_secret_key` later makes the stored mirror tokens unreadable; set every mirror's token again after it, as when rotating the token (above).
 
