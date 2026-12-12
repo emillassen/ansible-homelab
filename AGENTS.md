@@ -20,6 +20,7 @@ The user runs several sessions in parallel. Before adding a project, folder or s
 - `ssh ansible-controller <verb>` (README, top).
 - "busy: another sync or run holds the lock" between 04:30 and about 05:00 is the nightly deploy. Retry after it ends.
 - The nightly deploy skips the controller (113), so a change to `scripts/` or `roles/base` shows as `changed` on 113 in `run check` until `run apply --limit ansible-controller` (ask first).
+- Don't `run apply` on `code` from a session on `code`: a Claude Code or Codex update in the `claude_code` role restarts Remote Control, which ends every session there and can cut the apply off halfway. For a full apply use `--limit 'all:!code'`, and leave `code` to the user's laptop or the nightly deploy.
 - `code` can't SSH to the guests (UFW allows only the controller and the laptops). Root on 113 is via the Proxmox web UI shell, then `pct enter 113`.
 - The work laptop's key runs only the controller's verbs, through WireGuard, and logs in to no guest (README, "Work access").
 - From the laptop at home, a burst of SSH logins to the controller trips UniFi IPS ("Scanning Activity") and SSH times out, while ping still answers. Offer to run the step from `code` instead, or wait it out. IPS has no suppression, by choice.
