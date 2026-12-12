@@ -22,15 +22,18 @@ claude_code_repos:
   nix-conf: https://github.com/emillassen/nix-conf.git
   sift: https://github.com/emillassen/sift.git
   Garmin: https://github.com/emillassen/Garmin.git
-# Merged into ~/.claude/settings.json; the file's other keys are left alone. opusplan
-# plans on Opus and executes on Sonnet; modelSettings sets each one's effort.
+# Merged into ~/.claude/settings.json; the file's other keys are left alone. Sessions
+# start on Opus in auto mode; modelSettings sets each model's effort (Sonnet's is for
+# subagents and /model).
 claude_code_settings:
-  model: opusplan
+  model: claude-opus-5-5
   modelSettings:
     claude-opus-5-5:
-      effortLevel: high
+      effortLevel: medium
     claude-sonnet-5-5:
       effortLevel: medium
+  permissions:
+    defaultMode: auto
 # Codex: the base model, and one ~/.codex/<name>.config.toml per profile (codex -p <name>).
 claude_code_codex_model: gpt-6.2-sol
 claude_code_codex_effort: medium
