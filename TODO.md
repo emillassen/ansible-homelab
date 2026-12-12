@@ -74,6 +74,15 @@ its `docs/yubikey-plan.md`. Two phases change this repo:
 1. 3b: drop the old `emil_ssh_key` and apply every guest, after a fresh login through an
    sk key has been tested.
 
+## Planned
+
+1. Host metrics in Grafana (CPU, RAM, disk, network per guest), next to the Container
+   logs dashboard (`roles/grafana`). Prometheus on grafana-loki, and either
+   `node_exporter` on every guest (a port in `base`/UFW from 118 only) or one
+   `prometheus-pve-exporter` reading pve's API (no change on the guests, but no
+   in-guest view: VM memory counts page cache). Provision the dashboard from the repo
+   like `container-logs.json`.
+
 ## Revisit later: post-quantum (checked 2026-12-07)
 
 Already post-quantum, from OS and Go defaults, not this repo's config: SSH between
