@@ -18,7 +18,10 @@
   loop:
     - "{{ grafana_project }}/provisioning"
     - "{{ grafana_project }}/provisioning/dashboards"
+    - "{{ grafana_project }}/provisioning/datasources"
     - "{{ grafana_project }}/dashboards"
+    - "{{ grafana_project }}/prometheus"
+    - "{{ grafana_project }}/prometheus/data"
 
 # Grafana reads providers only at start.
 - name: Write the dashboard provider
@@ -29,6 +32,25 @@
     group: emil
     mode: "0644"
   notify: Restart grafana
+
+# Grafana reads data sources only at start.
+- name: Write the Prometheus data source
+  ansible.builtin.copy:
+    src: provisioning/datasources/prometheus.yml
+    dest: "{{ grafana_project }}/provisioning/datasources/prometheus.yml"
+    owner: emil
+    group: emil
+    mode: "0644"
+  notify: Restart grafana
+
+- name: Write the Prometheus config
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: "{{ grafana_project }}/prometheus/prometheus.yml"
+    owner: emil
+    group: emil
+    mode: "0644"
+  notify: Restart prometheus
 
 # Picked up within updateIntervalSeconds, no restart.
 - name: Write the dashboards

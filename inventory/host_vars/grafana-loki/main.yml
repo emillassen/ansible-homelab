@@ -13,6 +13,13 @@ net_production: true
 ansible_host: 192.168.1.118
 # Logs locally (json-file), so Loki never logs to itself through Caddy.
 docker_loki_default: false
+# Grafana and Prometheus's compose network (roles/grafana). Prometheus reaches this VM's
+# own node_exporter from it: traffic to the host's own address isn't masqueraded.
+prometheus_subnet: 172.30.118.0/24
+ufw_allow:
+  - port: "{{ node_exporter_port }}"
+    proto: tcp
+    from: "{{ prometheus_subnet }}"
 # Published ports: Loki and Grafana only from Caddy, each Alloy syslog port only from its sender.
 docker_user_filter:
   - {port: 3100, allow: 192.168.1.88}

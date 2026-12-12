@@ -7,7 +7,34 @@ services:
     volumes:
       - ./data:/var/lib/grafana
       - ./provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./provisioning/datasources:/etc/grafana/provisioning/datasources:ro
       - ./dashboards:/etc/grafana/dashboards:ro
     ports:
       - "0.0.0.0:3000:3000"
     user: "{{ grafana_uid }}"
+    networks:
+      - metrics
+
+  # No published port: only Grafana reads it, as http://prometheus:9090.
+  prometheus:
+    container_name: prometheus
+    image: prom/prometheus:{{ grafana_prometheus_version }}
+    restart: unless-stopped
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/data:/prometheus
+    user: "{{ grafana_uid }}"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time={{ grafana_prometheus_retention_time }}
+      - --storage.tsdb.retention.size={{ grafana_prometheus_retention_size }}
+    networks:
+      - metrics
+
+# A fixed subnet, so UFW can let Prometheus reach this VM's own node_exporter.
+networks:
+  metrics:
+    ipam:
+      config:
+        - subnet: {{ prometheus_subnet }}

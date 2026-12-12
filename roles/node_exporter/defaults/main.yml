@@ -1,0 +1,16 @@
+---
+# Debian's filesystem types to skip, plus NFS (a stat on a hard mount blocks while
+# Holocron is down, and a scrape every 30 s would keep the automounts from idling out),
+# tmpfs (/tmp on Debian 13) and lxcfs.
+node_exporter_fs_types_exclude: >-
+  ^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs|nfs|nfs4|tmpfs|fuse.lxcfs)$
+# Docker's bridges and veths: one series set per container, and the host's own link
+# carries the same traffic.
+node_exporter_netdev_exclude: ^(veth|br-|docker)
+# IPv4 only, like the published Docker ports. Debian turns the systemd collector on; it
+# needs dbus (not installed) and `run verify` already lists failed units.
+node_exporter_args: >-
+  --web.listen-address=0.0.0.0:{{ node_exporter_port }}
+  --no-collector.systemd
+  --collector.filesystem.fs-types-exclude={{ node_exporter_fs_types_exclude }}
+  --collector.netdev.device-exclude={{ node_exporter_netdev_exclude }}

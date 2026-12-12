@@ -9,5 +9,12 @@ grafana_uid: "1000"
 # Provisioned from files/dashboards/, folder Homelab, read-only in the UI.
 grafana_dashboards:
   - container-logs.json
+  - hosts.json
 # Grafana stays stopped until `run migrate` has copied data/ (grafana.db, plugins).
 grafana_marker: "{{ grafana_project }}/data/.migrated"
+# Prometheus, in the same compose project: Grafana is its only client.
+# renovate: datasource=docker depName=prom/prometheus
+grafana_prometheus_version: "v3.16.0"
+# Not copied on a rebuild, like Loki's logs. Whichever limit comes first.
+grafana_prometheus_retention_time: 30d
+grafana_prometheus_retention_size: 3GB

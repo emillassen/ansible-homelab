@@ -1,0 +1,12 @@
+# Managed by Ansible (roles/grafana). Read-only in the UI. Loki's data source is in grafana.db.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    editable: false
+    jsonData:
+      # The scrape interval, so $__rate_interval never drops below two scrapes.
+      timeInterval: 30s

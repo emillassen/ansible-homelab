@@ -7,3 +7,14 @@
   when:
     - not ansible_check_mode
     - grafana_migrated.stat.exists
+
+# Only Prometheus: a new scrape target shouldn't restart Grafana.
+- name: Restart prometheus
+  community.docker.docker_compose_v2:
+    project_src: "{{ grafana_project }}"
+    services:
+      - prometheus
+    state: restarted
+  when:
+    - not ansible_check_mode
+    - grafana_migrated.stat.exists

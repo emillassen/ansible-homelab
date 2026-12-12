@@ -17,7 +17,8 @@
 # container still starting is not ready yet. Without it every check runs once.
 # Every guest also gets: no failed units, local disks under verify_disk_max_pct, NFS
 # shares (Holocron) under verify_nfs_max_pct and readable, no
-# reboot pending for over a day, no service left on replaced libraries (needrestart), and (Docker hosts) every container running and not unhealthy,
+# reboot pending for over a day, no service left on replaced libraries (needrestart),
+# node_exporter answering on 127.0.0.1, and (Docker hosts) every container running and not unhealthy,
 # every published port in docker_user_filter or docker_published_open, and DOCKER-USER
 # holding exactly those rules, entered first from FORWARD.
 - name: Verify
@@ -115,7 +116,8 @@
         follow_redirects: none
         validate_certs: false
         timeout: 10
-      loop: "{{ verify_http | default([]) }}"
+      # Every guest also serves node_exporter (roles/node_exporter).
+      loop: "{{ (verify_http | default([])) + [{'url': 'http://127.0.0.1:' ~ node_exporter_port ~ '/metrics'}] }}"
       loop_control:
         label: "{{ item.url }}"
       register: verify_http_result

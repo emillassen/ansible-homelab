@@ -1,0 +1,30 @@
+# Managed by Ansible (roles/grafana).
+global:
+  scrape_interval: 30s
+  scrape_timeout: 10s
+
+scrape_configs:
+  # node_exporter on every managed guest (roles/node_exporter), open in UFW only to this VM.
+  # This VM's own is reached from the compose network (prometheus_subnet). ansible_host, not
+  # ip_production: during a rebuild the old guest still holds the production address.
+  - job_name: node
+    static_configs:
+{% for h in groups['managed'] | sort %}
+      - targets: ["{{ hostvars[h].ansible_host }}:{{ node_exporter_port }}"]
+        labels:
+          host: {{ h }}
+{% endfor %}
+
+  # Ingestion and discarded lines. Through Caddy, which takes anything from this VM.
+  - job_name: loki
+    scheme: https
+    static_configs:
+      - targets: ["loki.hjem.sh"]
+        labels:
+          host: grafana-loki
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels:
+          host: grafana-loki

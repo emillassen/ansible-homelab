@@ -34,6 +34,11 @@
   roles:
     - ufw
 
+- name: Host metrics
+  hosts: managed
+  roles:
+    - node_exporter
+
 - name: Docker
   hosts: managed:&docker
   roles:
