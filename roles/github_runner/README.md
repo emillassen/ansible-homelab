@@ -4,10 +4,10 @@ VM `ci` (`219`): self-hosted GitHub Actions runners for `emillassen/sift`, so it
 
 The runners are `github_runners` in host vars, with the repository (`github_runner_repo`): a personal account's runner serves one repository, so a runner for another repository is another host with this role. `ci` has two:
 
-| Runner | Label | Takes | User | Docker |
-|---|---|---|---|---|
-| `ci` (`github-runner.service`, `/opt/actions-runner`) | `sift` | the contract jobs, one at a time | `runner` | yes |
-| `ci-build` (`github-runner-build.service`, `/opt/actions-runner-build`) | `sift-build` | `bar` | `runner-build` | no |
+| Runner                                                                  | Label        | Takes                            | User           | Docker |
+| ----------------------------------------------------------------------- | ------------ | -------------------------------- | -------------- | ------ |
+| `ci` (`github-runner.service`, `/opt/actions-runner`)                   | `sift`       | the contract jobs, one at a time | `runner`       | yes    |
+| `ci-build` (`github-runner-build.service`, `/opt/actions-runner-build`) | `sift-build` | `bar`                            | `runner-build` | no     |
 
 So `bar` runs beside the contract jobs. Each runner has a user, a workspace, a `~/.gradle` and an Android SDK of its own. Both at once peak at about 10 of `ci`'s 12 GB.
 

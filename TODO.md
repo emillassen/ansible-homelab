@@ -1,6 +1,6 @@
 # Homelab: what's open
 
-The rebuild is done (2026-11-26): all 21 guests built by Ansible, backed up to PBS at
+The rebuild is done (2026-11-26): every guest built by Ansible, backed up to PBS at
 23:30, deployed nightly at 04:30. How it all works is in the repo README. History, plans
 and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the laptop, not in the repo (the full old todo: `todo-2026-11-30-full.md`).
 
@@ -19,7 +19,7 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
    under "Pending Status Checks" without `renovate-stuck` noticing.
 1. The resize of 2026-12-09 (PR #153): around 2026-12-23, rerun the per-guest memory and
    CPU usage from Proxmox's RRD data on pve (`pvesh get /nodes/pve/<qemu|lxc>/<vmid>/rrddata
-   --timeframe month --cf MAX`, `mem`/`maxmem` and `cpu`·`maxcpu`). Nextcloud should stay well
+--timeframe month --cf MAX`, `mem`/`maxmem` and `cpu`·`maxcpu`). Nextcloud should stay well
    under 6 GB (check `free -m` there: VM numbers count page cache), and nothing should
    sit at its new limit: adguard 1 GB, smokeping 512 MB, changedetection and
    grafana-loki 2 cores. The host had 13 GB available before (62 GB, about 60 GB
@@ -85,7 +85,7 @@ Vault is AES-256, which quantum doesn't meaningfully weaken.
    in `roles/base/templates/00-ansible.conf.j2`. Today a client without it falls back
    silently. First check every client (`ssh -v <host> 2>&1 | grep 'kex: algorithm'`),
    phone SSH apps especially.
-1. Off-site backups (`homelab` repo): encrypt with a symmetric key (PBS keyfile, restic
+1. If PBS ever gets an off-site copy: encrypt it with a symmetric key (PBS keyfile, restic
    or borg passphrase), not PBS's RSA master key, which a quantum computer breaks.
 1. Cloudflare to Caddy for `nextcloud.indud.io`: not checked; Caddy offers ML-KEM.
 1. Hosts outside this repo: the Proxmox host, Holocron, the UniFi gateway, Home
@@ -99,7 +99,8 @@ Vault is AES-256, which quantum doesn't meaningfully weaken.
 - No outside dead-man alert for the Proxmox host: the user notices an outage.
 - No auto rollback (CI/CD phase 3) and no second DNS resolver (dropped 2026-12-09); the
   user starts either if it's ever needed. Plans and research stay in the notes archive.
-- Off-site backups are planned in the `homelab` repo; a guest's own export job lives in its role here (`paperless`).
+- PBS has no off-site copy, by choice. A guest's own export job lives in its role here (`paperless`); Duplicacy sends the export shares to B2 (`homelab` repo).
+- The classic PATs for the unsubscribe workflow stay classic, with no expiry. `NOTIFICATIONS_TOKEN` here has `notifications` only. Sift's `sift-unsubscribe` also keeps `repo`: sift is private, and its workflow can't reach the PRs without it. Don't narrow it.
 - Homepage, Zigbee2MQTT, Gatus and MySpeed stay native on their LXCs, not Docker.
 - Gatus, Caddy, Homepage, WireGuard and Zigbee2MQTT build on the guest when a version
   changes (Go, pnpm, npm); their memory is sized for the build, not the service's peak.
@@ -111,17 +112,10 @@ Vault is AES-256, which quantum doesn't meaningfully weaken.
 - DNS forwards upstream over DoH/DoT, privacy first; no recursive resolution, as that
   sends the queries out unencrypted where the ISP can read them.
 - The ESP32-S3-BOX-3 is retired; no panel, Bluetooth proxy or radar reuse.
-- Jellyfin's Christmas library includes drtv-dl's `Jul` (2026-12-03); the old copies of DR's
-  shows are deleted, except two. Jul og grønne skove has both: DR's looks better but
-  is about 9 min shorter per episode. Sebastians Jul keeps only the old 576p copy, as
-  DR's is 480p with a logo; its link is commented out in Jul's list.
 
 ## Lessons
 
 1. `ansible_become: true` is an inventory var on VMs and beats the task keyword
    `become: false`; use task `vars: ansible_become: false` (fetch without slurp).
 1. Windows PowerShell strips inner double quotes on `ssh host '...'`; send scripts as a
-   here-string piped to `bash` with `` -replace "`r", "" ``.
-1. UniFi IPS ("Scanning Activity") drops SSH from `fw13` (Trusted) to the controller after
-   a burst of logins (2026-12-09: ping still answered, SSH timed out). Wait it out or run
-   from `code`, which is on the same network; no suppression, by choice.
+   here-string piped to `bash` with ``-replace "`r", ""``.
