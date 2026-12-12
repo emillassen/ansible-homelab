@@ -15,8 +15,7 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
    the next run, print "its move into the library was cut short" and fetch it again.
    Tested only in nix-conf's suite.
 1. Renovate release dates (PR #68): the next Loki or Grafana release should get a PR
-   about 3 days later. An image that never gets a PR (Docker Hub, over 1000 tags) stays
-   under "Pending Status Checks" without `renovate-stuck` noticing.
+   about 3 days later.
 1. The resize of 2026-12-09 (PR #153): around 2026-12-23, check the per-guest memory and
    CPU usage on the Proxmox dashboard (its data starts 2026-12-12), or from Proxmox's RRD
    data on pve (`pvesh get /nodes/pve/<qemu|lxc>/<vmid>/rrddata --timeframe month --cf MAX`,
