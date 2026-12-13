@@ -23,3 +23,9 @@ verify_units:
   - claude-remote-control@nix-conf
   - claude-remote-control@sift
   - claude-remote-control@Garmin
+
+# ~/.config/homelab/<name> (roles/claude_code). ha-token: a long-lived HA token;
+# grafana-token: the service account `agents`, Viewer role, no expiry.
+claude_code_homelab_tokens:
+  ha-token: "{{ vault_ha_token }}"
+  grafana-token: "{{ vault_grafana_token }}"

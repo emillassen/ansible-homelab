@@ -72,3 +72,7 @@ claude_code_android_packages:
   - platform-tools
   - platforms/android-37.0
   - build-tools/37.0.0
+
+# Tokens the homelab sessions read, one file each in ~/.config/homelab/ (mode 600),
+# written as is with no trailing newline. The values live in the vault (host_vars/code).
+claude_code_homelab_tokens: {}
