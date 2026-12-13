@@ -19,7 +19,7 @@ cd ~/<project> && sudo docker compose restart         # the container may still 
 
 Then `run verify --limit <host>`. Gatus's `Verify` endpoint stays down until the next 07:30 run: only the timer pushes to it.
 
-If it happens again, fix the cause on Holocron rather than repeating this. Two options:
+If it happens again, try a fix on Holocron rather than repeating this. Neither has been tried, and the cause above is a guess, so neither is known to work here:
 
-1. Raise "Tunable (fuse_remember)" under Settings → NFS, which keeps shfs's file handles valid for longer.
+1. Raise "Tunable (fuse_remember)" under Settings → NFS. It is meant to keep shfs's file handles valid for longer.
 1. Export the share from a disk or pool path rather than `/mnt/user`, which skips shfs.
