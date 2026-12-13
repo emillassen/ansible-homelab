@@ -91,8 +91,8 @@
       "schedule": ["at any time"]
     },
     {
-      "description": "Claude Code on code: no release-age wait, so an update deploys at the next 04:30",
-      "matchPackageNames": ["@anthropic-ai/claude-code"],
+      "description": "Claude Code and Codex on code: no release-age wait, so an update opens its PR at once and deploys at the next 04:30",
+      "matchPackageNames": ["@anthropic-ai/claude-code", "@openai/codex"],
       "minimumReleaseAge": null
     },
     {
