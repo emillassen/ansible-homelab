@@ -34,6 +34,9 @@ claude_code_settings:
       effortLevel: medium
   permissions:
     defaultMode: auto
+  # No claude.ai connectors (Gmail, Fastmail, Google, Claude Docs) in sessions here;
+  # they stay on claude.ai. MCPs: TODO.md, "Decided, don't re-suggest".
+  disableClaudeAiConnectors: true
 # Codex: the base model, and one ~/.codex/<name>.config.toml per profile (codex -p <name>).
 claude_code_codex_model: gpt-6.2-sol
 claude_code_codex_effort: medium

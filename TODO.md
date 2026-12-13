@@ -118,8 +118,9 @@ Vault is AES-256, which quantum doesn't meaningfully weaken.
   changes (Go, pnpm, npm); their memory is sized for the build, not the service's peak.
 - Home Assistant OS (VM `200`) stays outside Ansible; PBS is its restore path.
 - No MCP servers for the homelab's services (decided 2026-12-13), Home Assistant and
-  Grafana included. Each costs context in every session, and HA's reaches only entities
-  exposed to Assist and can't be read-only. Agents use the REST APIs: HA with
+  Grafana included, and the claude.ai connectors are off on `code`
+  (`disableClaudeAiConnectors`). Each costs context in every session, and HA's reaches
+  only entities exposed to Assist and can't be read-only. Agents use the REST APIs: HA with
   `~/.config/homelab/ha-token`, Grafana with a Viewer token (open item above).
 - The migration code and the `legacy` groups stay, for rebuilds.
 - Mosquitto keeps its own migration tasks; no move to `data_copy`.
