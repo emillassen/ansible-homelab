@@ -4,6 +4,13 @@ The rebuild is done (2026-11-26): every guest built by Ansible, backed up to PBS
 23:30, deployed nightly at 04:30. How it all works is in the repo README. History, plans
 and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the laptop, not in the repo (the full old todo: `todo-2026-11-30-full.md`).
 
+## To do
+
+1. Grafana: a service account with the Viewer role for agents on `code`, so sessions can
+   query Loki and Prometheus through Grafana's API (`/api/ds/query`) without SSH to the
+   guests. Store its token as `~/.config/homelab/grafana-token` (mode 600), like the HA
+   token, and list it in `roles/claude_code/README.md` with the other hand-made tokens.
+
 ## Untested, watch when it happens
 
 1. drtv-dl's UFW "Deny incoming by default" reported `changed` in the 2026-12-09 apply, so
@@ -110,9 +117,10 @@ Vault is AES-256, which quantum doesn't meaningfully weaken.
 - Gatus, Caddy, Homepage, WireGuard and Zigbee2MQTT build on the guest when a version
   changes (Go, pnpm, npm); their memory is sized for the build, not the service's peak.
 - Home Assistant OS (VM `200`) stays outside Ansible; PBS is its restore path.
-- No Home Assistant MCP server (dropped 2026-12-13). It only reaches entities exposed to
-  Assist, can't be read-only, and costs context in every session; agents use the REST API
-  with `~/.config/homelab/ha-token`.
+- No MCP servers for the homelab's services (decided 2026-12-13), Home Assistant and
+  Grafana included. Each costs context in every session, and HA's reaches only entities
+  exposed to Assist and can't be read-only. Agents use the REST APIs: HA with
+  `~/.config/homelab/ha-token`, Grafana with a Viewer token (open item above).
 - The migration code and the `legacy` groups stay, for rebuilds.
 - Mosquitto keeps its own migration tasks; no move to `data_copy`.
 - drtv-dl (with yt-dlp and its patches) stays in both this repo and nix-conf: they serve
