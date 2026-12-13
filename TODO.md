@@ -6,10 +6,12 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 
 ## To do
 
-1. Grafana: a service account with the Viewer role for agents on `code`, so sessions can
-   query Loki and Prometheus through Grafana's API (`/api/ds/query`) without SSH to the
-   guests. Store its token as `~/.config/homelab/grafana-token` (mode 600), like the HA
-   token, and list it in `roles/claude_code/README.md` with the other hand-made tokens.
+1. Agent tokens on `code` from the vault: the `claude_code` role writes
+   `vault_ha_token` and `vault_grafana_token` to `~/.config/homelab/ha-token` and
+   `grafana-token` (mode 600). The role change is ready on branch `vault-agent-tokens`;
+   it waits for the vault edit at home. The Grafana token belongs to a service account
+   `agents` with the Viewer role and no expiry, for `/api/ds/query` (Loki and
+   Prometheus) without SSH to the guests.
 
 ## Untested, watch when it happens
 
@@ -121,7 +123,8 @@ Vault is AES-256, which quantum doesn't meaningfully weaken.
   Grafana included, and the claude.ai connectors are off on `code`
   (`disableClaudeAiConnectors`). Each costs context in every session, and HA's reaches
   only entities exposed to Assist and can't be read-only. Agents use the REST APIs: HA with
-  `~/.config/homelab/ha-token`, Grafana with a Viewer token (open item above).
+  `~/.config/homelab/ha-token`, Grafana with a Viewer token (open item above), both in
+  `~/.config/homelab/`.
 - The migration code and the `legacy` groups stay, for rebuilds.
 - Mosquitto keeps its own migration tasks; no move to `data_copy`.
 - drtv-dl (with yt-dlp and its patches) stays in both this repo and nix-conf: they serve
