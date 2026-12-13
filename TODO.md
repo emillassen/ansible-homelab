@@ -110,6 +110,9 @@ Vault is AES-256, which quantum doesn't meaningfully weaken.
 - Gatus, Caddy, Homepage, WireGuard and Zigbee2MQTT build on the guest when a version
   changes (Go, pnpm, npm); their memory is sized for the build, not the service's peak.
 - Home Assistant OS (VM `200`) stays outside Ansible; PBS is its restore path.
+- No Home Assistant MCP server (dropped 2026-12-13). It only reaches entities exposed to
+  Assist, can't be read-only, and costs context in every session; agents use the REST API
+  with `~/.config/homelab/ha-token`.
 - The migration code and the `legacy` groups stay, for rebuilds.
 - Mosquitto keeps its own migration tasks; no move to `data_copy`.
 - drtv-dl (with yt-dlp and its patches) stays in both this repo and nix-conf: they serve
