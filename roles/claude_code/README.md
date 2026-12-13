@@ -47,7 +47,9 @@ A new project: add it to `claude_code_projects` and `claude_code_repos`, apply, 
 - For sift: Temurin 17 and 21 in `~/.jdks/<tag>`, with the links `jdk-17` and `jdk-21`, and the Android SDK in `~/Android/Sdk`: the command-line tools once, then the packages in `claude_code_android_packages`. Gradle fetches anything else a build needs. A new JDK tag is unpacked next to the old one and the link moves; delete the old directory by hand.
 - The user skills, linked into `~/.claude/skills` and `~/.agents/skills` by `user-skills/link-skills.sh` in the homelab clone, on every apply.
 
-Still by hand, after the logins above: `codex login --device-auth`, and the tokens the homelab sessions use (a Home Assistant token in `~/.config/homelab/ha-token`, a Proxmox token in the homelab clone's `.claude/settings.local.json`).
+Still by hand, after the logins above: `codex login --device-auth`, and a Proxmox token in the homelab clone's `.claude/settings.local.json`.
+
+The tokens in `~/.config/homelab/` (mode 600) come from the vault through `claude_code_homelab_tokens` in `host_vars/code`: `ha-token` (`vault_ha_token`, a long-lived Home Assistant token) and `grafana-token` (`vault_grafana_token`). The Grafana one belongs to a service account `agents` with the Viewer role and no expiry (Administration, Users and access, Service accounts); sessions query Loki and Prometheus through `https://grafana.hjem.sh/api/ds/query` with it instead of SSH to the guests. A token removed from the dict stays on `code` until you delete the file.
 
 ## Hermes
 

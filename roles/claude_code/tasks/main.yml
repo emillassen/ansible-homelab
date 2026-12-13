@@ -247,6 +247,27 @@
   loop_control:
     label: "{{ item.path | basename }}"
 
+- name: Create the homelab token directory
+  ansible.builtin.file:
+    path: "{{ claude_code_home }}/.config/homelab"
+    state: directory
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0700"
+
+- name: Write the homelab tokens
+  ansible.builtin.copy:
+    content: "{{ item.value }}"
+    dest: "{{ claude_code_home }}/.config/homelab/{{ item.key }}"
+    owner: "{{ claude_code_user }}"
+    group: "{{ claude_code_user }}"
+    mode: "0600"
+  loop: "{{ claude_code_homelab_tokens | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  diff: false
+  no_log: true
+
 - name: Link the user skills
   ansible.builtin.include_tasks: skills.yml
   when: "'homelab' in claude_code_projects"
