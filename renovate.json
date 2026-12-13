@@ -84,10 +84,11 @@
       "groupName": "uv"
     },
     {
-      "description": "yt-dlp for drtv-dl: its two DRTV patches must apply to each version (checked, and rebased in nix-conf if not), so it merges by hand",
+      "description": "yt-dlp for drtv-dl merges on its own, a new year's version (a major) too. A version its two DRTV patches don't apply to holds 126 at the nightly deploy; drtv-dl is low priority, so that's fixed when it happens",
       "matchFileNames": ["roles/drtv_dl/files/requirements.txt"],
-      "automerge": false,
-      "schedule": ["* 0-5 * * 6"]
+      "automerge": true,
+      "platformAutomerge": false,
+      "schedule": ["at any time"]
     },
     {
       "description": "Claude Code on code: no release-age wait, so an update deploys at the next 04:30",

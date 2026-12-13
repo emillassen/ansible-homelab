@@ -254,9 +254,10 @@ Renovate merges minor, patch and digest updates itself once `lint` passes. It wa
 
 1. Majors, outside CI: the apps and their parts, Immich's included (read its release notes), and the controller's tooling. A Postgres major waits for approval on the dependency dashboard first, and opens when you approve it.
 1. ansible-core's minors, its feature releases, which drop deprecated features. It takes effect at `sync`, so follow one with `run check`.
-1. yt-dlp for drtv-dl: check that its DRTV patches still apply, and rebase them if not (`roles/drtv_dl/README.md`).
 
 uv, pinned for the controller and for `code`, comes as one PR and merges on its own like the rest; a uv that breaks `sync` fails the whole night, not one guest.
+
+yt-dlp for drtv-dl merges on its own too, a new year's version (a major) included. A version its DRTV patches don't apply to holds `drtv-dl` at the nightly deploy (`roles/drtv_dl/README.md`).
 
 Three dependencies follow upstream instead of their own releases:
 

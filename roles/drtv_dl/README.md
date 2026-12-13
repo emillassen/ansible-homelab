@@ -29,7 +29,7 @@ The laptop keeps its own drtv-dl in nix-conf (`pkgs/drtv-dl`), with the tests (`
 
 ## yt-dlp
 
-`files/requirements.txt` pins yt-dlp, with its default extras. The two patches fix DRTV's extractor (season and show metadata, artwork, JPEG posters) and must apply to that version. Renovate's PR for it isn't merged automatically: check first that both patches still apply to the new version's `yt_dlp/extractor/drtv.py`, the only file they touch. If that file didn't change in the release, they do, and the PR merges as it is. Otherwise try them in order against the new file (`patch -p1 --dry-run` from a folder holding `yt_dlp/extractor/drtv.py`). Only if one fails, rebase them in nix-conf, copy them here, and merge both together. Any change to the pin or the patches rebuilds the venv from scratch and patches it; a patch that doesn't apply fails the apply and leaves no yt-dlp, so the daily run fails (and verify with it) until an apply builds one again.
+`files/requirements.txt` pins yt-dlp, with its default extras. The two patches fix DRTV's extractor (season and show metadata, artwork, JPEG posters) and must apply to that version. Renovate merges each new version on its own after the usual 3 days, a new year's (a major) too: the patches touch only `yt_dlp/extractor/drtv.py`, which most releases leave alone. Any change to the pin or the patches rebuilds the venv from scratch and patches it. A patch that doesn't apply fails the apply and leaves no yt-dlp, so the nightly deploy holds 126 and the daily run fails (and verify with it). To fix it, rebase the patches in nix-conf on the new version, copy them here, then `run apply --limit drtv-dl` and `run release drtv-dl`.
 
 ## Proxmox host setup
 
