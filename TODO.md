@@ -4,15 +4,6 @@ The rebuild is done (2026-11-26): every guest built by Ansible, backed up to PBS
 23:30, deployed nightly at 04:30. How it all works is in the repo README. History, plans
 and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the laptop, not in the repo (the full old todo: `todo-2026-11-30-full.md`).
 
-## To do
-
-1. Agent tokens on `code` from the vault: the `claude_code` role writes
-   `vault_ha_token` and `vault_grafana_token` to `~/.config/homelab/ha-token` and
-   `grafana-token` (mode 600). The role change is ready on branch `vault-agent-tokens`;
-   it waits for the vault edit at home. The Grafana token belongs to a service account
-   `agents` with the Viewer role and no expiry, for `/api/ds/query` (Loki and
-   Prometheus) without SSH to the guests.
-
 ## Untested, watch when it happens
 
 1. drtv-dl's UFW "Deny incoming by default" reported `changed` in the 2026-12-09 apply, so
@@ -122,9 +113,9 @@ Vault is AES-256, which quantum doesn't meaningfully weaken.
 - No MCP servers for the homelab's services (decided 2026-12-13), Home Assistant and
   Grafana included, and the claude.ai connectors are off on `code`
   (`disableClaudeAiConnectors`). Each costs context in every session, and HA's reaches
-  only entities exposed to Assist and can't be read-only. Agents use the REST APIs: HA with
-  `~/.config/homelab/ha-token`, Grafana with a Viewer token (open item above), both in
-  `~/.config/homelab/`.
+  only entities exposed to Assist and can't be read-only. Agents use the REST APIs with
+  tokens the `claude_code` role writes from the vault to `~/.config/homelab/`; Grafana's is
+  a Viewer.
 - The migration code and the `legacy` groups stay, for rebuilds.
 - Mosquitto keeps its own migration tasks; no move to `data_copy`.
 - drtv-dl (with yt-dlp and its patches) stays in both this repo and nix-conf: they serve
