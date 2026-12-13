@@ -84,7 +84,7 @@
       "groupName": "uv"
     },
     {
-      "description": "yt-dlp for drtv-dl: its two DRTV patches are rebased onto each version (in nix-conf, then copied), so it merges by hand",
+      "description": "yt-dlp for drtv-dl: its two DRTV patches must apply to each version (checked, and rebased in nix-conf if not), so it merges by hand",
       "matchFileNames": ["roles/drtv_dl/files/requirements.txt"],
       "automerge": false,
       "schedule": ["* 0-5 * * 6"]
