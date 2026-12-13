@@ -50,7 +50,7 @@ claude_code_codex_profiles:
 # empties it once everything is unpacked.
 claude_code_cache: /var/cache/ansible-claude-code
 # renovate: datasource=github-releases depName=astral-sh/uv
-claude_code_uv_version: "0.13.13"
+claude_code_uv_version: "0.13.14"
 # renovate: datasource=npm depName=@openai/codex
 claude_code_codex_version: "0.175.0"
 
