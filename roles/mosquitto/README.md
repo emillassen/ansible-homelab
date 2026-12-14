@@ -15,6 +15,34 @@ To add or change a user, make the line on the guest without touching the live fi
 mosquitto_passwd -c /tmp/p <user> && cat /tmp/p && rm /tmp/p
 ```
 
+## Logins and ACL
+
+Each client has its own login, and `mosquitto_acl_users` in `defaults/main.yml` says which topics it may read and write. It's written to `/etc/mosquitto/acl`. A login with no entry can connect but can't do anything, so the apply fails if `vault_mosquitto_passwd` has a user that `mosquitto_acl_users` doesn't list.
+
+| Login           | Client                                              | Topics                                         |
+| --------------- | --------------------------------------------------- | ---------------------------------------------- |
+| `homeassistant` | Home Assistant (192.168.1.104)                      | everything                                     |
+| `zigbee2mqtt`   | Zigbee2MQTT (`106`)                                 | `zigbee2mqtt/#`, `homeassistant/#` (discovery) |
+| `amsreader`     | AMS reader on the electricity meter (192.168.1.239) | `amsreader/#`, `homeassistant/#` (discovery)   |
+| `mqttuser`      | the old shared login, until all three are moved     | everything                                     |
+
+A new client needs its line in `vault_mosquitto_passwd` and an entry in `mosquitto_acl_users`. Only its MQTT login changes: Zigbee devices stay paired, and Home Assistant keeps its entities, as long as Zigbee2MQTT's `base_topic` stays `zigbee2mqtt`.
+
+### Moving off `mqttuser`
+
+1. Add the `homeassistant`, `zigbee2mqtt` and `amsreader` lines to `vault_mosquitto_passwd` (as above, one `mosquitto_passwd` run each), keeping `mqttuser`, and apply.
+1. Move each client to its own login:
+   - Home Assistant: Settings, Devices & services, MQTT, Reconfigure.
+   - Zigbee2MQTT: `mqtt.user` and `mqtt.password` in `/opt/zigbee2mqtt/data/configuration.yaml`, then `systemctl restart zigbee2mqtt`.
+   - AMS reader: its web UI, MQTT.
+1. Check that nothing connects as `mqttuser` any more:
+
+   ```sh
+   grep "New client connected" /var/log/mosquitto/mosquitto.log | grep "u'mqttuser'" | tail -n 5
+   ```
+
+1. Remove `mqttuser` from `vault_mosquitto_passwd` and from `mosquitto_acl_users`, and apply.
+
 ## Resources
 
 1. https://mosquitto.org/download/

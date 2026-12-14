@@ -5,4 +5,21 @@ mosquitto_passwd: /etc/mosquitto/passwd
 # The password file's lines (user:hash, made with mosquitto_passwd), from the vault.
 mosquitto_passwd_content: "{{ vault_mosquitto_passwd }}"
 mosquitto_db: /var/lib/mosquitto/mosquitto.db
+mosquitto_acl: /etc/mosquitto/acl
+# What each login may read and write (mosquitto.conf(5), "topic"). A login not listed
+# here gets nothing, and the apply fails if vault_mosquitto_passwd has one that isn't.
+mosquitto_acl_users:
+  # The hub: reads every device and drives them all.
+  - user: homeassistant
+    topics: ["readwrite #"]
+  # Its own base_topic, and discovery (it also reads homeassistant/status).
+  - user: zigbee2mqtt
+    topics: ["readwrite zigbee2mqtt/#", "readwrite homeassistant/#"]
+  # The AMS reader on the electricity meter (192.168.1.239, client ID pow-k): its
+  # publish topic and Home Assistant discovery (payload format 4).
+  - user: amsreader
+    topics: ["readwrite amsreader/#", "readwrite homeassistant/#"]
+  # The old shared login, until all three clients have their own (README).
+  - user: mqttuser
+    topics: ["readwrite #"]
 mosquitto_staging: /home/ansible/transfer/mosquitto

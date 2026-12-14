@@ -42,7 +42,6 @@ hit the ChatGPT limit. In order:
 1. Docker DOCKER-USER filter: order the unit `Before=docker.service` (it's open for
    seconds after every reboot), and drop the `--ctorigdst` match (it fails open if the
    address changes).
-1. Mosquitto: no ACL, so any login can publish to any topic. Add `acl_file` per user.
 1. changedetection: `MAX_CONCURRENT_CHROME_PROCESSES=10` on 4 GB with no `mem_limit`
    (go to 2-3); the password is set by hand after a rebuild.
 1. Hardening, one or two lines each:
