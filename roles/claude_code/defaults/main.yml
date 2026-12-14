@@ -22,6 +22,9 @@ claude_code_repos:
   nix-conf: https://github.com/emillassen/nix-conf.git
   sift: https://github.com/emillassen/sift.git
   Garmin: https://github.com/emillassen/Garmin.git
+# The user skills are linked from a second homelab clone that the role owns and
+# resets to main on every apply, so they don't wait on someone pulling the working one.
+claude_code_skills_clone: "{{ claude_code_home }}/.local/share/homelab-skills"
 # Merged into ~/.claude/settings.json; the file's other keys are left alone. Sessions
 # start on Opus in auto mode; modelSettings sets each model's effort (Sonnet's is for
 # subagents and /model).
