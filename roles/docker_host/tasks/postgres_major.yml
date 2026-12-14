@@ -37,13 +37,12 @@
       {{ docker_host_pg_found.files | map(attribute='path') | map('regex_search', '/(\d+)/docker/PG_VERSION$', '\1')
          | select | map('first') | map('int') | select('lt', docker_host_pg_version.split('.')[0] | int)
          | max | default(0) }}
+    docker_host_pg_target_present: >-
+      {{ docker_host_pg_found.files | map(attribute='path') | map('regex_search', '/(\d+)/docker/PG_VERSION$', '\1')
+         | select | map('first') | map('int') | select('eq', docker_host_pg_version.split('.')[0] | int)
+         | list | length > 0 }}
     docker_host_pg_marker: "{{ docker_host_pg_project }}/.postgres-{{ docker_host_pg_version.split('.')[0] }}"
     docker_host_pg_dumpfile: "{{ docker_host_pg_project }}/postgres-upgrade.dump"
-
-- name: Check for an earlier upgrade to this major
-  ansible.builtin.stat:
-    path: "{{ docker_host_pg_marker }}"
-  register: docker_host_pg_upgraded
 
 # Once the old cluster has been moved out, only the dump shows an upgrade is unfinished.
 - name: Check for a dump from an interrupted upgrade
@@ -51,11 +50,90 @@
     path: "{{ docker_host_pg_dumpfile }}"
   register: docker_host_pg_dump_file
 
+# The major the saved dump was taken from.
+- name: Read which major the saved dump is from
+  ansible.builtin.command:
+    cmd: cat {{ docker_host_pg_dumpfile }}.from
+  register: docker_host_pg_dump_from
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: docker_host_pg_dump_file.stat.exists
+
+# A dump only resumes an upgrade to a newer major than the one it's from. Any other is
+# left over (from a rollback, or from before .from was written) and restoring it with
+# --clean would replace everything written since, so it has to be looked at by hand.
+- name: Refuse a dump that isn't from an older major
+  ansible.builtin.assert:
+    that:
+      - docker_host_pg_dump_from.rc == 0
+      - docker_host_pg_dump_from.stdout | trim is match('^[0-9]+$')
+      - docker_host_pg_dump_from.stdout | trim | int < docker_host_pg_target | int
+      - docker_host_pg_old | int == 0 or docker_host_pg_dump_from.stdout | trim | int <= docker_host_pg_old | int
+    fail_msg: >-
+      {{ docker_host_pg_dumpfile }} is from Postgres
+      {{ docker_host_pg_dump_from.stdout | default('') | trim or '(unknown)' }}, which doesn't
+      fit an upgrade from {{ docker_host_pg_old | int or '(no older major in the volume)' }} to
+      {{ docker_host_pg_target }}. Don't delete it: it may be the only copy. Find out which
+      database is complete (the running one, postgres-<major> next to _data, or this dump).
+      Restore by hand if needed, then move the dump and its .from out of
+      {{ docker_host_pg_project }} and apply again.
+    quiet: true
+  when: docker_host_pg_dump_file.stat.exists
+
+# An older cluster in the mount is always pending, after a rollback too (postgres-<old>
+# moved back, old tag back), when .postgres-<new> is still there from the abandoned try.
 - name: Decide whether an upgrade is pending
   ansible.builtin.set_fact:
-    docker_host_pg_pending: >-
-      {{ not docker_host_pg_upgraded.stat.exists
-         and (docker_host_pg_old | int > 0 or docker_host_pg_dump_file.stat.exists) }}
+    docker_host_pg_pending: "{{ docker_host_pg_old | int > 0 or docker_host_pg_dump_file.stat.exists }}"
+
+# Both majors in the mount: the new one is left from an upgrade that was rolled back, and
+# has missed every write since. Neither can be picked safely.
+- name: Refuse a volume with both the old and the new major
+  ansible.builtin.assert:
+    that: not (docker_host_pg_old | int > 0 and docker_host_pg_target_present | bool)
+    fail_msg: >-
+      {{ docker_host_pg_volume_dir }}/_data holds Postgres {{ docker_host_pg_old }} and
+      {{ docker_host_pg_target }}. If {{ docker_host_pg_target }} is left from a rolled-back
+      upgrade, move _data/{{ docker_host_pg_target }} out of the volume (keep it until the
+      upgrade has run fine) and apply again: {{ docker_host_pg_old }} is dumped and restored.
+    quiet: true
+
+# Before the apps are stopped, and under --check too: a refusal changes nothing.
+# Asks the server, so a container already replaced by the new image (refusing to
+# start beside the old cluster) doesn't count.
+- name: Ask which major the running Postgres is
+  ansible.builtin.command:
+    cmd: timeout 30 docker exec {{ docker_host_pg_container }} psql -U {{ docker_host_pg_user }} -d {{ docker_host_pg_db }} -tAc 'SHOW server_version_num'
+  register: docker_host_pg_running
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  # Only a dump next to the old cluster can be redone.
+  when:
+    - docker_host_pg_pending | bool
+    - docker_host_pg_dump_file.stat.exists
+    - docker_host_pg_old | int > 0
+
+# A dump of the major still in the mount is only as new as that Postgres's last write.
+# If it doesn't answer, whether it took writes after the dump can't be told, so stop
+# rather than restore what may be stale.
+- name: Refuse a saved dump that may be stale
+  ansible.builtin.assert:
+    that: >-
+      docker_host_pg_running.rc | default(1) == 0
+      and docker_host_pg_running.stdout | trim | int // 10000 == docker_host_pg_old | int
+    fail_msg: >-
+      {{ docker_host_pg_dumpfile }} is from Postgres {{ docker_host_pg_old }}, whose cluster
+      is still in the volume, but that Postgres doesn't answer, so the dump may miss writes
+      made after it. Start the old Postgres ({{ docker_host_pg_container }} on the old image)
+      and apply again: it is dumped afresh.
+    quiet: true
+  when:
+    - docker_host_pg_pending | bool
+    - docker_host_pg_dump_file.stat.exists
+    - docker_host_pg_old | int > 0
+    - docker_host_pg_dump_from.stdout | trim | int == docker_host_pg_old | int
 
 # Shows in check mode too, so a check run tells what the next apply will do.
 - name: Report the planned upgrade
@@ -80,27 +158,6 @@
           done
       changed_when: true
 
-    # The major the saved dump was taken from (a dump from before this was recorded: none,
-    # so it's kept). A later target must not replace a good dump with one of a half-restored
-    # newer cluster.
-    - name: Read which major the saved dump is from
-      ansible.builtin.command:
-        cmd: cat {{ docker_host_pg_dumpfile }}.from
-      register: docker_host_pg_dump_from
-      changed_when: false
-      failed_when: false
-
-    # Asks the server, so a container already replaced by the new image (refusing to
-    # start beside the old cluster) doesn't count.
-    - name: Ask which major the running Postgres is
-      ansible.builtin.command:
-        cmd: timeout 30 docker exec {{ docker_host_pg_container }} psql -U {{ docker_host_pg_user }} -d {{ docker_host_pg_db }} -tAc 'SHOW server_version_num'
-      register: docker_host_pg_running
-      changed_when: false
-      failed_when: false
-      # Only a dump next to the old cluster can be redone.
-      when: docker_host_pg_dump_file.stat.exists and docker_host_pg_old | int > 0
-
     # The old container is still running the old major; the compose file change
     # hasn't been applied to it yet. A dump from an interrupted run is redone while the
     # old cluster is still in the mount and the old major answers (it may have taken writes
@@ -120,7 +177,7 @@
         not docker_host_pg_dump_file.stat.exists
         or (docker_host_pg_old | int > 0 and docker_host_pg_running.rc | default(1) == 0
             and docker_host_pg_running.stdout | trim | int // 10000 == docker_host_pg_old | int
-            and docker_host_pg_dump_from.stdout | default('') | trim == docker_host_pg_old | string)
+            and docker_host_pg_dump_from.stdout | trim | int == docker_host_pg_old | int)
 
     # The old one, or the new one stuck refusing to start next to the old cluster.
     - name: Stop Postgres
@@ -149,23 +206,17 @@
       delay: 2
       changed_when: false
 
-    # --clean --if-exists lets a retry after a half-done restore start over.
+    # --clean --if-exists lets a retry after a half-done restore start over. The dump goes
+    # in the same command as soon as the restore succeeds: a dump on disk means an
+    # unfinished upgrade, and one left after a finished restore would be restored again
+    # over whatever the apps wrote since. Without the dump, .from alone means nothing.
     - name: Restore the dump into the new database
       ansible.builtin.shell:
         cmd: >-
           docker exec -i {{ docker_host_pg_container }} pg_restore -U {{ docker_host_pg_user }} -d {{ docker_host_pg_db }}
           --clean --if-exists --no-owner --exit-on-error < {{ docker_host_pg_dumpfile }}
+          && rm -f {{ docker_host_pg_dumpfile }} && rm -f {{ docker_host_pg_dumpfile }}.from
       changed_when: true
-
-    # Before the marker: a dump on disk always means an unfinished upgrade, so a later
-    # major can never restore one left behind by this one.
-    - name: Delete the dump
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: absent
-      loop:
-        - "{{ docker_host_pg_dumpfile }}"
-        - "{{ docker_host_pg_dumpfile }}.from"
 
     - name: Mark the upgrade done
       ansible.builtin.copy:
