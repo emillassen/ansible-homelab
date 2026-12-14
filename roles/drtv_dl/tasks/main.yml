@@ -42,27 +42,32 @@
   failed_when: false
   check_mode: false
 
+- name: Check for the current yt-dlp
+  ansible.builtin.stat:
+    path: "{{ drtv_dl_venv }}/bin/yt-dlp"
+  register: drtv_dl_current
+
 # A clean install each time, so the patches always apply to an unpatched yt-dlp. Each
 # build gets its own venv-<time> (pip writes its absolute path into the venv, so it can't
-# be built elsewhere and moved), and the venv symlink is switched to it only once the
+# be built elsewhere and moved), and drtv_dl_venv is switched to it only once the
 # patches applied and yt-dlp runs. A download that is running keeps its venv; a failed
-# build leaves the old one in place.
+# build is removed and leaves the old one in place.
 - name: Install yt-dlp into a new venv and patch it
   ansible.builtin.shell:
     cmd: |
       set -euo pipefail
       rm -f .built-from
-      new=venv-$(date +%s)
+      new={{ drtv_dl_home | quote }}/venv-$(date +%s)
+      trap 'rm -rf -- "$new"' ERR
       python3 -m venv "$new"
       "$new"/bin/pip install --quiet --disable-pip-version-check -r requirements.txt
       site="$("$new"/bin/python -c 'import os, yt_dlp; print(os.path.dirname(os.path.dirname(yt_dlp.__file__)))')"
       patch -d "$site" -p1 --forward --batch < fix-drtv-season-metadata.patch
       patch -d "$site" -p1 --forward --batch < fix-drtv-jpeg-images.patch
       "$new"/bin/yt-dlp --version
-      # The venv from before the builds were versioned was a directory, not a symlink.
-      if [ -d venv ] && [ ! -L venv ]; then mv -T venv venv-0; fi
-      ln -sfn "$new" venv.tmp
-      mv -T venv.tmp venv
+      ln -sfn "$new" {{ drtv_dl_venv | quote }}.tmp
+      mv -T {{ drtv_dl_venv | quote }}.tmp {{ drtv_dl_venv | quote }}
+      trap - ERR
       echo {{ drtv_dl_build_stamp | quote }} > .built-from
     chdir: "{{ drtv_dl_home }}"
     executable: /bin/bash
@@ -70,21 +75,26 @@
     drtv_dl_build_stamp: "{{ query('ansible.builtin.file', *drtv_dl_build_files) | join | hash('sha1') }}"
   # Under --check on a fresh guest the directory isn't there to change into.
   when: >-
-    drtv_dl_built_from.stdout != drtv_dl_build_stamp
+    (drtv_dl_built_from.stdout != drtv_dl_build_stamp or not drtv_dl_current.stat.exists)
     and (not ansible_check_mode or drtv_dl_home_created is not changed)
   changed_when: true
 
-# An old venv goes once no process runs from it (a timer run or a drtv-dl started by
-# hand); one still in use is left for a later apply. Failed builds' venvs go too.
+# An old build goes once no process runs from it (a timer run or a drtv-dl started by
+# hand); one still in use is left for a later apply. So does the venv/ directory from
+# before the builds were versioned.
 - name: Remove the venvs no longer in use
   ansible.builtin.shell:
     cmd: |
       set -euo pipefail
       shopt -s nullglob
-      current="$(readlink venv || true)"
-      for d in venv-*; do
-        [ "$d" = "$current" ] && continue
-        pgrep -f -- {{ drtv_dl_home | quote }}/"$d"/ >/dev/null && continue
+      current="$(readlink -f {{ drtv_dl_venv | quote }} || true)"
+      for d in venv venv-*; do
+        [ -d "$d" ] && [ ! -L "$d" ] || continue
+        [ "$PWD/$d" = "$current" ] && continue
+        pgrep -f -- "$PWD/$d/" >/dev/null && continue
+        # A run that started before the switch has venv/bin on its PATH, and between
+        # two yt-dlp calls nothing runs from it.
+        [ "$d" = venv ] && systemctl is-active --quiet drtv-dl.service && continue
         rm -rf -- "$d"
         echo "removed $d"
       done
