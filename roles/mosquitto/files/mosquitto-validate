@@ -4,14 +4,20 @@
 # broker can't read never replaces the live one (Ansible's validate).
 set -eu
 kind="$1"; src="$2"
+# The directory stays root's (0711), so the mosquitto user can't swap anything in it
+# for a link that the root writes below would follow. The broker drops to mosquitto
+# before it binds the socket and reads the files, so those are its own, and the socket
+# gets a subdirectory root doesn't write in.
 d="$(mktemp -d)"
 trap 'rm -rf "$d"' EXIT
+chmod 0711 "$d"
 cp "$src" "$d/file"
-chown -R mosquitto:mosquitto "$d"
-chmod 0700 "$d"
+chown mosquitto:mosquitto "$d/file"
 chmod 0600 "$d/file"
+mkdir -m 0700 "$d/s"
+chown mosquitto:mosquitto "$d/s"
 {
-  echo "listener 0 $d/sock"
+  echo "listener 0 $d/s/sock"
   echo "allow_anonymous false"
   echo "log_dest stdout"
   if [ "$kind" = acl ]; then
