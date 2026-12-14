@@ -35,6 +35,7 @@ import sys
 import time
 from pathlib import Path
 from urllib.parse import quote
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -151,6 +152,20 @@ def inventory(tree):
     return json.loads(out)
 
 
+def connection(tree, guest, inv=None):
+    """How tree reaches guest: address, VMID and host keys (known_hosts, by alias)."""
+    hv = (inv or inventory(tree))["_meta"]["hostvars"].get(guest, {})
+    keys = {tuple(f[1:3]) for f in map(str.split, (tree / "known_hosts").read_text().splitlines())
+            if len(f) >= 3 and f[0] == guest}
+    return hv.get("ansible_host"), hv.get("vmid"), keys
+
+
+def rebuilt(old, new):
+    """A new VMID, or none of the old host keys still trusted. An added key (the old one
+    kept) or a new address alone is the same guest."""
+    return old[1] != new[1] or not old[2] & new[2]
+
+
 def problems(out, limit=5):
     """The few lines of a play's output that say what failed."""
     # Skips the numbered source lines Ansible prints around a failed task, which can
@@ -253,11 +268,18 @@ def shared_problems(c, pve):
 
 
 def backup_window(t):
-    """Tonight's backup must start after 23:00 and end before 00:30 (the OS updates)."""
-    end = t.replace(hour=0, minute=30, second=0, microsecond=0)
-    if t < end:
-        end -= dt.timedelta(days=1)
-    return end - dt.timedelta(minutes=90), end
+    """Tonight's backup must start after 23:00 and end before 00:30 (the OS updates).
+
+    In the local zone's rules (/etc/localtime, set by base), not now()'s fixed offset:
+    on the nights the clocks change, 04:30's offset isn't 23:00's, and the window would
+    be an hour off and miss the 23:30 backup."""
+    with open("/etc/localtime", "rb") as f:
+        tz = ZoneInfo.from_file(f)
+    t = t.astimezone(tz)
+    day = t.date() if t.time() >= dt.time(0, 30) else t.date() - dt.timedelta(days=1)
+    end = dt.datetime.combine(day, dt.time(0, 30), tzinfo=tz)
+    start = dt.datetime.combine(day - dt.timedelta(days=1), dt.time(23, 0), tzinfo=tz)
+    return start, end
 
 
 def parse_backup_log(lines):
@@ -280,6 +302,10 @@ def backups(c, pve, t):
         storage = re.compile(rf"--storage {re.escape(c['backup_storage'])}(\s|$)")
         if not any(storage.search(ln) for ln in lines[:5]):
             continue
+        # Only the 23:30 job (README, "Backups") backs up every guest; a vzdump of one
+        # guest started by hand in the window would otherwise stand in for it.
+        if not any(re.search(r"(^|\s)--all 1(\s|$)", ln) for ln in lines[:5]):
+            continue
         if not task.get("endtime"):
             return set(), "tonight's backup is still running"
         if task["endtime"] >= end.timestamp():
@@ -290,7 +316,7 @@ def backups(c, pve, t):
         if not re.fullmatch(r"OK|job errors|WARNINGS: \d+", task.get("status") or ""):
             return set(), f"tonight's backup ended with: {task.get('status')}"
         return parse_backup_log(lines), None
-    return set(), f"no backup to {c['backup_storage']} started between 23:00 and 00:30"
+    return set(), f"no backup of all guests to {c['backup_storage']} started between 23:00 and 00:30"
 
 
 def proxmox_names(pve):
@@ -493,8 +519,22 @@ def deploy(t, base_tree, guest, sha, inv, state, logdir, good_backups, names):
                 return {**rec, "result": "deferred", "note": "AIO's own update held the lock for 10 min"}
             locked = True
 
-        rc, out = playbook(base_tree, ["playbooks/verify.yml", "--limit", guest], 1800)
-        save(logdir / f"{guest}-baseline.log", out)
+        # A guest rebuilt since its last deploy (new address or host key): the old tree
+        # would check the old guest, which may still be running. Check this one against
+        # tonight's config instead, as for a guest that fails against its old one.
+        # The same guest at a new address is checked against its old config, reached at
+        # the new address.
+        try:
+            new = connection(t, guest, inv)
+            moved = base_tree != t and rebuilt(connection(base_tree, guest), new)
+        except (RuntimeError, OSError):
+            new, moved = None, True
+        if moved:
+            rc, out = 1, ""
+        else:
+            at = ["-e", json.dumps({"ansible_host": new[0]})] if new and new[0] else []
+            rc, out = playbook(base_tree, ["playbooks/verify.yml", "--limit", guest, *at], 1800)
+            save(logdir / f"{guest}-baseline.log", out)
         # A guest applied by hand since its last deploy (or renamed) fails against the
         # config it was deployed with; if it passes against tonight's, it is healthy.
         if rc != 0 and base_tree != t:
