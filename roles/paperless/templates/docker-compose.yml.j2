@@ -1,5 +1,5 @@
 # Managed by Ansible (roles/paperless).
-# PAPERLESS_DB_PASSWORD and PAPERLESS_SECRET_KEY come from .env, written from the vault.
+# The database password, secret key and admin account come from .env, written from the vault.
 services:
   broker:
     container_name: valkey
@@ -41,6 +41,8 @@ services:
       PAPERLESS_DBENGINE: postgresql
       PAPERLESS_DBPASS: ${PAPERLESS_DB_PASSWORD}
       PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY}
+      PAPERLESS_ADMIN_USER: ${PAPERLESS_ADMIN_USER}
+      PAPERLESS_ADMIN_PASSWORD: ${PAPERLESS_ADMIN_PASSWORD}
       PAPERLESS_TIKA_ENABLED: 1
       PAPERLESS_TIKA_GOTENBERG_ENDPOINT: http://gotenberg:3000
       PAPERLESS_TIKA_ENDPOINT: http://tika:9998

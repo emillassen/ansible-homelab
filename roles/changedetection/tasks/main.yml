@@ -7,6 +7,16 @@
     group: emil
     mode: "0755"
 
+- name: Write the login password
+  ansible.builtin.copy:
+    content: |
+      SALTED_PASS={{ changedetection_salted_pass }}
+    dest: "{{ changedetection_project }}/.env"
+    owner: emil
+    group: emil
+    mode: "0600"
+  no_log: true
+
 - name: Write the compose file
   ansible.builtin.template:
     src: docker-compose.yml.j2
