@@ -99,3 +99,31 @@
     state: "{{ 'started' if mosquitto_passwd_file.stat.exists else 'stopped' }}"
     enabled: "{{ mosquitto_passwd_file.stat.exists }}"
   when: not ansible_check_mode or 'mosquitto' in ansible_facts.packages
+
+# Mosquitto reads these files only when it starts. An apply cut off between writing one
+# and the restart leaves the broker on the old logins or ACL, and the next apply writes
+# nothing, so nothing notifies. A file changed since the broker started (the same second
+# counts: an extra restart is cheaper than a missed one) means a restart, once the
+# installed broker accepts the live files: an upgrade since may read them differently,
+# and the copy and template tasks only validate what they write. Not under --check, where
+# the live files may be the ones the change replaces.
+- name: Check that Mosquitto runs on the current files
+  ansible.builtin.shell:
+    cmd: |
+      pid=$(systemctl show --property MainPID --value mosquitto)
+      [ "$pid" -gt 0 ] 2>/dev/null || exit 0
+      started=$(systemctl show --timestamp=unix --property ExecMainStartTimestamp --value mosquitto)
+      for f in /etc/mosquitto/conf.d/local.conf {{ mosquitto_passwd }} {{ mosquitto_acl }}; do
+        [ -e "$f" ] && [ "$(stat -c %Y "$f")" -ge "${started#@}" ] 2>/dev/null || continue
+        {% if not ansible_check_mode %}
+        /usr/local/sbin/mosquitto-validate password {{ mosquitto_passwd }} &&
+          /usr/local/sbin/mosquitto-validate acl {{ mosquitto_acl }} &&
+        {% endif %}
+        echo stale
+        exit
+      done
+  register: mosquitto_running_files
+  changed_when: mosquitto_running_files.stdout == 'stale'
+  check_mode: false
+  notify: Restart mosquitto
+  when: mosquitto_passwd_file.stat.exists

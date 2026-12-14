@@ -23,3 +23,9 @@
     path: /root/.ssh/authorized_keys
     state: absent
   when: ansible_user != 'root'
+
+# Restart sshd now, not at the end of the play: a later task failing (the first upgrade,
+# say) would otherwise leave it on the old config, and the next apply sees no change.
+# Safe here: base's handlers use only what packages.yml registered, which ran already.
+- name: Apply the sshd config now
+  ansible.builtin.meta: flush_handlers
