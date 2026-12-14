@@ -216,6 +216,11 @@
     mode: "0755"
   when: not ansible_check_mode or 'caddy' in ansible_facts.packages
 
+# Validated before it replaces the live one, so a bad template never lands on disk
+# (a reboot would start Caddy on it). As caddy, like the handler, on a readable copy.
+# Validating doesn't reach Cloudflare, so a stand-in token in its format does: then it
+# doesn't depend on .env (new guest, a token change in the same apply), and Ansible
+# never handles the real one here. The handler checks against the real one.
 - name: Write the Caddyfile
   ansible.builtin.template:
     src: Caddyfile.j2
@@ -223,6 +228,10 @@
     owner: root
     group: root
     mode: "0644"
+    validate: >-
+      sh -c 'f=$(mktemp /tmp/Caddyfile.XXXXXX) && chmod 0644 "$f" && cat %s > "$f" &&
+      CLOUDFLARE_API_TOKEN=validate-only-placeholder-not-a-token-0
+      runuser -u caddy -- {{ caddy_bin }} validate --adapter caddyfile --config "$f"; rc=$?; rm -f "$f"; exit $rc'
   notify: Restart caddy
   when: not ansible_check_mode or 'caddy' in ansible_facts.packages
 

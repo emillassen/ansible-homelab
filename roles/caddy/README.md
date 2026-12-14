@@ -2,7 +2,7 @@
 
 Caddy from the Caddy apt repo for the `caddy` user, the unit and the directories. The binary that runs is `/usr/local/bin/caddy`, built with xcaddy and two plugins: `caddy-dns/cloudflare` (DNS-01 through Cloudflare, `acme_dns`) and `WeidiDeng/caddy-cloudflare-ip` (`trusted_proxies cloudflare`). Caddy, the plugins, xcaddy and Go are pinned in `defaults/main.yml`; a change to any of them rebuilds on the next apply. The package's own `/usr/bin/caddy` isn't used, and Go is only downloaded for the build. There's no update timer.
 
-The Caddyfile is `templates/Caddyfile.j2`. The handler validates it before restarting, and a bad file fails the play and leaves the running Caddy alone. `admin off` means there's no `caddy reload`; every change restarts Caddy (about a second).
+The Caddyfile is `templates/Caddyfile.j2`. It's validated before it replaces `/etc/caddy/Caddyfile`, so a bad template fails the play and never lands on disk, where a reboot would start Caddy on it. The handler validates again before restarting (that covers a new binary or `.env`), and leaves the running Caddy alone if that fails. `admin off` means there's no `caddy reload`; every change restarts Caddy (about a second).
 
 Every `*.hjem.sh` site except `jellyfin.hjem.sh` imports `lan_only`, which aborts any connection whose address isn't in 192.168.1.0/24 or Trusted's 192.168.10.0/24. `jellyfin.hjem.sh` imports `lan_iot`, which also admits IoT's 192.168.20.0/24 for the SHIELD; give another site `lan_iot` only when an IoT device needs it. Only `nextcloud.indud.io` is public (through Cloudflare, with origin-pull mTLS). A new internal site needs `import lan_only` too.
 
