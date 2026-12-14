@@ -22,6 +22,8 @@ ssh ansible-controller run migrate --check --limit mosquitto,mosquitto-old
 
 `provision`, `migrate`, `hold`, `release` and `nightly` (except `--dry-run`) are yours only; the agent key on `code` can't run them.
 
+A failed `apply` can leave a service on its old config: a handler notified before the failure doesn't run, and the next `apply` finds the files unchanged and doesn't notify it again. Once an `apply` of that guest passes, restart the service of the role that failed by hand (Caddy and Gatus restart a stale binary themselves). `force_handlers` stays off on purpose: several handlers depend on tasks after the one that notified them, so forcing them after a failure would restart into a half-applied role.
+
 ## Verify
 
 `run verify` (`playbooks/verify.yml`) checks that every guest is healthy, not only that its config matches. It changes nothing. A host fails with a list of everything wrong on it:
