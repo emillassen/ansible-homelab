@@ -722,33 +722,44 @@ def dry_run():
         print("busy: another sync or run holds the lock", file=sys.stderr)
         return 75
     state = read_json(STATE, {"guests": {}})
-    if state.get("attempt"):
-        print(f"interrupted attempt on record (would be held): {state['attempt']}")
+    # The plan follows run: an interrupted attempt becomes a hold first, and a failed check
+    # below skips the whole night.
+    attempt = state.get("attempt")
+    if attempt:
+        print(f"interrupted attempt on record (would be held): {attempt}")
     git("fetch", "--quiet", "origin", "main")
     sha = git("rev-parse", "origin/main")
     print(f"target {sha[:7]} {git('log', '-1', '--format=%s', sha)}")
-    print(f"CI: {ci_passed(c, sha) or 'lint passed'}")
+    ci = ci_passed(c, sha)
+    print(f"CI: {ci or 'lint passed'}")
     pve = PVE(c)
-    print(f"shared: {'; '.join(shared_problems(c, pve)) or 'all fine'}")
+    shared = "; ".join(shared_problems(c, pve))
+    print(f"shared: {shared or 'all fine'}")
     try:
         good, why = backups(c, pve, start)
     except (requests.RequestException, KeyError) as e:
         good, why = set(), f"couldn't read the backup task: {e}"
     print(f"backups: {why or f'{len(good)} guests backed up'}")
     try:
-        names = proxmox_names(pve)
+        names, names_err = proxmox_names(pve), None
     except (requests.RequestException, KeyError) as e:
-        names = {}
-        print(f"couldn't list the guests in Proxmox: {e}")
+        names, names_err = {}, f"couldn't list the guests in Proxmox: {e}"
+        print(names_err)
+    skip = ci or shared or why or names_err
+    if skip:
+        print(f"the night would be skipped: {skip}")
     # The target's inventory, as the real run reads it. The real run reuses the unpacked
     # tree; only trees are pruned here, so previews can't pile up and history stays.
     t = tree(sha)
     prune_trees({sha} | {g.get("deployed") for g in state["guests"].values()})
     inv = inventory(t)
     holds = held()
+    if attempt:
+        holds[attempt["guest"]] = {"reason": "interrupted attempt on record"}
     for guest in order([g for g in inv["managed"]["hosts"] if g != "ansible-controller"], c, state):
         vmid = inv["_meta"]["hostvars"].get(guest, {}).get("vmid")
         plan = ("held: " + holds[guest].get("reason", "")) if guest in holds else \
+               "skip: the night is skipped" if skip else \
                f"skip: VMID is {names.get(vmid)!r} in Proxmox" if names.get(vmid) != guest else \
                "deploy" if vmid in good else "skip: no good backup tonight"
         print(f"  {guest} ({vmid}): {plan}")

@@ -31,8 +31,41 @@ pct exec 113 -- pkill -f ansible-playbook
 
 ## Rebuild `113`
 
+The nightly deploy's holds (`~/nightly/held/`) and its record of each guest's last deploy and of an apply that was cut off (`~/nightly/state.json`) are only on `113`. Without them a held guest is deployed the first night, so they move to the new `113` by hand. A restore from PBS (project README, "Backups") keeps them; this is for a rebuild.
+
+1. On the Proxmox host, stop the old `113`'s nightly deploy, wait until no run is going, and save them. The archive's listing should show `held` (and `state.json` once a night has run):
+
+   ```sh
+   pct exec 113 -- systemctl stop ansible-nightly.timer
+   pct exec 113 -- systemctl is-active ansible-nightly.service
+   pct exec 113 -- sh -c 'cd /home/ansible && tar -czf - $(ls -d nightly/held nightly/state.json 2>/dev/null)' > /root/nightly-state.tgz
+   tar -tzf /root/nightly-state.tgz
+   ```
+
+   `is-active` has to say `inactive` before the `tar`; if it says `active`, a run is going, so wait and ask again.
+
 1. Stop the old `113`, then destroy it in the Proxmox UI.
-1. Run every block in [Bootstrap](../../README.md#bootstrap) from "Create `113`" on. The keys, the vault and the UniFi reservation are reused.
+1. Run every block in [Bootstrap](../../README.md#bootstrap) from "Create `113`" on. The keys, the vault and the UniFi reservation are reused. The bootstrap starts the nightly timer, so don't let it run across 04:30, and stop the timer straight after:
+
+   ```sh
+   pct exec 113 -- systemctl stop ansible-nightly.timer
+   ```
+
+1. Put them back:
+
+   ```sh
+   pct push 113 /root/nightly-state.tgz /tmp/nightly-state.tgz
+   pct exec 113 -- runuser -u ansible -- tar -C /home/ansible -xzf /tmp/nightly-state.tgz
+   ```
+
+1. Check that `ssh ansible-controller run held` lists what was held, then start the timer again:
+
+   ```sh
+   pct exec 113 -- rm /tmp/nightly-state.tgz
+   pct exec 113 -- systemctl start ansible-nightly.timer
+   ```
+
+   If the old `113` was gone before step 1, there is nothing to put back. Gatus's "Weekly todo" (its last push, or the Pushover alert) is a clue to what was held, but only as of that push. Keep the timer stopped until you've held again (`run hold <guest> <reason>`) every guest that should be, including any you held since.
 
 ## Resources
 
