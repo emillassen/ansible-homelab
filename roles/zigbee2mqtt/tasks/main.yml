@@ -46,6 +46,33 @@
     path: "{{ zigbee2mqtt_data }}/configuration.yaml"
   register: zigbee2mqtt_config
 
+# Fetched before anything is stopped or removed, so a GitHub outage leaves the old
+# version running. The cache exists only during an upgrade; emptied on every run, so an
+# archive an interrupted one left behind (any version) doesn't stay.
+- name: Empty the download cache
+  ansible.builtin.file:
+    path: /var/cache/ansible-zigbee2mqtt
+    state: absent
+
+- name: Create the download cache
+  ansible.builtin.file:
+    path: /var/cache/ansible-zigbee2mqtt
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when: zigbee2mqtt_install
+
+- name: Download Zigbee2MQTT {{ zigbee2mqtt_version }}
+  ansible.builtin.get_url:
+    url: https://github.com/Koenkk/zigbee2mqtt/archive/refs/tags/{{ zigbee2mqtt_version }}.tar.gz
+    dest: /var/cache/ansible-zigbee2mqtt/zigbee2mqtt-{{ zigbee2mqtt_version }}.tar.gz
+    mode: "0600"
+  register: zigbee2mqtt_download
+  when:
+    - zigbee2mqtt_install
+    - not ansible_check_mode
+
 # Don't swap the tree under a running process.
 - name: Stop Zigbee2MQTT for the upgrade
   ansible.builtin.systemd_service:
@@ -85,7 +112,7 @@
 # and Zigbee2MQTT never tries to rebuild itself at start.
 - name: Unpack the Zigbee2MQTT {{ zigbee2mqtt_version }} source
   ansible.builtin.unarchive:
-    src: https://github.com/Koenkk/zigbee2mqtt/archive/refs/tags/{{ zigbee2mqtt_version }}.tar.gz
+    src: "{{ zigbee2mqtt_download.dest }}"
     dest: "{{ zigbee2mqtt_dir }}"
     remote_src: true
     extra_opts: [--strip-components=1]
@@ -96,6 +123,14 @@
     - zigbee2mqtt_install
     - not ansible_check_mode
   notify: Restart zigbee2mqtt
+
+- name: Remove the download cache
+  ansible.builtin.file:
+    path: /var/cache/ansible-zigbee2mqtt
+    state: absent
+  when:
+    - zigbee2mqtt_install
+    - not ansible_check_mode
 
 # The tag's package.json names the pnpm it's built with ("packageManager": "pnpm@X[+hash]"),
 # so pnpm follows the Zigbee2MQTT tag instead of a separate pin.
