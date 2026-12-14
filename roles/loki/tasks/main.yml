@@ -53,3 +53,9 @@
   register: loki_service
   # Under --check the compose file may not be written yet.
   when: not ansible_check_mode or (docker_present and loki_compose is not changed)
+
+# Restart Loki and Alloy before the grafana role runs: a failure there would otherwise
+# leave them on the old config, and the next apply sees no change. Their handlers use
+# only role defaults, so running them here is safe.
+- name: Apply the Loki and Alloy config now
+  ansible.builtin.meta: flush_handlers
