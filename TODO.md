@@ -35,8 +35,6 @@ hit the ChatGPT limit. In order:
 1. WireGuard: every peer reaches the whole LAN; only port 22 is filtered. Limit the work
    laptop (`10.0.0.3`) to `192.168.1.103:22` and `192.168.1.88:443` in `PostUp`/`PostDown`
    (`roles/wireguard/README.md`). Check the live state with `iptables -L FORWARD` on 118.
-1. Caddy `tls_insecure_skip_verify` to PVE and PBS: trust `pve-root-ca.pem`
-   (`tls_trust_pool`, `tls_server_name`), and pin PBS's certificate.
 1. `nextcloud.indud.io`: the origin-pull mTLS uses Cloudflare's global certificate, which
    every Cloudflare account shares. Move to zone-level AOP with an own certificate.
 1. Docker DOCKER-USER filter: order the unit `Before=docker.service` (it's open for

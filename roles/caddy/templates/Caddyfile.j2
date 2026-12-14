@@ -191,9 +191,11 @@ paperless.hjem.sh {
 
 pbs.hjem.sh {
 	import lan_only
+	# PBS's self-signed certificate (files/pbs-proxy.pem) names pbs.hjem.sh, not the address.
 	reverse_proxy 192.168.1.122:8007 {
 		transport http {
-			tls_insecure_skip_verify
+			tls_server_name pbs.hjem.sh
+			tls_trust_pool file /etc/caddy/pbs-proxy.pem
 		}
 	}
 }
@@ -210,9 +212,10 @@ pdf.hjem.sh {
 
 pve.hjem.sh {
 	import lan_only
+	# pve-ssl.pem is signed by pve's own CA (files/pve-root-ca.pem) and names 192.168.1.100.
 	reverse_proxy 192.168.1.100:8006 {
 		transport http {
-			tls_insecure_skip_verify
+			tls_trust_pool file /etc/caddy/pve-root-ca.pem
 		}
 	}
 }
