@@ -52,11 +52,58 @@
   ansible.builtin.set_fact:
     docker_present: "{{ not ansible_check_mode or 'docker-ce' in ansible_facts.packages }}"
 
+# Before Docker starts: the drop-in below needs the rules, and a recovery apply has
+# to be able to fix them (or remove the drop-in) when they stop Docker starting.
+- name: Write the DOCKER-USER rules
+  ansible.builtin.template:
+    src: docker-user-filter.rules.j2
+    dest: /etc/docker-user-filter.rules
+    owner: root
+    group: root
+    mode: "0644"
+    # A broken file would stop Docker starting (the drop-in below).
+    validate: /usr/sbin/iptables-restore --test --noflush %s
+  register: docker_user_rules
+  when: docker_user_filter | length > 0
+
+# docker-user-filter.service runs after Docker, and containers with a restart policy
+# start before it does. Loading the rules first too closes that gap at boot. No "-": if
+# they don't load, Docker doesn't start, rather than publish its ports unfiltered.
+- name: Create the Docker unit override directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: docker_user_filter | length > 0
+
+- name: Load the DOCKER-USER rules before Docker starts
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (roles/docker_host). See docker-user-filter.service.
+      [Service]
+      ExecStartPre=/usr/sbin/iptables-restore --noflush /etc/docker-user-filter.rules
+    dest: /etc/systemd/system/docker.service.d/user-filter.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: docker_user_filter | length > 0
+
+# With nothing left to filter, the drop-in would load stale rules at every Docker start.
+- name: Remove the pre-start load when nothing is filtered
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d/user-filter.conf
+    state: absent
+  when: docker_user_filter | length == 0
+
 - name: Run Docker
   ansible.builtin.systemd_service:
     name: docker
     state: started
     enabled: true
+    # Always: a retry after an apply cut off between the drop-in and a reload still loads it.
+    daemon_reload: true
   when: docker_present
 
 # Before daemon.json: dockerd won't start with log-driver loki and no plugin.
@@ -151,16 +198,6 @@
     group: root
     mode: "0644"
   register: docker_user_unit
-  when: docker_user_filter | length > 0
-
-- name: Write the DOCKER-USER rules
-  ansible.builtin.template:
-    src: docker-user-filter.rules.j2
-    dest: /etc/docker-user-filter.rules
-    owner: root
-    group: root
-    mode: "0644"
-  register: docker_user_rules
   when: docker_user_filter | length > 0
 
 - name: Run the DOCKER-USER filter
