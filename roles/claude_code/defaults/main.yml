@@ -41,8 +41,8 @@ claude_code_settings:
 claude_code_codex_model: gpt-6.2-sol
 claude_code_codex_effort: medium
 claude_code_codex_profiles:
-  deep: { model: gpt-6.2-astra, effort: high }
-  milestone: { model: gpt-6.2-astra, effort: xhigh }
+  deep: { model: gpt-6.3-astra, effort: high }
+  milestone: { model: gpt-6.3-astra, effort: xhigh }
   cheap: { model: gpt-6-luna, effort: low }
 
 # The rest of what sessions use (tasks/tools.yml, docker.yml, android.yml, skills.yml).
