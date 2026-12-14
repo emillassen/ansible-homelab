@@ -39,17 +39,18 @@
     path: /etc/systemd/system/homepage.service
   register: homepage_unit
 
-# Fetched before anything is stopped or removed, so a GitHub outage leaves the old
-# version running. The cache exists only during an upgrade; emptied on every run, so an
-# archive an interrupted one left behind (any version) doesn't stay.
-- name: Empty the download cache
+# The new version is downloaded and built in a root-only staging directory, and the old
+# tree is only replaced once the build worked, so a GitHub outage or a failed build leaves
+# the old version up. Emptied on every run, so a build an interrupted run left behind
+# (any version) doesn't stay.
+- name: Empty the staging directory
   ansible.builtin.file:
     path: /var/cache/ansible-homepage
     state: absent
 
-- name: Create the download cache
+- name: Create the staging directory
   ansible.builtin.file:
-    path: /var/cache/ansible-homepage
+    path: /var/cache/ansible-homepage/build
     state: directory
     owner: root
     group: root
@@ -66,8 +67,37 @@
     - homepage_install
     - not ansible_check_mode
 
-# Don't swap the tree under a running process.
-- name: Stop Homepage for the upgrade
+- name: Unpack the Homepage {{ homepage_version }} source
+  ansible.builtin.unarchive:
+    src: "{{ homepage_download.dest }}"
+    dest: /var/cache/ansible-homepage/build
+    remote_src: true
+    extra_opts: [--strip-components=1]
+    owner: root
+    group: root
+  when:
+    - homepage_install
+    - not ansible_check_mode
+
+# The build reads config/ (and writes logs/ there), as it did when it ran in place.
+# The copy is dropped at the swap; the live config/ is never touched. A fresh guest
+# has none yet, and the build starts from an empty one.
+- name: Copy the config into the staging build
+  ansible.builtin.shell:
+    cmd: |
+      set -eu
+      mkdir -p /var/cache/ansible-homepage/build/config
+      if [ -d {{ homepage_config | quote }} ]; then
+        cp -a {{ homepage_config | quote }}/. /var/cache/ansible-homepage/build/config/
+      fi
+  changed_when: true
+  when:
+    - homepage_install
+    - not ansible_check_mode
+
+# The build peaks near 1.8 GB and the guest has 2 GB, so Homepage stops for it. The old
+# tree is untouched until the swap, so a failed build starts the old version again.
+- name: Stop Homepage for the build
   ansible.builtin.systemd_service:
     name: homepage
     state: stopped
@@ -75,47 +105,66 @@
     - homepage_install
     - homepage_unit.stat.exists
 
-# Cleared before the tree is touched, so a failed upgrade is never taken for the old version.
+- name: Build Homepage {{ homepage_version }}
+  when:
+    - homepage_install
+    - not ansible_check_mode
+  block:
+    # pnpm-workspace.yaml lists which dependencies may run build scripts.
+    - name: Install the dependencies
+      ansible.builtin.command:
+        cmd: pnpm install --frozen-lockfile
+        chdir: /var/cache/ansible-homepage/build
+      environment:
+        CI: "true"
+      changed_when: true
+
+    - name: Build Homepage
+      ansible.builtin.command:
+        cmd: pnpm build
+        chdir: /var/cache/ansible-homepage/build
+      environment:
+        CI: "true"
+        NEXT_TELEMETRY_DISABLED: "1"
+        NEXT_PUBLIC_VERSION: v{{ homepage_version }}
+        NEXT_PUBLIC_REVISION: source
+      changed_when: true
+  rescue:
+    - name: Start the old Homepage again
+      ansible.builtin.systemd_service:
+        name: homepage
+        state: started
+      when: homepage_unit.stat.exists
+
+    - name: Fail the upgrade
+      ansible.builtin.fail:
+        msg: >-
+          The Homepage {{ homepage_version }} build failed;
+          {{ 'the old version is running again' if homepage_unit.stat.exists else 'there was no older version to go back to' }}.
+
+# Cleared before the tree is touched, so a failed swap is never taken for the old version.
 - name: Clear the version marker
   ansible.builtin.file:
     path: "{{ homepage_dir }}/.version"
     state: absent
   when: homepage_install
 
-# Everything but config/ goes, so files a version dropped don't linger or break the build.
-- name: Find the old app files
-  ansible.builtin.find:
-    paths: "{{ homepage_dir }}"
-    file_type: any
-    hidden: true
-    excludes: ["config"]
-  register: homepage_old
-  when: homepage_install
-
-- name: Remove the old app files
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: absent
-  loop: "{{ homepage_old.files | default([]) }}"
-  loop_control:
-    label: "{{ item.path | basename }}"
-  when: homepage_install
-
-- name: Unpack the Homepage {{ homepage_version }} source
-  ansible.builtin.unarchive:
-    src: "{{ homepage_download.dest }}"
-    dest: "{{ homepage_dir }}"
-    remote_src: true
-    extra_opts: [--strip-components=1]
-    owner: root
-    group: root
-  # Under --check the app directory may not exist yet.
+# Everything but config/ is replaced, so files a version dropped don't linger. mv within
+# one filesystem is a rename.
+- name: Swap in the new build
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      find {{ homepage_dir | quote }} -mindepth 1 -maxdepth 1 ! -name config -exec rm -rf -- {} +
+      find /var/cache/ansible-homepage/build -mindepth 1 -maxdepth 1 ! -name config -exec mv -t {{ homepage_dir | quote }} -- {} +
+    executable: /bin/bash
   when:
     - homepage_install
     - not ansible_check_mode
+  changed_when: true
   notify: Restart homepage
 
-- name: Remove the download cache
+- name: Remove the staging directory
   ansible.builtin.file:
     path: /var/cache/ansible-homepage
     state: absent
@@ -123,32 +172,7 @@
     - homepage_install
     - not ansible_check_mode
 
-# pnpm-workspace.yaml lists which dependencies may run build scripts.
-- name: Install the dependencies
-  ansible.builtin.command:
-    cmd: pnpm install --frozen-lockfile
-    chdir: "{{ homepage_dir }}"
-  environment:
-    CI: "true"
-  when:
-    - homepage_install
-    - not ansible_check_mode
-
-- name: Build Homepage
-  ansible.builtin.command:
-    cmd: pnpm build
-    chdir: "{{ homepage_dir }}"
-  environment:
-    CI: "true"
-    NEXT_TELEMETRY_DISABLED: "1"
-    NEXT_PUBLIC_VERSION: v{{ homepage_version }}
-    NEXT_PUBLIC_REVISION: source
-  when:
-    - homepage_install
-    - not ansible_check_mode
-  notify: Restart homepage
-
-# The build runs as root and creates config/logs/homepage.log; hand it all back.
+# Homepage's own files under config/ (logs/, skeletons) stay the homepage user's.
 - name: Give config/ to the homepage user
   ansible.builtin.file:
     path: "{{ homepage_config }}"

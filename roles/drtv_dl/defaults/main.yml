@@ -3,7 +3,10 @@
 # the README). Each directory under it with a drtv-series.txt is a library drtv-dl keeps current.
 drtv_dl_root: /mnt/drtv
 drtv_dl_home: /opt/drtv-dl
-drtv_dl_venv: "{{ drtv_dl_home }}/venv"
+# A symlink to the newest working build (venv-<time> under drtv_dl_home), on PATH for
+# drtv-dl and its timer. Not "venv": that was the build directory before they were
+# versioned, and is removed once nothing runs from it.
+drtv_dl_venv: "{{ drtv_dl_home }}/current"
 drtv_dl_on_calendar: "*-*-* 10:00"
 # The files yt-dlp is installed and patched from; a change to any of them rebuilds it.
 drtv_dl_build_files:
