@@ -27,6 +27,33 @@
   ansible.builtin.set_fact:
     bentopdf_install: "{{ (bentopdf_marker.content | default('') | b64decode | trim) != bentopdf_version }}"
 
+# Fetched before anything is stopped or removed, so a GitHub outage leaves the old
+# version running. The cache exists only during an upgrade; emptied on every run, so an
+# archive an interrupted one left behind (any version) doesn't stay.
+- name: Empty the download cache
+  ansible.builtin.file:
+    path: /var/cache/ansible-bentopdf
+    state: absent
+
+- name: Create the download cache
+  ansible.builtin.file:
+    path: /var/cache/ansible-bentopdf
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when: bentopdf_install
+
+- name: Download BentoPDF {{ bentopdf_version }}
+  ansible.builtin.get_url:
+    url: https://github.com/alam00000/bentopdf/releases/download/v{{ bentopdf_version }}/dist-simple-{{ bentopdf_version }}.zip
+    dest: /var/cache/ansible-bentopdf/dist-simple-{{ bentopdf_version }}.zip
+    mode: "0600"
+  register: bentopdf_download
+  when:
+    - bentopdf_install
+    - not ansible_check_mode
+
 # Cleared before the tree is touched, so a failed upgrade is never taken for the old version.
 - name: Clear the version marker
   ansible.builtin.file:
@@ -50,11 +77,19 @@
 
 - name: Unpack BentoPDF {{ bentopdf_version }}
   ansible.builtin.unarchive:
-    src: https://github.com/alam00000/bentopdf/releases/download/v{{ bentopdf_version }}/dist-simple-{{ bentopdf_version }}.zip
+    src: "{{ bentopdf_download.dest }}"
     dest: "{{ bentopdf_root }}"
     remote_src: true
     owner: root
     group: root
+  when:
+    - bentopdf_install
+    - not ansible_check_mode
+
+- name: Remove the download cache
+  ansible.builtin.file:
+    path: /var/cache/ansible-bentopdf
+    state: absent
   when:
     - bentopdf_install
     - not ansible_check_mode
