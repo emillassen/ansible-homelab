@@ -79,6 +79,14 @@ esac
 exec 9>/home/ansible/run.lock
 flock -n 9 || { echo "busy: another sync or run holds the lock" >&2; exit 75; }
 
+# sync writes the commit it copied once the copy and the tooling are done; an interrupted
+# sync leaves /opt/ansible half-copied and the marker missing.
+head=$(git -C "$home/src" rev-parse HEAD) || { echo "refusing: can't read $home/src's commit" >&2; exit 1; }
+if [ "$(cat "$home/.synced" 2>/dev/null)" != "$head" ]; then
+  echo "refusing: /opt/ansible isn't a finished copy of $home/src; run sync" >&2
+  exit 1
+fi
+
 # sync writes the hash after the tooling installs all succeed.
 want=$(cd /opt/ansible && sha256sum requirements-uv.txt requirements.txt requirements.yml | sha256sum | cut -d' ' -f1)
 if [ "$(cat "$home/.tooling-installed" 2>/dev/null)" != "$want" ]; then

@@ -3,6 +3,8 @@
 # copy it to /opt/ansible. Runs as the ansible user on the controller. The Python and
 # collection installs run only when the requirement files changed; their hash goes to
 # .tooling-installed after all three succeed, and run refuses without a matching one.
+# .synced holds the commit /opt/ansible was copied from, written last: an interrupted
+# copy leaves it missing, and run refuses a half-copied tree.
 set -Eeuo pipefail
 
 if [ "$(id -u)" -eq 0 ]; then
@@ -44,6 +46,7 @@ else
   git merge-base --is-ancestor HEAD "$target" || { echo "refusing: $home/src is ahead of or diverged from $target" >&2; exit 1; }
   git merge --quiet --ff-only "$target"
 fi
+rm -f "$home/.synced"
 rsync -a --delete --exclude .git "$home/src/" /opt/ansible/
 
 marker="$home/.tooling-installed"
@@ -55,5 +58,6 @@ if [ "$(cat "$marker" 2>/dev/null)" != "$want" ]; then
   "$home/venv/bin/ansible-galaxy" collection install --upgrade -r /opt/ansible/requirements.yml -p "$home/collections"
   echo "$want" > "$marker"
 fi
+git rev-parse HEAD > "$home/.synced"
 
 git log -1 --oneline
