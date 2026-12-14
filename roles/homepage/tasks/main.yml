@@ -39,8 +39,8 @@
     path: /etc/systemd/system/homepage.service
   register: homepage_unit
 
-# The new version is downloaded and built in a root-only staging directory while the old
-# one keeps running; only the swap stops it, so a GitHub outage or a failed build leaves
+# The new version is downloaded and built in a root-only staging directory, and the old
+# tree is only replaced once the build worked, so a GitHub outage or a failed build leaves
 # the old version up. Emptied on every run, so a build an interrupted run left behind
 # (any version) doesn't stay.
 - name: Empty the staging directory
@@ -89,38 +89,50 @@
     - homepage_install
     - not ansible_check_mode
 
-# pnpm-workspace.yaml lists which dependencies may run build scripts.
-- name: Install the dependencies
-  ansible.builtin.command:
-    cmd: pnpm install --frozen-lockfile
-    chdir: /var/cache/ansible-homepage/build
-  environment:
-    CI: "true"
-  when:
-    - homepage_install
-    - not ansible_check_mode
-
-- name: Build Homepage
-  ansible.builtin.command:
-    cmd: pnpm build
-    chdir: /var/cache/ansible-homepage/build
-  environment:
-    CI: "true"
-    NEXT_TELEMETRY_DISABLED: "1"
-    NEXT_PUBLIC_VERSION: v{{ homepage_version }}
-    NEXT_PUBLIC_REVISION: source
-  when:
-    - homepage_install
-    - not ansible_check_mode
-
-# Don't swap the tree under a running process.
-- name: Stop Homepage for the upgrade
+# The build peaks near 1.8 GB and the guest has 2 GB, so Homepage stops for it. The old
+# tree is untouched until the swap, so a failed build starts the old version again.
+- name: Stop Homepage for the build
   ansible.builtin.systemd_service:
     name: homepage
     state: stopped
   when:
     - homepage_install
     - homepage_unit.stat.exists
+
+- name: Build Homepage {{ homepage_version }}
+  when:
+    - homepage_install
+    - not ansible_check_mode
+  block:
+    # pnpm-workspace.yaml lists which dependencies may run build scripts.
+    - name: Install the dependencies
+      ansible.builtin.command:
+        cmd: pnpm install --frozen-lockfile
+        chdir: /var/cache/ansible-homepage/build
+      environment:
+        CI: "true"
+      changed_when: true
+
+    - name: Build Homepage
+      ansible.builtin.command:
+        cmd: pnpm build
+        chdir: /var/cache/ansible-homepage/build
+      environment:
+        CI: "true"
+        NEXT_TELEMETRY_DISABLED: "1"
+        NEXT_PUBLIC_VERSION: v{{ homepage_version }}
+        NEXT_PUBLIC_REVISION: source
+      changed_when: true
+  rescue:
+    - name: Start the old Homepage again
+      ansible.builtin.systemd_service:
+        name: homepage
+        state: started
+      when: homepage_unit.stat.exists
+
+    - name: Fail the upgrade
+      ansible.builtin.fail:
+        msg: "The Homepage {{ homepage_version }} build failed; the old version is running again."
 
 # Cleared before the tree is touched, so a failed swap is never taken for the old version.
 - name: Clear the version marker
@@ -130,7 +142,7 @@
   when: homepage_install
 
 # Everything but config/ is replaced, so files a version dropped don't linger. mv within
-# one filesystem is a rename, so Homepage is down for seconds, not for the build.
+# one filesystem is a rename.
 - name: Swap in the new build
   ansible.builtin.shell:
     cmd: |
