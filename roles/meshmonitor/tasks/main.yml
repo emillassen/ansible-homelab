@@ -16,7 +16,33 @@
     mode: "0644"
   register: meshmonitor_compose
 
-# Stored device keys and passwords are sealed with it, so it must stay the same.
+- name: Check for the migrated data
+  ansible.builtin.stat:
+    path: "{{ meshmonitor_marker }}"
+  register: meshmonitor_migrated
+
+- name: Read the session secret in use
+  ansible.builtin.slurp:
+    src: "{{ meshmonitor_project }}/.env"
+  register: meshmonitor_env_current
+  failed_when: false
+  no_log: true
+  when: meshmonitor_migrated.stat.exists
+
+# Stored device keys and passwords are sealed with it, so a vault edit must not
+# replace the one the data was written with (migrate_export makes the same check).
+- name: Check that the vault holds the session secret in use
+  ansible.builtin.assert:
+    that: (meshmonitor_env_current.content | b64decode) == "SESSION_SECRET=" ~ meshmonitor_session_secret ~ "\n"
+    fail_msg: >-
+      SESSION_SECRET in {{ meshmonitor_project }}/.env differs from
+      vault_meshmonitor_session_secret. Changing it locks out the stored device keys and
+      passwords: put the one in .env back in the vault.
+    quiet: true
+  when:
+    - meshmonitor_migrated.stat.exists
+    - meshmonitor_env_current.content is defined
+
 - name: Write the session secret
   ansible.builtin.copy:
     content: "SESSION_SECRET={{ meshmonitor_session_secret }}\n"
@@ -26,11 +52,6 @@
     mode: "0600"
   no_log: true
   register: meshmonitor_env
-
-- name: Check for the migrated data
-  ansible.builtin.stat:
-    path: "{{ meshmonitor_marker }}"
-  register: meshmonitor_migrated
 
 - name: Check for the USB companion
   ansible.builtin.stat:
