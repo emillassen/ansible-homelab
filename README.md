@@ -166,6 +166,15 @@ echo '192.168.1.103 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN7/JqYY7GI01EM9kvQxQYfS
 
 Commit and push. The controller only gets code from GitHub.
 
+After switching between the main and the backup YubiKey, SSH fails with `sign_and_send_pubkey: signing failed … agent refused operation`. Both carry the same key, but gpg-agent remembers which card's serial number it was on. With the other YubiKey plugged in, make it relearn:
+
+```sh
+gpg-connect-agent "scd serialno" "learn --force" /bye
+ssh-add -l
+```
+
+`ssh-add -l` should list the key again, with the new YubiKey's `cardno:`. If SSH still refuses, `gpgconf --kill gpg-agent` and try again.
+
 ### `code`: the agents' key (optional)
 
 Skip this until you want the Claude Code sessions on `code` to run `sync`, `check` and `apply`. The first `apply` on `code` makes the key and prints it. Put it in `agent_ssh_key` in `inventory/group_vars/all/main.yml`, commit, push, then:
