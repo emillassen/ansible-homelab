@@ -76,11 +76,13 @@
     - paperless-export.timer
   register: paperless_export_units
 
-# Under --check on a fresh guest the units aren't written yet.
+# Under --check on a fresh guest the units aren't written yet. Only in production: the
+# backup share is mounted there only (nfs_automount), and a fresh guest's export must not
+# replace the production one.
 - name: Run the nightly export timer
   ansible.builtin.systemd_service:
     name: paperless-export.timer
-    state: started
-    enabled: true
+    state: "{{ 'started' if net_production else 'stopped' }}"
+    enabled: "{{ net_production }}"
     daemon_reload: "{{ paperless_export_units is changed }}"
   when: not ansible_check_mode or paperless_export_units is not changed

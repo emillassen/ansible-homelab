@@ -1,6 +1,8 @@
 ---
 # Same guards as the start task, and skipped when that task has just started it, so an
-# upgrade reconnects to the coordinator once and nothing runs before production.
+# upgrade reconnects to the coordinator once and nothing runs before production. status
+# is the unit before the task ran; "changed" alone would also be true when the task only
+# enabled a unit that was already running.
 - name: Restart zigbee2mqtt
   ansible.builtin.systemd_service:
     name: zigbee2mqtt
@@ -10,4 +12,4 @@
     - not ansible_check_mode
     - net_production
     - zigbee2mqtt_config.stat.exists
-    - zigbee2mqtt_service is not changed
+    - zigbee2mqtt_service.status.ActiveState | default('') in ['active', 'activating', 'reloading']
