@@ -10,11 +10,12 @@ set -Euo pipefail
 out=$(mktemp)
 trap 'rm -f "$out"' EXIT
 
-# 75: another sync or run holds the lock. Wait for it, up to half an hour.
-for _ in 1 2 3 4 5 6; do
+# 75: another sync or run holds the lock. Wait for it, up to half an hour: the last
+# try is at 30 minutes, with no sleep after it.
+for try in 1 2 3 4 5 6 7; do
   rc=0
   /usr/local/sbin/ansible-run verify >"$out" 2>&1 || rc=$?
-  [ "$rc" -eq 75 ] || break
+  [ "$rc" -eq 75 ] && [ "$try" -lt 7 ] || break
   sleep 300
 done
 cat "$out"
