@@ -1,0 +1,8 @@
+---
+# Deletes data_copy_name's copy on the controller: after its import, or when the import
+# is skipped because it was done already.
+- name: Delete the staging copy
+  ansible.builtin.file:
+    path: "{{ data_copy_staging }}/{{ data_copy_name }}.tar.gz"
+    state: absent
+  delegate_to: localhost
