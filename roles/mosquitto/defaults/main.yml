@@ -19,7 +19,4 @@ mosquitto_acl_users:
   # publish topic and Home Assistant discovery (payload format 4).
   - user: amsreader
     topics: ["readwrite amsreader/#", "readwrite homeassistant/#"]
-  # The old shared login, until all three clients have their own (README).
-  - user: mqttuser
-    topics: ["readwrite #"]
 mosquitto_staging: /home/ansible/transfer/mosquitto
