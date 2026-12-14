@@ -115,7 +115,4 @@
   when: data_copy_service != ""
 
 - name: Delete the staging copy
-  ansible.builtin.file:
-    path: "{{ data_copy_staging }}/{{ data_copy_name }}.tar.gz"
-    state: absent
-  delegate_to: localhost
+  ansible.builtin.include_tasks: drop_staging.yml
