@@ -29,6 +29,20 @@
       ansible.builtin.set_fact:
         migrate_ready: true
 
+    # A file only this guest has, so the old guest can tell it isn't the same machine
+    # (both names reaching the old one after a missed address change would otherwise
+    # export into itself). /run is per guest and in memory.
+    - name: Pick a name for the probe
+      ansible.builtin.set_fact:
+        migrate_probe: "/run/migrate-probe-{{ lookup('ansible.builtin.password', '/dev/null', chars=['ascii_lowercase', 'digits'], length=20) }}"
+
+    - name: Leave a probe on the new guest
+      ansible.builtin.copy:
+        content: ""
+        dest: "{{ migrate_probe }}"
+        mode: "0600"
+      check_mode: false
+
 - name: Export from the old guest
   hosts: legacy
   gather_facts: false
@@ -41,6 +55,35 @@
           | selectattr('legacy_host', 'defined') | selectattr('legacy_host', 'eq', inventory_hostname)
           | selectattr('migrate_ready', 'defined') | list | length > 0
         fail_msg: "No new guest with legacy_host: {{ inventory_hostname }} in this run. Run with --limit <host>,{{ inventory_hostname }}"
+
+    - name: Look for the new guest's probe here
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: >-
+        {{ groups['managed'] | map('extract', hostvars)
+           | selectattr('legacy_host', 'defined') | selectattr('legacy_host', 'eq', inventory_hostname)
+           | selectattr('migrate_probe', 'defined') | map(attribute='migrate_probe') | list }}
+      register: migrate_probe_here
+
+    # Before the check, so a refusal leaves nothing behind either.
+    - name: Remove the probe from the new guest
+      ansible.builtin.file:
+        path: "{{ hostvars[item].migrate_probe }}"
+        state: absent
+      delegate_to: "{{ item }}"
+      loop: >-
+        {{ groups['managed'] | map('extract', hostvars)
+           | selectattr('legacy_host', 'defined') | selectattr('legacy_host', 'eq', inventory_hostname)
+           | selectattr('migrate_probe', 'defined') | map(attribute='inventory_hostname') | list }}
+      check_mode: false
+
+    - name: Check that the old and the new guest are different machines
+      ansible.builtin.assert:
+        that: migrate_probe_here.results | selectattr('stat.exists') | list | length == 0
+        fail_msg: >-
+          {{ inventory_hostname }} and its new guest are the same machine: check both
+          ansible_host addresses and host keys before migrating.
+        quiet: true
 
     - name: Check that the old guest has something to migrate
       ansible.builtin.assert:
