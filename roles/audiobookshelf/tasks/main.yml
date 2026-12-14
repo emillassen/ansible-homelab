@@ -38,3 +38,14 @@
     - net_production
     - audiobookshelf_migrated.stat.exists
     - not ansible_check_mode or (docker_present and audiobookshelf_compose is not changed)
+
+# Back out of production (a rollback), the shares no longer mount at boot, but Docker
+# would still restart a container that ran before (unless-stopped) on the empty
+# mount points. Stopped here, it stays down across reboots.
+- name: Stop Audiobookshelf outside production
+  community.docker.docker_compose_v2:
+    project_src: "{{ audiobookshelf_project }}"
+    state: stopped
+  when:
+    - not net_production
+    - not ansible_check_mode or (docker_present and audiobookshelf_compose is not changed)
