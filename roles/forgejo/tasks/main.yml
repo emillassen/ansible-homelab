@@ -250,3 +250,21 @@
         label: "{{ item.item }}"
       no_log: true
       changed_when: true
+
+    # After the creation, so one bad repository doesn't keep new ones from being mirrored.
+    # A repository that exists but stopped being a private pull mirror (converted in the
+    # UI, or made public) would otherwise count as there; forgejo-mirror-check only counts
+    # mirrors, so one gone would hide among the rest.
+    - name: Check that each existing one is still a private mirror
+      ansible.builtin.assert:
+        that: forgejo_not_mirrors | length == 0
+        fail_msg: >-
+          Not a private pull mirror any more: {{ forgejo_not_mirrors | join(', ') }}. Make it
+          one again in Forgejo, or delete it and the next apply mirrors it again.
+        quiet: true
+      vars:
+        forgejo_not_mirrors: >-
+          {{ forgejo_existing.results | selectattr('status', 'eq', 200)
+             | rejectattr('json.mirror', 'true') | map(attribute='item') | list
+             + forgejo_existing.results | selectattr('status', 'eq', 200)
+             | rejectattr('json.private', 'true') | map(attribute='item') | list | unique }}
