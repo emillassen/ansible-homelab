@@ -16,7 +16,7 @@ Hosts with `docker_loki_default: false` use `json-file` instead (the Loki VM its
 
 ## Postgres majors
 
-`tasks/postgres_major.yml` moves a Compose project's Postgres to a new major by dump and restore; Miniflux and Paperless include it after writing their compose files. The official image keeps each major in its own directory in the volume (`<major>/docker`), and won't start a new major while an older one is in the volume. It dumps from the still-running old container, moves the old directory out of the mount to `postgres-<old>` next to `_data`, starts the new major, restores, and writes `.postgres-<major>` in the project directory. `postgres-<old>` is the way back; delete it by hand once the new major has run fine.
+`tasks/postgres_major.yml` moves a Compose project's Postgres to a new major by dump and restore; Miniflux and Paperless include it after writing their compose files. The official image keeps each major in its own directory in the volume (`<major>/docker`), and won't start a new major while an older one is in the volume. It dumps from the still-running old container, moves the old directory out of the mount to `postgres-<old>` next to `_data`, starts the new major, restores, and writes `.postgres-<major>` in the project directory. `postgres-<old>` is the way back; delete it by hand once the new major has run fine. An interrupted upgrade resumes on the next apply: the apps are stopped again, and the dump (`postgres-upgrade.dump`, with the major it's from in `.from`) is taken again while the old cluster is still in the mount and that major answers, and kept once the cluster has moved out.
 
 ## Resources
 

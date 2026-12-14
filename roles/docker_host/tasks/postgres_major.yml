@@ -68,23 +68,59 @@
     - docker_host_pg_pending | bool
     - not ansible_check_mode
   block:
-    # The old container is still running the old major; the compose file change
-    # hasn't been applied to it yet.
-    - name: Stop the apps and dump the old database
-      when: not docker_host_pg_dump_file.stat.exists
-      block:
-        - name: Stop the apps
-          ansible.builtin.command: docker stop {{ docker_host_pg_app_containers | join(' ') }}
-          changed_when: true
+    # On a retry too: an app started again since (by hand, or a compose up) would write
+    # to a database that is about to be dumped or replaced. One Docker confirms is gone
+    # counts as stopped; any Docker error fails.
+    - name: Stop the apps
+      ansible.builtin.shell:
+        cmd: >-
+          for c in {{ docker_host_pg_app_containers | map('quote') | join(' ') }}; do
+          id=$(docker container ls --all --quiet --filter "name=^$c\$") || exit 1;
+          [ -z "$id" ] || docker stop "$c" >/dev/null || exit 1;
+          done
+      changed_when: true
 
-        - name: Dump the old database
-          ansible.builtin.shell:
-            cmd: >-
-              set -o pipefail && umask 077 &&
-              docker exec {{ docker_host_pg_container }} pg_dump -U {{ docker_host_pg_user }} -d {{ docker_host_pg_db }} --format=custom
-              > {{ docker_host_pg_dumpfile }}.part && mv {{ docker_host_pg_dumpfile }}.part {{ docker_host_pg_dumpfile }}
-            executable: /bin/bash
-          changed_when: true
+    # The major the saved dump was taken from (a dump from before this was recorded: none,
+    # so it's kept). A later target must not replace a good dump with one of a half-restored
+    # newer cluster.
+    - name: Read which major the saved dump is from
+      ansible.builtin.command:
+        cmd: cat {{ docker_host_pg_dumpfile }}.from
+      register: docker_host_pg_dump_from
+      changed_when: false
+      failed_when: false
+
+    # Asks the server, so a container already replaced by the new image (refusing to
+    # start beside the old cluster) doesn't count.
+    - name: Ask which major the running Postgres is
+      ansible.builtin.command:
+        cmd: timeout 30 docker exec {{ docker_host_pg_container }} psql -U {{ docker_host_pg_user }} -d {{ docker_host_pg_db }} -tAc 'SHOW server_version_num'
+      register: docker_host_pg_running
+      changed_when: false
+      failed_when: false
+      # Only a dump next to the old cluster can be redone.
+      when: docker_host_pg_dump_file.stat.exists and docker_host_pg_old | int > 0
+
+    # The old container is still running the old major; the compose file change
+    # hasn't been applied to it yet. A dump from an interrupted run is redone while the
+    # old cluster is still in the mount and the old major answers (it may have taken writes
+    # since) and the dump is from that major; once the cluster is moved out, the dump is
+    # the only copy and is kept.
+    - name: Dump the old database
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail && umask 077 &&
+          docker exec {{ docker_host_pg_container }} pg_dump -U {{ docker_host_pg_user }} -d {{ docker_host_pg_db }} --format=custom
+          > {{ docker_host_pg_dumpfile }}.part && echo {{ docker_host_pg_old | int }} > {{ docker_host_pg_dumpfile }}.from.part
+          && mv {{ docker_host_pg_dumpfile }}.from.part {{ docker_host_pg_dumpfile }}.from
+          && mv {{ docker_host_pg_dumpfile }}.part {{ docker_host_pg_dumpfile }}
+        executable: /bin/bash
+      changed_when: true
+      when: >-
+        not docker_host_pg_dump_file.stat.exists
+        or (docker_host_pg_old | int > 0 and docker_host_pg_running.rc | default(1) == 0
+            and docker_host_pg_running.stdout | trim | int // 10000 == docker_host_pg_old | int
+            and docker_host_pg_dump_from.stdout | default('') | trim == docker_host_pg_old | string)
 
     # The old one, or the new one stuck refusing to start next to the old cluster.
     - name: Stop Postgres
@@ -125,8 +161,11 @@
     # major can never restore one left behind by this one.
     - name: Delete the dump
       ansible.builtin.file:
-        path: "{{ docker_host_pg_dumpfile }}"
+        path: "{{ item }}"
         state: absent
+      loop:
+        - "{{ docker_host_pg_dumpfile }}"
+        - "{{ docker_host_pg_dumpfile }}.from"
 
     - name: Mark the upgrade done
       ansible.builtin.copy:
