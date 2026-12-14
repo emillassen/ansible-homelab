@@ -10,6 +10,7 @@ What Ansible can't do here is in the bootstrap section of the [project README](.
 | ------------------------ | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | yours                    | `root`         | anything                                                                                                                                                  |
 | yours                    | `ansible`      | `sync`, `run check`, `run apply`, `run verify`, `run provision`, `run migrate`, `run nightly`, `run hold`, `run release`, `run held`, `run weekly`        |
+| your work key            | `ansible`      | the same as yours, from WireGuard (`wireguard_lan_ip`) only, when `work_ssh_key` is set; empty it and apply the controller to revoke                      |
 | `code-ansible`           | `ansible`      | `sync`, `run check`, `run apply`, `run verify`, `run held`, `run weekly`, `run nightly --dry-run`, from `code` (`.225`) only, when `agent_ssh_key` is set |
 | the controller's own key | `root`         | anything (the controller manages itself)                                                                                                                  |
 

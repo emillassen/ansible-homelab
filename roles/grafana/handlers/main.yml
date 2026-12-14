@@ -1,8 +1,11 @@
 ---
-# Not before `run migrate`: a start without data/ makes a new, empty Grafana.
+# Not before `run migrate`: a start without data/ makes a new, empty Grafana. Only
+# Grafana: its provisioning changed, and Prometheus shouldn't miss scrapes for it.
 - name: Restart grafana
   community.docker.docker_compose_v2:
     project_src: "{{ grafana_project }}"
+    services:
+      - grafana
     state: restarted
   when:
     - not ansible_check_mode

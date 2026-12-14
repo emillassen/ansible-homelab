@@ -98,10 +98,12 @@
       changed_when: true
       when: not ansible_check_mode
 
-    # The running Gatus keeps the old inode; the restart picks up the new binary.
+    # The running Gatus keeps the old inode; the restart picks up the new binary. The old
+    # spec goes first: cut off before the new one is written, the next run builds again
+    # rather than trust a spec for the binary this one replaced.
     - name: Install the new binary
-      ansible.builtin.command:
-        cmd: mv {{ gatus_bin }}.new {{ gatus_bin }}
+      ansible.builtin.shell:
+        cmd: rm -f {{ gatus_build_dir }}/build-spec && mv {{ gatus_bin }}.new {{ gatus_bin }}
       changed_when: true
       when: not ansible_check_mode
       notify: Restart gatus

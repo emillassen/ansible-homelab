@@ -4,5 +4,6 @@
     name: adguardhome
     state: restarted
     daemon_reload: true
-  # Not before the data is here, and not when this run has just started it.
-  when: adguard_migrated.stat.exists and adguard_service is not changed
+  # Not before the data is here, and not when this run has just started it (status is
+  # the unit before the start task; "changed" is also true when it only enabled it).
+  when: adguard_migrated.stat.exists and adguard_service.status.ActiveState | default('') in ['active', 'activating', 'reloading']

@@ -120,6 +120,17 @@
     path: "{{ immich_marker }}"
   register: immich_migrated
 
+# Once restored, a missing cluster isn't a fresh guest: Postgres would make an empty one
+# and Immich would start a new install beside the existing library.
+- name: Refuse a restored install without its database
+  ansible.builtin.assert:
+    that: immich_pg_present.stat.exists
+    fail_msg: >-
+      {{ immich_marker }} is there but {{ immich_project }}/postgres/PG_VERSION isn't: the
+      database is missing. Put it back (or restore it) before Immich starts.
+    quiet: true
+  when: immich_migrated.stat.exists
+
 # Before the restore only the empty database runs; the server would set up a
 # new, empty install in it.
 - name: Run the database
