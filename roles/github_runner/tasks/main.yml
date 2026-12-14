@@ -31,6 +31,32 @@
   loop_control:
     label: "{{ item.user }}"
 
+# docker.yml only ever adds the group. Before it, so an apply that would leave two
+# runners with Docker stops before granting it to a second.
+- name: Read the groups of the runners without Docker
+  ansible.builtin.command:
+    argv: [id, -nG, "{{ item.user }}"]
+  loop: "{{ github_runners | rejectattr('docker') }}"
+  loop_control:
+    label: "{{ item.user }}"
+  register: github_runner_groups
+  changed_when: false
+  # Only under --check may the user be missing (not really created above).
+  failed_when: github_runner_groups.rc != 0 and not ansible_check_mode
+  check_mode: false
+
+- name: Check that only the Docker runner has Docker
+  ansible.builtin.assert:
+    that: "'docker' not in item.stdout.split()"
+    fail_msg: >-
+      {{ item.item.user }} has docker: false but is in the docker group. Stop {{ item.item.unit }}
+      and run gpasswd --delete {{ item.item.user }} docker (the role README).
+    quiet: true
+  loop: "{{ github_runner_groups.results }}"
+  loop_control:
+    label: "{{ item.item.user }}"
+  when: item.rc == 0
+
 - name: Install Docker
   ansible.builtin.include_tasks: docker.yml
 
@@ -42,6 +68,16 @@
     group: root
     mode: "0700"
   register: github_runner_cache_dir
+
+# Root-only, unlike the runners' directories: records that the runner's dependencies
+# went in, so a failed install is retried (config.sh alone would mark it done).
+- name: Create the state directory
+  ansible.builtin.file:
+    path: "{{ github_runner_state }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
 
 - name: Install the Android command-line tools
   ansible.builtin.include_tasks: android.yml

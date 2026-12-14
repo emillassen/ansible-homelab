@@ -12,6 +12,20 @@
     path: "{{ github_runner.dir }}/config.sh"
   register: github_runner_installed
 
+# Per version, so a new install of another release runs its script; a runner that
+# updates itself (README) keeps the marker of the release it was installed from.
+- name: Look for its dependencies
+  ansible.builtin.find:
+    paths: "{{ github_runner_state }}"
+    patterns: dependencies-*
+  register: github_runner_deps_markers
+
+- name: Note whether they need installing
+  ansible.builtin.set_fact:
+    github_runner_deps_needed: >-
+      {{ (github_runner_state ~ '/dependencies-' ~ github_runner_version) not in (github_runner_deps_markers.files | map(attribute='path'))
+         and (not github_runner_installed.stat.exists or github_runner_deps_markers.matched == 0) }}
+
 # GitHub publishes no checksum file; each release's notes carry one per platform between
 # <!-- BEGIN SHA linux-x64 --> and <!-- END SHA linux-x64 -->.
 - name: Read the release notes for its checksum
@@ -20,7 +34,7 @@
     return_content: true
   register: github_runner_release
   check_mode: false
-  when: not github_runner_installed.stat.exists
+  when: not github_runner_installed.stat.exists or github_runner_deps_needed | bool
 
 - name: Download runner {{ github_runner_version }}
   ansible.builtin.get_url:
@@ -33,8 +47,42 @@
     github_runner_tarball: actions-runner-linux-x64-{{ github_runner_version }}.tar.gz
   register: github_runner_download
   when:
-    - not github_runner_installed.stat.exists
+    - not github_runner_installed.stat.exists or github_runner_deps_needed | bool
     - not (ansible_check_mode and github_runner_cache_dir is changed)
+
+# Its own script, installing the .NET runtime's libraries (libicu and the rest). Run as
+# root, so from a root-only copy of the checked tarball, not the runner's directory,
+# which the runner's user (and so any job) can write to. Before unpacking it there, so
+# config.sh (which marks the runner installed) only appears once this has run.
+- name: Install the runner's dependencies
+  when: github_runner_deps_needed | bool and not ansible_check_mode
+  block:
+    - name: Unpack a root-only copy of the runner
+      ansible.builtin.unarchive:
+        src: "{{ github_runner_download.dest }}"
+        dest: "{{ github_runner_cache }}"
+        remote_src: true
+        include: [./bin/installdependencies.sh]
+        owner: root
+        group: root
+
+    - name: Run its dependency script
+      ansible.builtin.command:
+        cmd: "{{ github_runner_cache }}/bin/installdependencies.sh"
+      changed_when: true
+
+    - name: Note that the dependencies are installed
+      ansible.builtin.copy:
+        content: ""
+        dest: "{{ github_runner_state }}/dependencies-{{ github_runner_version }}"
+        owner: root
+        group: root
+        mode: "0600"
+  always:
+    - name: Remove the root-only copy
+      ansible.builtin.file:
+        path: "{{ github_runner_cache }}/bin"
+        state: absent
 
 - name: Unpack the runner
   ansible.builtin.unarchive:
@@ -44,13 +92,6 @@
     owner: "{{ github_runner.user }}"
     group: "{{ github_runner.user }}"
   when: not github_runner_installed.stat.exists and not ansible_check_mode
-
-# Its own script, installing the .NET runtime's libraries (libicu and the rest).
-- name: Install the runner's dependencies
-  ansible.builtin.command:
-    cmd: "{{ github_runner.dir }}/bin/installdependencies.sh"
-  when: not github_runner_installed.stat.exists and not ansible_check_mode
-  changed_when: true
 
 - name: Install the runner unit
   ansible.builtin.template:
