@@ -198,6 +198,8 @@
 
 # pve's own CA and PBS's self-signed certificate, so Caddy verifies both upstreams
 # instead of skipping the check. Before the Caddyfile, whose validation reads them.
+# Checked before they replace the live files: the Caddyfile names them, so a broken
+# one on disk would stop every site at the next start.
 - name: Install the Proxmox and PBS certificates
   ansible.builtin.copy:
     src: "{{ item.src }}"
@@ -205,6 +207,7 @@
     owner: root
     group: root
     mode: "0644"
+    validate: openssl x509 -noout -in %s
   loop:
     - {src: "{{ proxmox_ca_path }}", dest: pve-root-ca.pem}
     - {src: "{{ inventory_dir }}/../files/pbs-proxy.pem", dest: pbs-proxy.pem}
