@@ -1,10 +1,66 @@
-# The user skills live in the homelab repo (user-skills/); its script links them into
-# ~/.claude/skills and ~/.agents/skills, and leaves anything that isn't its own link alone.
-- name: Link the user skills from the homelab clone
-  ansible.builtin.command:
-    cmd: "{{ claude_code_dir }}/homelab/user-skills/link-skills.sh"
+# The user skills live in the homelab repo (user-skills/). They are served from a clone
+# of its main that only this role touches: the working clone in claude_code_dir is the
+# sessions' (branches, unpulled main), so linking from it served stale skills.
+- name: Look for the served skills clone
+  ansible.builtin.stat:
+    path: "{{ claude_code_skills_clone }}/user-skills/link-skills.sh"
+  register: claude_code_skills_script
+
+# Once there is a clone, a failed fetch (GitHub down, gh's token) keeps serving it
+# rather than failing the apply, which would hold code at the nightly deploy. A stalled
+# transfer errors out after a minute instead of running into the nightly's timeout.
+# No diff: check mode would fetch for it and print all of homelab's changes.
+- name: Update the homelab clone the skills are served from
+  block:
+    - name: Fetch homelab's main into the skills clone
+      ansible.builtin.git:
+        repo: "{{ claude_code_repos['homelab'] }}"
+        dest: "{{ claude_code_skills_clone }}"
+        version: main
+        update: true
+        force: true
+      become: true
+      become_user: "{{ claude_code_user }}"
+      environment:
+        GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+        GIT_HTTP_LOW_SPEED_TIME: "60"
+      diff: false
+      register: claude_code_skills_git
+      retries: 2
+      delay: 10
+      until: claude_code_skills_git is succeeded
+  rescue:
+    - name: Fail without a clone to fall back on
+      ansible.builtin.fail:
+        msg: "Could not clone homelab for the skills: {{ claude_code_skills_git.msg | default('') }}"
+      when: not claude_code_skills_script.stat.exists
+
+    - name: Warn that the skills clone still serves its last main
+      ansible.builtin.debug:
+        msg: "The skills clone was not updated: {{ claude_code_skills_git.msg | default('') }}"
+
+# link-skills.sh leaves links into another directory alone, so links into the working
+# clone go first: from before claude_code_skills_clone, or from running its copy of the
+# script by hand (otherwise those skills would stay on the working clone's version).
+# One task, and only once the served script is there, so no apply leaves the agents
+# without skills.
+- name: Link the user skills from the served clone
+  ansible.builtin.shell:
+    cmd: |
+      set -eu
+      script="{{ claude_code_skills_clone }}/user-skills/link-skills.sh"
+      [ -x "$script" ] || { echo "$script is missing" >&2; exit 1; }
+      old="{{ claude_code_dir }}/homelab/user-skills/"
+      for dest in "{{ claude_code_home }}/.claude/skills" "{{ claude_code_home }}/.agents/skills"; do
+        for l in "$dest"/*; do
+          [ -L "$l" ] || continue
+          case "$(readlink "$l")" in "$old"*) rm "$l" && echo "removed $l" ;; esac
+        done
+      done
+      "$script"
+    executable: /bin/bash
   become: true
   become_user: "{{ claude_code_user }}"
   register: claude_code_skills
-  changed_when: false
+  changed_when: "'removed ' in claude_code_skills.stdout"
   when: not ansible_check_mode
