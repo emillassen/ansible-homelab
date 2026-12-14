@@ -10,7 +10,6 @@ roles/docker_host/tasks/main.yml var-naming[no-role-prefix]
 roles/homepage/tasks/main.yml name[template]
 roles/homepage/tasks/main.yml no-changed-when
 roles/myspeed/tasks/main.yml no-changed-when
-roles/nextcloud/tasks/migrate_import.yml risky-shell-pipe
 roles/nfs_automount/tasks/main.yml no-handler
 roles/nodejs/tasks/main.yml name[template]
 roles/zigbee2mqtt/tasks/main.yml name[template]

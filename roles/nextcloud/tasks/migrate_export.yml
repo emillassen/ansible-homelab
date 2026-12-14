@@ -2,25 +2,95 @@
 # On the old VM. Stopping AIO's containers starts the outage. AIO stops them in order;
 # its database container writes database-dump.sql as it stops. The mastercontainer is
 # stopped last, so nothing starts them again.
-- name: Check whether the mastercontainer is running
-  ansible.builtin.command:
-    cmd: docker ps --quiet --filter name=^nextcloud-aio-mastercontainer$
-  register: nextcloud_master_running
-  changed_when: false
-  check_mode: false
+#
+# AIO's 05:00 update (main.yml) runs under this lock; during the stop and the copy it
+# could start containers again. A unit takes the lock, after an update that is running,
+# and holds it for at most 12 hours: enough for the export, and bounded if a run is cut
+# off. Once AIO is stopped, an update has nothing to start (automatic-updates.sh gives up
+# on a mastercontainer that doesn't come back). Kept on a second run; let go again if the
+# export fails before AIO has started to stop.
+- name: Take AIO's update lock and stop AIO on the old VM
+  block:
+    - name: Hold AIO's update lock on the old VM
+      ansible.builtin.shell:
+        cmd: >-
+          [ -e /run/migrate-nextcloud-locked ] && systemctl is-active --quiet migrate-nextcloud-lock && echo kept && exit 0;
+          systemctl stop migrate-nextcloud-lock 2>/dev/null; rm -f /run/migrate-nextcloud-locked;
+          systemctl reset-failed migrate-nextcloud-lock 2>/dev/null;
+          systemd-run --unit=migrate-nextcloud-lock --collect -p RuntimeMaxSec=12h
+          -p ExecStopPost='/bin/rm -f /run/migrate-nextcloud-locked'
+          flock -w 3600 /run/lock/nextcloud-update.lock sh -c 'touch /run/migrate-nextcloud-locked; exec sleep infinity'
+      register: nextcloud_lock_hold
+      changed_when: nextcloud_lock_hold.stdout != 'kept'
+      when: not ansible_check_mode
 
-# Skipped on a second run after a failed export: everything is stopped already.
-- name: Stop AIO's containers on the old VM
-  ansible.builtin.command:
-    cmd: docker exec --env STOP_CONTAINERS=1 nextcloud-aio-mastercontainer /daily-backup.sh
-  changed_when: true
-  when: nextcloud_master_running.stdout != ""
+    - name: Wait for a running AIO update to finish
+      ansible.builtin.wait_for:
+        path: /run/migrate-nextcloud-locked
+        timeout: 3660
+      when: not ansible_check_mode
 
-- name: Stop the mastercontainer on the old VM
-  ansible.builtin.command:
-    cmd: docker stop nextcloud-aio-mastercontainer
-  changed_when: true
-  when: nextcloud_master_running.stdout != ""
+    - name: Check whether the mastercontainer is running
+      ansible.builtin.command:
+        cmd: docker ps --quiet --filter name=^nextcloud-aio-mastercontainer$
+      register: nextcloud_master_running
+      changed_when: false
+      check_mode: false
+
+    - name: Note that AIO is being stopped
+      ansible.builtin.set_fact:
+        nextcloud_aio_stopping: true
+      when: nextcloud_master_running.stdout != ""
+
+    # Skipped on a second run after a failed export: everything is stopped already.
+    - name: Stop AIO's containers on the old VM
+      ansible.builtin.command:
+        cmd: docker exec --env STOP_CONTAINERS=1 nextcloud-aio-mastercontainer /daily-backup.sh
+      changed_when: true
+      when: nextcloud_master_running.stdout != ""
+
+    - name: Stop the mastercontainer on the old VM
+      ansible.builtin.command:
+        cmd: docker stop nextcloud-aio-mastercontainer
+      changed_when: true
+      when: nextcloud_master_running.stdout != ""
+  rescue:
+    # Let go if AIO runs as before (Apache up), or if this run took the lock and failed
+    # before it started to stop AIO; its updates should go on. Otherwise AIO may be partly
+    # stopped, or the lock is from an earlier export, and it stays.
+    - name: Check whether AIO still serves
+      ansible.builtin.command:
+        cmd: docker ps --quiet --filter name=^nextcloud-aio-apache$
+      register: nextcloud_apache_up
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Decide whether to let go of the lock
+      ansible.builtin.set_fact:
+        nextcloud_lock_release: >-
+          {{ (nextcloud_apache_up.rc == 0 and nextcloud_apache_up.stdout != '')
+             or (nextcloud_aio_stopping is not defined
+                 and nextcloud_lock_hold.stdout | default('kept') != 'kept') }}
+
+    - name: Let go of AIO's update lock
+      ansible.builtin.systemd_service:
+        name: migrate-nextcloud-lock
+        state: stopped
+      failed_when: false
+      when:
+        - not ansible_check_mode
+        - nextcloud_lock_release | bool
+
+    - name: Stop the export
+      ansible.builtin.fail:
+        msg: >-
+          {{ ansible_failed_result.stderr | default('') or ansible_failed_result.msg | default('') }}.
+          {{ "AIO wasn't stopped on " ~ inventory_hostname ~ " and its update lock was let go."
+             if nextcloud_lock_release | bool else
+             "AIO may be partly stopped on " ~ inventory_hostname ~ " (Apache isn't running, or Docker "
+             ~ "didn't answer), so its update lock is kept: systemctl stop migrate-nextcloud-lock "
+             ~ "there to let it go." }}
 
 - name: Check the old VM and export
   when: not ansible_check_mode
