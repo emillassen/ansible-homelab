@@ -5,7 +5,7 @@
 ## Monitors
 
 - `gatus_endpoints` in `defaults/main.yml`: one line per HTTP check. Up is a connection and any status under 300 after redirects; down after 3 failures in a row (so a Caddy restart doesn't alert), up again after 1 success. Add a line, open a PR, and the next apply (or the nightly) writes the config and restarts Gatus.
-- `gatus_push_endpoints`: the controller's pushes (Verify, Nightly result, Nightly ran, Weekly todo), group `Ansible`. They go down on the first failed push or when nothing arrives within `heartbeat`. Weekly todo alerts on every down push, at most every 5 minutes.
+- `gatus_push_endpoints`: the controller's pushes (Verify, Nightly result, Nightly ran, Weekly todo), group `Ansible`. They go to `http://<gatus>:8080` by IP, so the bearer token crosses the LAN in plain HTTP. Accepted (2026-12-14, #240 closed): through Caddy only the first hop is encrypted, since Caddy forwards to Gatus over HTTP, and the pushes would depend on DNS, so the nightly couldn't report a DNS failure. The token can only mark these endpoints up or down. They go down on the first failed push or when nothing arrives within `heartbeat`. Weekly todo alerts on every down push, at most every 5 minutes.
 
   The heartbeat is coarse: Gatus checks it only once per interval (25 h, 8 days), looking back one interval, so a missed push alerts after up to twice the interval, and a single missed day goes unnoticed if the next push arrives before the check. Accepted (Codex review, 2026-12-02): a missed nightly is still caught by `Nightly ran`, which pushes down itself; the gap is a controller that is off for about a day.
 
