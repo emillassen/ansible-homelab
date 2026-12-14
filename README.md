@@ -28,7 +28,7 @@ ssh ansible-controller run migrate --check --limit mosquitto,mosquitto-old
 
 1. Every guest: no failed systemd units, local disks under 80%, NFS shares on Holocron under 90% and answering within 30 s, no reboot pending for over 26 hours (unattended-upgrades reboots at 02:00), no service left on replaced libraries (needrestart).
 1. Docker hosts: every container running and not unhealthy, except those in `verify_docker_exited_ok`; every published port in `docker_user_filter` or `docker_published_open`; DOCKER-USER holding exactly the filter's rules, entered first from FORWARD.
-1. From `host_vars`: `verify_units` must be active, `verify_http` must answer on the guest with its `status` (default 200, redirects not followed), `verify_tcp` ports must accept a connection, `verify_interfaces` must be up, and every peer on a `verify_wireguard_psk` interface must have a PresharedKey.
+1. From `host_vars`: `verify_units` must be active, `verify_http` must answer on the guest with its `status` (default 200, redirects not followed), `verify_tcp` ports must accept a connection, `verify_interfaces` must be up, `verify_nfs_paths` must be NFS mounts (for mounts nothing on the guest lists, like an LXC's from the host), and every peer on a `verify_wireguard_psk` interface must have a PresharedKey.
 
 Run it after any `apply`, rebuild or Renovate merge, and whenever something seems off.
 

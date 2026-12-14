@@ -19,5 +19,7 @@ ufw_allow:
 
 # run verify (playbooks/verify.yml)
 verify_units: [jellyfin]
+# The libraries, from the host's NFS mounts (README, mp0/mp1).
+verify_nfs_paths: [/movies, /series]
 verify_http:
   - url: http://127.0.0.1:8096/health
