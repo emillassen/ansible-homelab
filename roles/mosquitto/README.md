@@ -9,6 +9,8 @@ curl -fo roles/mosquitto/files/mosquitto-repo.gpg https://repo.mosquitto.org/deb
 gpg --show-keys roles/mosquitto/files/mosquitto-repo.gpg
 ```
 
+Make password lines with the guest's own `mosquitto_passwd`, which writes the hash format its broker reads. Mosquitto 2.1 can't read every hash older versions wrote: in December 2026 a restart after the upgrade to 2.1.4 failed on the `mqttuser` line from 2.0, which had to be made again. The password file and the ACL are tried on a throwaway broker (`files/mosquitto-validate`) before they replace the live ones, so a line the broker can't read fails the apply instead of stopping Mosquitto. A broker that unattended-upgrades updated keeps running the old version until its next restart, though, so after a Mosquitto upgrade, `systemctl restart mosquitto` and check it comes back.
+
 To add or change a user, make the line on the guest without touching the live file, then put it in `vault_mosquitto_passwd` and apply:
 
 ```sh

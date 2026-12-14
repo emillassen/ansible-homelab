@@ -1,0 +1,32 @@
+#!/bin/sh
+# mosquitto-validate password|acl FILE: start a throwaway Mosquitto with FILE on a
+# private socket and fail if it exits within 3 seconds, so a file the installed
+# broker can't read never replaces the live one (Ansible's validate).
+set -eu
+kind="$1"; src="$2"
+d="$(mktemp -d)"
+trap 'rm -rf "$d"' EXIT
+cp "$src" "$d/file"
+chown -R mosquitto:mosquitto "$d"
+chmod 0700 "$d"
+chmod 0600 "$d/file"
+{
+  echo "listener 0 $d/sock"
+  echo "allow_anonymous false"
+  echo "log_dest stdout"
+  if [ "$kind" = acl ]; then
+    : > "$d/passwd"
+    chown mosquitto:mosquitto "$d/passwd"
+    chmod 0600 "$d/passwd"
+    echo "password_file $d/passwd"
+    echo "acl_file $d/file"
+  else
+    echo "password_file $d/file"
+  fi
+} > "$d/conf"
+rc=0
+timeout 3 mosquitto -c "$d/conf" > "$d/log" 2>&1 || rc=$?
+if [ "$rc" -ne 124 ]; then
+  grep -iE "error|warning" "$d/log" >&2 || cat "$d/log" >&2
+  exit 1
+fi
