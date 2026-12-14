@@ -239,7 +239,8 @@
     cmd: wg-quick down wg0
   register: wireguard_down
   changed_when: wireguard_down.rc == 0
-  failed_when: false
+  # Only "already down" (gone since the facts were read) is fine.
+  failed_when: wireguard_down.rc != 0 and wireguard_down.stderr is not search('is not a WireGuard interface')
   when:
     - not wireguard_run
     - not ansible_check_mode

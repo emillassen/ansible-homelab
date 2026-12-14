@@ -1,6 +1,7 @@
 ---
 # NFS shares as systemd automounts from fstab. Holocron's NFS rules match the
-# production address, so the automounts are only started with net_production.
+# production address, so the automounts are only started with net_production, and
+# before it the entries can't mount at boot either.
 
 # In fstab only; systemd makes an automount of each and creates the mount points.
 # (Managing the mount points here would chmod the share roots once mounted.)
@@ -9,7 +10,11 @@
     src: "{{ item.src }}"
     path: "{{ item.path }}"
     fstype: nfs
-    opts: "{{ nfs_automount_opts }}"
+    # Before production: noauto and no x-systemd.automount (which would make the
+    # automount start at boot whatever auto says), so nothing mounts until the cutover.
+    opts: >-
+      {{ nfs_automount_opts if net_production else
+         (nfs_automount_opts.split(',') | reject('in', ['auto', 'noauto', 'x-systemd.automount']) | list + ['noauto']) | join(',') }}
     state: present
   loop: "{{ nfs_automount_shares }}"
   register: nfs_automount_fstab
