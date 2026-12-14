@@ -172,6 +172,14 @@
       check_mode: false
       when: "'docker' in group_names"
 
+    - name: Read the default route
+      ansible.builtin.command: ip -4 route show default
+      register: verify_default_route
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: "'docker' in group_names"
+
     - name: Read the FORWARD chain
       ansible.builtin.command: iptables -S FORWARD
       register: verify_forward
@@ -344,7 +352,7 @@
         verify_expected: >-
           {%- set out = ['-N DOCKER-USER', '-A DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN'] -%}
           {%- for rule in docker_user_filter | default([]) -%}
-          {%- set m = '-p ' ~ rule.proto | default('tcp') ~ ' -m conntrack --ctorigdst ' ~ ansible_host ~ ' --ctorigdstport ' ~ rule.port -%}
+          {%- set m = '-i ' ~ verify_lan_if ~ ' -p ' ~ rule.proto | default('tcp') ~ ' -m conntrack --ctorigdstport ' ~ rule.port -%}
           {%- for src in ([rule.allow] if rule.allow is string else rule.allow) -%}
           {%- set _ = out.append('-A DOCKER-USER -s ' ~ src ~ '/32 ' ~ m ~ ' -j RETURN') -%}
           {%- endfor -%}
@@ -352,6 +360,7 @@
           {%- endfor -%}
           {%- set _ = out.append('-A DOCKER-USER -j RETURN') -%}
           {{ out }}
+        verify_lan_if: "{{ verify_default_route.stdout | regex_search('\\bdev (\\S+)', '\\1') | default(['?'], true) | first }}"
       when:
         - "'docker' in group_names"
         - docker_user_filter | default([]) | length > 0

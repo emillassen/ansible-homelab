@@ -1,13 +1,16 @@
 # Managed by Ansible (roles/docker_host). Loaded with iptables-restore --noflush:
 # declaring the chain replaces its rules in one commit, the rest of the table stays.
+# Matched on the LAN interface and the published port, not the guest's address: the
+# address changes when provision swaps in the production MAC, and a rule for the old
+# one would leave the ports open until the next apply.
 *filter
 :DOCKER-USER - [0:0]
 -A DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
 {% for rule in docker_user_filter %}
 {% for src in ([rule.allow] if rule.allow is string else rule.allow) %}
--A DOCKER-USER -s {{ src }}/32 -p {{ rule.proto | default('tcp') }} -m conntrack --ctorigdst {{ ansible_facts.default_ipv4.address }} --ctorigdstport {{ rule.port }} -j RETURN
+-A DOCKER-USER -s {{ src }}/32 -i {{ ansible_facts.default_ipv4.interface }} -p {{ rule.proto | default('tcp') }} -m conntrack --ctorigdstport {{ rule.port }} -j RETURN
 {% endfor %}
--A DOCKER-USER -p {{ rule.proto | default('tcp') }} -m conntrack --ctorigdst {{ ansible_facts.default_ipv4.address }} --ctorigdstport {{ rule.port }} -j DROP
+-A DOCKER-USER -i {{ ansible_facts.default_ipv4.interface }} -p {{ rule.proto | default('tcp') }} -m conntrack --ctorigdstport {{ rule.port }} -j DROP
 {% endfor %}
 -A DOCKER-USER -j RETURN
 COMMIT
