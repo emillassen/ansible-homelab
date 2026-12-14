@@ -29,6 +29,27 @@
     update_cache: "{{ mosquitto_repo is changed }}"
     state: present
 
+# A login without ACL rules can connect but do nothing, which looks like a broken client.
+- name: Check every login has ACL rules
+  ansible.builtin.assert:
+    that: mosquitto_unlisted | length == 0
+    fail_msg: "In vault_mosquitto_passwd but not in mosquitto_acl_users: {{ mosquitto_unlisted | join(', ') }}"
+    quiet: true
+  vars:
+    mosquitto_logins: "{{ mosquitto_passwd_content.splitlines() | select | map('split', ':') | map('first') | list }}"
+    mosquitto_unlisted: "{{ mosquitto_logins | difference(mosquitto_acl_users | map(attribute='user')) }}"
+
+# Before the listener config names it: Mosquitto won't start on a missing acl_file.
+- name: Write the ACL
+  ansible.builtin.template:
+    src: acl.j2
+    dest: "{{ mosquitto_acl }}"
+    owner: mosquitto
+    group: mosquitto
+    mode: "0640"
+  notify: Restart mosquitto
+  when: not ansible_check_mode or 'mosquitto' in ansible_facts.packages
+
 - name: Write the listener config
   ansible.builtin.template:
     src: local.conf.j2
