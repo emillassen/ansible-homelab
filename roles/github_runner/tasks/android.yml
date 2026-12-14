@@ -1,7 +1,11 @@
 ---
+# The SDK is the runner's: its jobs install platforms into it. So root only creates the
+# top directory (its parent, /opt, is root's), and everything inside is done as the
+# runner. As root, a link a job left in the tree would be followed (a chown, an unpack)
+# to anywhere on the guest.
 - name: Create the Android SDK directory
   ansible.builtin.file:
-    path: "{{ github_runner.android_home }}/cmdline-tools"
+    path: "{{ github_runner.android_home }}"
     state: directory
     owner: "{{ github_runner.user }}"
     group: "{{ github_runner.user }}"
@@ -12,33 +16,39 @@
     path: "{{ github_runner.android_home }}/cmdline-tools/latest/bin/sdkmanager"
   register: github_runner_sdkmanager
 
-# Once; after that they update themselves through sdkmanager. get_url skips the download when
-# the cached zip already has this checksum, so a second runner reuses it.
-- name: Download the Android command-line tools
-  ansible.builtin.get_url:
-    url: https://dl.google.com/android/repository/{{ github_runner_android_cmdline_tools_zip }}
-    dest: "{{ github_runner_cache }}/{{ github_runner_android_cmdline_tools_zip }}"
-    checksum: "sha1:{{ github_runner_android_cmdline_tools_sha1 }}"
-    mode: "0644"
-  when:
-    - not github_runner_sdkmanager.stat.exists
-    - not (ansible_check_mode and github_runner_cache_dir is changed)
-
-# The zip holds cmdline-tools/; sdkmanager wants it at cmdline-tools/latest.
-- name: Unpack the Android command-line tools
-  ansible.builtin.unarchive:
-    src: "{{ github_runner_cache }}/{{ github_runner_android_cmdline_tools_zip }}"
-    dest: "{{ github_runner.android_home }}/cmdline-tools"
-    remote_src: true
-    owner: "{{ github_runner.user }}"
-    group: "{{ github_runner.user }}"
+# Once; after that they update themselves through sdkmanager. The zip holds
+# cmdline-tools/; sdkmanager wants it at cmdline-tools/latest.
+- name: Install the Android command-line tools
   when: not github_runner_sdkmanager.stat.exists and not ansible_check_mode
-
-- name: Move them to cmdline-tools/latest
-  ansible.builtin.command:
-    cmd: mv cmdline-tools latest
-    chdir: "{{ github_runner.android_home }}/cmdline-tools"
-    creates: "{{ github_runner.android_home }}/cmdline-tools/latest"
   become: true
   become_user: "{{ github_runner.user }}"
-  when: not github_runner_sdkmanager.stat.exists and not ansible_check_mode
+  block:
+    - name: Create the command-line tools directory
+      ansible.builtin.file:
+        path: "{{ github_runner.android_home }}/cmdline-tools"
+        state: directory
+        mode: "0755"
+
+    - name: Download the Android command-line tools
+      ansible.builtin.get_url:
+        url: https://dl.google.com/android/repository/{{ github_runner_android_cmdline_tools_zip }}
+        dest: "{{ github_runner.android_home }}/cmdline-tools/{{ github_runner_android_cmdline_tools_zip }}"
+        checksum: "sha1:{{ github_runner_android_cmdline_tools_sha1 }}"
+        mode: "0644"
+
+    - name: Unpack the Android command-line tools
+      ansible.builtin.unarchive:
+        src: "{{ github_runner.android_home }}/cmdline-tools/{{ github_runner_android_cmdline_tools_zip }}"
+        dest: "{{ github_runner.android_home }}/cmdline-tools"
+        remote_src: true
+
+    - name: Move them to cmdline-tools/latest
+      ansible.builtin.command:
+        cmd: mv cmdline-tools latest
+        chdir: "{{ github_runner.android_home }}/cmdline-tools"
+        creates: "{{ github_runner.android_home }}/cmdline-tools/latest"
+
+    - name: Remove the zip
+      ansible.builtin.file:
+        path: "{{ github_runner.android_home }}/cmdline-tools/{{ github_runner_android_cmdline_tools_zip }}"
+        state: absent
