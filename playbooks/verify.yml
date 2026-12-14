@@ -287,8 +287,12 @@
       loop: "{{ verify_containers.stdout_lines | default([]) | map('from_json') | list }}"
       loop_control:
         label: "{{ item.Names }}"
+      # verify_docker_exited_ok allows a stopped container, but not a crash (a non-zero
+      # exit) or a restart loop.
       when: >-
-        (item.State != 'running' and item.Names not in verify_docker_exited_ok | default([]))
+        (item.State != 'running' and (item.Names not in verify_docker_exited_ok | default([])
+                                      or item.State == 'restarting'
+                                      or item.Status is match('Exited [(][1-9]')))
         or item.Status is search('unhealthy|health: starting')
 
     # Ports is e.g. "80/tcp, 0.0.0.0:2283->2283/tcp, [::]:3478->3478/udp, 0.0.0.0:8000-8001->8000-8001/tcp"

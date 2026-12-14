@@ -265,3 +265,17 @@
     daemon_reload: true
   register: caddy_service
   when: not ansible_check_mode or 'caddy' in ansible_facts.packages
+
+# An apply cut off between installing the binary and the restart leaves the old one
+# running, and the next run builds nothing (the build spec matches). The running
+# process's binary is then another file (device and inode) than the installed one.
+- name: Check that Caddy runs the installed binary
+  ansible.builtin.shell:
+    cmd: >-
+      pid=$(systemctl show --property MainPID --value caddy) && [ "$pid" -gt 0 ] 2>/dev/null &&
+      [ -e /proc/$pid/exe ] && ! [ /proc/$pid/exe -ef "{{ caddy_bin }}" ] && echo stale; true
+  register: caddy_running_bin
+  changed_when: caddy_running_bin.stdout == 'stale'
+  check_mode: false
+  notify: Restart caddy
+  when: caddy_migrated.stat.exists

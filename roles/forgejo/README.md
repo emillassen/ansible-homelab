@@ -8,7 +8,7 @@ Forgejo runs from its pinned release binary, checked against the release's `.sha
 
 Every apply asks GitHub for the repositories `forgejo_github_owner` owns, forks and archived ones included, and creates a pull mirror under `emil` for each one missing. Forgejo pulls each one every hour (`forgejo_mirror_interval`). Mirrors are private. They hold code, branches and tags only: issues, pull requests, releases and wikis aren't copied. A repository deleted or renamed on GitHub keeps its old mirror here, which stops syncing (and fails the check below) until you delete or rename it in the web UI.
 
-`forgejo-mirror-check.timer` runs at 07:00, before the 07:30 verify. It fails when Forgejo logged a failed mirror sync in the last 26 hours (`forgejo_mirror_check_hours`), and `verify` reports the failed unit to Gatus. What failed is in its journal, and in the web UI under Site administration → System notices, where you can delete old notices once fixed:
+`forgejo-mirror-check.timer` runs at 07:00, before the 07:30 verify. It fails when Forgejo logged a failed mirror sync in the last 26 hours (`forgejo_mirror_check_hours`), or when there are no mirrors at all, and `verify` reports the failed unit to Gatus. What failed is in its journal, and in the web UI under Site administration → System notices, where you can delete old notices once fixed:
 
 ```sh
 journalctl -u forgejo-mirror-check
