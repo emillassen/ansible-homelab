@@ -6,3 +6,5 @@ proxmox_guest_gw: "{{ ',gw=' ~ proxmox_guest_gateway if (net_production and ip_s
 proxmox_guest_lxc_net0: "name=eth0,bridge={{ proxmox_guest_bridge }},firewall=1,hwaddr={{ proxmox_guest_mac }},ip={{ proxmox_guest_ip }}{{ proxmox_guest_gw }}"
 proxmox_guest_vm_net0: "virtio={{ proxmox_guest_mac }},bridge={{ proxmox_guest_bridge }},firewall=1"
 proxmox_guest_keys: "{{ emil_ssh_key }}\n{{ controller_ssh_key }}"
+# The VM's minimum memory (Proxmox's balloon): memory_min where set, else all of memory.
+proxmox_guest_vm_balloon: "{{ memory_min | default(memory) }}"

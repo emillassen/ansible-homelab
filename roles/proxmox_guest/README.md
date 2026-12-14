@@ -2,6 +2,8 @@
 
 Creates and updates guests through the Proxmox API (`run provision`). LXCs come from the stock Debian 13 template, VMs are full clones of `903`. Each guest gets its temporary MAC and DHCP until `net_production: true` swaps it to the old guest's MAC (and, for AdGuard, WireGuard and Caddy, the static IP). The swap stops the guest first and refuses while the old guest still answers on port 22.
 
+A VM's `memory` is fixed unless its host_vars set `memory_min` (MB): then Proxmox's automatic ballooning may shrink it toward `memory_min` when the host passes its ballooning target (80% by default, in the node's options), and gives memory back as the host frees up. It moves in small steps, so `memory_min` is the most the guest can count on: keep it above the guest's peak, and leave VMs whose builds spike (`ci`) fixed. Changing `memory_min` applies to a running VM; changing `memory` needs a stop and start. LXCs have no balloon; their `memory` is a limit, not a reservation.
+
 `run provision --check` shows what would change but cannot create, stop or start anything, so it skips the address and host-key report.
 
 ## Template `903`
@@ -47,3 +49,4 @@ pveum acl list | grep /vms/903
 1. https://docs.ansible.com/projects/ansible/latest/collections/community/proxmox/
 1. https://pve.proxmox.com/wiki/Cloud-Init_Support
 1. https://libguestfs.org/virt-customize.1.html
+1. https://pve.proxmox.com/pve-docs/chapter-qm.html#qm_memory
