@@ -8,3 +8,7 @@ changedetection_version: "0.71.2"
 changedetection_browser_version: "0.0.5"
 changedetection_project: /home/emil/changedetection
 changedetection_base_url: https://changedetection.hjem.sh
+# The login password, as changedetection stores it: base64 of a 32-byte salt and the
+# PBKDF2-SHA256 (100,000 rounds) of the password (the role README has the one-liner).
+# Set, the UI asks for it from the first start and can't remove it.
+changedetection_salted_pass: "{{ vault_changedetection_salted_pass }}"

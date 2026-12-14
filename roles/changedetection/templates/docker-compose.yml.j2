@@ -13,6 +13,8 @@ services:
       - PLAYWRIGHT_DRIVER_URL=ws://browser-sockpuppet-chrome:3000
       - BASE_URL={{ changedetection_base_url }}
       - USE_X_SETTINGS=1
+      # From .env, written from the vault.
+      - SALTED_PASS=${SALTED_PASS}
       - TZ=Europe/Copenhagen
     depends_on:
       browser-sockpuppet-chrome:

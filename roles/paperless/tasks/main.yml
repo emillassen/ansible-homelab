@@ -12,12 +12,14 @@
     - "{{ paperless_project }}/export"
 
 # Postgres reads the password once, when it creates the database: changing it in the
-# vault later doesn't change the database's password.
-- name: Write the database password and secret key
+# vault later doesn't change the database's password. The same goes for the admin's.
+- name: Write the database password, secret key and admin account
   ansible.builtin.copy:
     content: |
       PAPERLESS_DB_PASSWORD={{ paperless_db_password }}
       PAPERLESS_SECRET_KEY={{ paperless_secret_key }}
+      PAPERLESS_ADMIN_USER={{ paperless_admin_user }}
+      PAPERLESS_ADMIN_PASSWORD={{ paperless_admin_password }}
     dest: "{{ paperless_project }}/.env"
     owner: emil
     group: emil

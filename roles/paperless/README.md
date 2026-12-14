@@ -14,7 +14,7 @@ The 2026 rebuild started empty (the old VM had no documents), so there is no `ru
 
 On Holocron, before the first export: `mkdir /mnt/user/backups/paperless && chown 1000:1000 /mnt/user/backups/paperless`.
 
-Register at `paperless.hjem.sh`: on an install with no users, the first sign-up becomes the superuser, and sign-up closes after it (`PAPERLESS_ACCOUNT_ALLOW_SIGNUPS` stays at its default, off).
+The superuser is `vault_paperless_admin_user` with `vault_paperless_admin_password`, which Paperless creates at start when no user by that name exists, so a fresh install has no sign-up window. Paperless never changes an existing user's password from it: change it in the web UI, then in the vault to match. Sign-up stays closed (`PAPERLESS_ACCOUNT_ALLOW_SIGNUPS` at its default, off).
 
 ## Resources
 
