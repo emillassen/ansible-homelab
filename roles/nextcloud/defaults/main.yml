@@ -12,6 +12,7 @@ nextcloud_nfs:
   - {src: "192.168.1.30:/mnt/user/proxmox-nextcloud", path: "{{ nextcloud_mnt }}"}
 # Written once the volumes are in place; the mastercontainer stays stopped until then.
 nextcloud_marker: "{{ nextcloud_project }}/.migrated"
+nextcloud_importing: "{{ nextcloud_project }}/.migrate-importing"
 # The Docker volumes copied by `run migrate`. Not nextcloud_aio_database: the database
 # moves as the dump AIO's database container writes when it stops
 # (nextcloud_aio_database_dump), and AIO restores it into the new, empty volume.

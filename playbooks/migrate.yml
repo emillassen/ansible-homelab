@@ -4,7 +4,8 @@
 # The old guest lists its roles in `migrate_roles` (inventory/hosts.yml). Each role
 # has tasks/migrate_export.yml (usually: stop the app, pack or dump, pull to the
 # controller) and tasks/migrate_import.yml (push, restore, write a marker, delete the
-# staging copy); the role's README says what differs.
+# staging copy), and may have tasks/migrate_preflight.yml (checks of the new guest that
+# run before anything stops); the role's README says what differs.
 # Before anything stops: a new guest that is down fails the whole run here, while the
 # old guests are still untouched.
 - name: Check the new guest
@@ -14,6 +15,15 @@
   tasks:
     - name: Check that the new guest answers
       ansible.builtin.ping:
+
+    # A role's own checks of the new guest, in its tasks/migrate_preflight.yml if it has
+    # one: data it would refuse at the import fails here, before the old guest stops.
+    - name: Run each role's checks of the new guest
+      ansible.builtin.include_role:
+        name: "{{ item }}"
+        tasks_from: migrate_preflight
+      loop: "{{ hostvars[legacy_host].migrate_roles | default([]) if legacy_host is defined else [] }}"
+      when: (playbook_dir ~ '/../roles/' ~ item ~ '/tasks/migrate_preflight.yml') is file
 
     - name: Mark it ready
       ansible.builtin.set_fact:

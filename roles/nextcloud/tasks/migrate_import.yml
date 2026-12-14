@@ -1,36 +1,6 @@
 ---
-- name: Check for an earlier migration
-  ansible.builtin.stat:
-    path: "{{ nextcloud_marker }}"
-  register: nextcloud_restored
-
-- name: Refuse to migrate over migrated volumes
-  ansible.builtin.assert:
-    that: not nextcloud_restored.stat.exists
-    fail_msg: >-
-      Already migrated. To migrate again, reset AIO on {{ inventory_hostname }} first
-      (AIO's "How to properly reset the instance", leaving the NFS data directory alone),
-      then delete {{ nextcloud_marker }}.
-
-# A mastercontainer made by `docker compose create` in a failed import has never run.
-# Anything else means AIO has started here: its volumes would be replaced under it, and
-# an existing database volume would keep its database instead of restoring the dump.
-- name: List the AIO containers and the database volume here
-  ansible.builtin.shell:
-    cmd: >-
-      set -e;
-      containers=$(docker ps --all --filter name=^nextcloud-aio- --format '{{ "{{" }}.Names{{ "}}" }} {{ "{{" }}.State{{ "}}" }}');
-      volume=$(docker volume ls --quiet --filter name=^nextcloud_aio_database$);
-      printf '%s\n%s\n' "$containers" "$volume" | grep -vx -e 'nextcloud-aio-mastercontainer created' -e '' || true
-    executable: /bin/bash
-  register: nextcloud_existing
-  changed_when: false
-  check_mode: false
-
-- name: Refuse to migrate onto an AIO that has started
-  ansible.builtin.assert:
-    that: nextcloud_existing.stdout_lines | length == 0
-    fail_msg: "AIO has run on {{ inventory_hostname }}: {{ nextcloud_existing.stdout_lines | join(', ') }}. Reset it first."
+- name: Check the new guest again
+  ansible.builtin.include_tasks: migrate_preflight.yml
 
 - name: Delete volumes left by a failed migration
   ansible.builtin.file:
@@ -65,6 +35,25 @@
       loop_control:
         loop_var: nextcloud_volume
 
+    - name: Check that every volume was copied
+      ansible.builtin.stat:
+        path: "{{ nextcloud_restore_dir }}/{{ nextcloud_volume }}/_data"
+      loop: "{{ nextcloud_volumes }}"
+      loop_control:
+        loop_var: nextcloud_volume
+      register: nextcloud_staged
+
+    - name: Refuse an incomplete copy
+      ansible.builtin.assert:
+        that: nextcloud_staged.results | map(attribute='stat.isdir', default=false) | select | list | length == nextcloud_volumes | length
+        fail_msg: "Not every one of {{ nextcloud_volumes | join(', ') }} is in {{ nextcloud_restore_dir }}"
+
+    - name: Record that the volumes are being replaced
+      ansible.builtin.copy:
+        content: ""
+        dest: "{{ nextcloud_importing }}"
+        mode: "0644"
+
     - name: Move the copied data into each volume
       ansible.builtin.shell:
         cmd: >-
@@ -95,11 +84,12 @@
         that: nextcloud_files.results | map(attribute='stat.size', default=0) | min > 0
         fail_msg: "configuration.json or database-dump.sql is missing or empty after the move"
 
+    # One rename, so a finished import never keeps the record that lets a later one
+    # replace volumes with data.
     - name: Mark the migration done
-      ansible.builtin.copy:
-        content: ""
-        dest: "{{ nextcloud_marker }}"
-        mode: "0644"
+      ansible.builtin.command:
+        cmd: mv -T {{ nextcloud_importing | quote }} {{ nextcloud_marker | quote }}
+        creates: "{{ nextcloud_marker }}"
 
     - name: Delete the import directory
       ansible.builtin.file:

@@ -1,0 +1,62 @@
+---
+# On the new guest, before anything stops on the old one (playbooks/migrate.yml), and
+# again at the import. Changes nothing.
+- name: Check for an earlier migration
+  ansible.builtin.stat:
+    path: "{{ nextcloud_marker }}"
+  register: nextcloud_restored
+
+- name: Refuse to migrate over migrated volumes
+  ansible.builtin.assert:
+    that: not nextcloud_restored.stat.exists
+    fail_msg: >-
+      Already migrated. To migrate again, reset AIO on {{ inventory_hostname }} first
+      (AIO's "How to properly reset the instance", leaving the NFS data directory alone),
+      then delete {{ nextcloud_marker }}.
+
+# A mastercontainer made by `docker compose create` in a failed import has never run.
+# Anything else means AIO has started here: its volumes would be replaced under it, and
+# an existing database volume would keep its database instead of restoring the dump.
+- name: List the AIO containers and the database volume here
+  ansible.builtin.shell:
+    cmd: >-
+      set -eo pipefail;
+      containers=$(docker ps --all --filter name=^nextcloud-aio- --format '{{ "{{" }}.Names{{ "}}" }} {{ "{{" }}.State{{ "}}" }}');
+      volume=$(docker volume ls --quiet --filter name=^nextcloud_aio_database$);
+      printf '%s\n%s\n' "$containers" "$volume" | grep -vx -e 'nextcloud-aio-mastercontainer created' -e '' || true
+    executable: /bin/bash
+  register: nextcloud_existing
+  changed_when: false
+  check_mode: false
+
+- name: Refuse to migrate onto an AIO that has started
+  ansible.builtin.assert:
+    that: nextcloud_existing.stdout_lines | length == 0
+    fail_msg: "AIO has run on {{ inventory_hostname }}: {{ nextcloud_existing.stdout_lines | join(', ') }}. Reset it first."
+
+# Written before the first volume is replaced and removed with the marker, so the volumes
+# a failed import filled can be told from ones AIO left behind.
+- name: Check for an import that was cut off
+  ansible.builtin.stat:
+    path: "{{ nextcloud_importing }}"
+  register: nextcloud_import_started
+
+- name: List the AIO volumes that hold data
+  ansible.builtin.shell:
+    cmd: >-
+      for v in {{ nextcloud_volumes | map('quote') | join(' ') }}; do
+      d={{ nextcloud_volume_root | quote }}/$v/_data;
+      if [ -e "$d" ]; then l=$(ls -A "$d") || exit 1; if [ -n "$l" ]; then echo "$v"; fi; fi;
+      done
+  register: nextcloud_volumes_used
+  changed_when: false
+  check_mode: false
+
+# Every one of them is replaced below; data in them without a cut-off import here is
+# from an AIO that was reset without removing its volumes.
+- name: Refuse to replace volumes that hold data
+  ansible.builtin.assert:
+    that: nextcloud_import_started.stat.exists or nextcloud_volumes_used.stdout_lines | length == 0
+    fail_msg: >-
+      These volumes on {{ inventory_hostname }} hold data: {{ nextcloud_volumes_used.stdout_lines | join(', ') }}.
+      Reset AIO with its volumes first (docker volume rm), then run migrate again.
