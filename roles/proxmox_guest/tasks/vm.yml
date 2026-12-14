@@ -8,6 +8,17 @@
       - disk_gb | int >= 32
     fail_msg: "Clones of {{ proxmox_guest_vm_template_vmid }} have a 32 GB disk, which can't shrink; disk_gb is {{ disk_gb }}."
 
+# memory_min (MB) below memory lets Proxmox shrink the VM toward it when the host passes its
+# ballooning target (80% by default); unset, the VM keeps all of memory.
+- name: Check the minimum memory
+  ansible.builtin.assert:
+    that:
+      - memory_min | string is match('^[0-9]+$')
+      - memory_min | int > 0
+      - memory_min | int <= memory | int
+    fail_msg: "memory_min is {{ memory_min }}; it must be a whole number of MB between 1 and memory ({{ memory }})."
+  when: memory_min is defined
+
 - name: Remind to grow the disk
   ansible.builtin.debug:
     msg: >-
@@ -43,7 +54,7 @@
       want: "{{ memory }}"
     - key: balloon
       actual: "{{ proxmox_guest_config.balloon | default('') }}"
-      want: "{{ memory }}"
+      want: "{{ proxmox_guest_vm_balloon }}"
     - key: onboot
       actual: "{{ proxmox_guest_config.onboot | default(0) }}"
       want: "1"
@@ -74,7 +85,7 @@
     vmid: "{{ vmid }}"
     cores: "{{ cores }}"
     memory: "{{ memory }}"
-    balloon: "{{ memory }}"
+    balloon: "{{ proxmox_guest_vm_balloon }}"
     onboot: true
     startup: "{{ startup | default(omit, true) }}"
     ciuser: emil
