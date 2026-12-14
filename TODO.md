@@ -23,6 +23,14 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
    `free -m` there: VM numbers count page cache), and nothing should sit at its new
    limit: adguard 1 GB, smokeping 512 MB, changedetection and grafana-loki 2 cores. The host had 13 GB available before (62 GB, about 60 GB
    allocated to VMs).
+1. Ballooning on `code` (PR #264, `memory_min: 10240` of 16 GB, live 2026-12-14). With the
+   host at about 95%, Proxmox started shrinking it at once. Around 2026-12-23, check that
+   `free -m` on code shows about 10 GB total and nothing was OOM-killed there
+   (`journalctl -k | grep -i oom`). If it held, give `memory_min` to one more VM at a time:
+   immich 6144 of 8192, nextcloud 4096 of 6144, paperless 3072 of 4096. Leave `ci` fixed: a
+   sift run peaks at 8-10 GB. HAOS (200) isn't managed here; set its minimum by hand in the
+   Proxmox UI if wanted. On 2026-12-14 the host had ARC 1.8 GB, no memory pressure, no swap,
+   and KSM sharing about 12 GB.
 
 ## Security review (2026-12-10)
 
