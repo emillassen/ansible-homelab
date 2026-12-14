@@ -27,6 +27,18 @@
     timeout: 10
   when: not proxmox_guest_exists and net_production and legacy_host is defined
 
+# On temporary networking the new guest takes mac_temp while the old one still runs on
+# its production MAC. code and ci were built with mac_temp = mac_production (their
+# reservations are on it), so a rebuild must give them a fresh mac_temp first.
+- name: Refuse a temporary MAC that is the old guest's live one
+  ansible.builtin.assert:
+    that:
+      - mac_temp | upper != mac_production | upper
+    fail_msg: >-
+      {{ inventory_hostname }}'s mac_temp is its mac_production, which {{ legacy_host }}
+      still uses. Give it a new mac_temp (BC:24:11:xx:xx:xx) for the rebuild.
+  when: not proxmox_guest_exists and not net_production and legacy_host is defined
+
 - name: Report what would be created
   ansible.builtin.debug:
     msg: "{{ inventory_hostname }}: VMID {{ vmid }} does not exist and would be created"
