@@ -29,6 +29,18 @@
     update_cache: "{{ mosquitto_repo is changed }}"
     state: present
 
+# Used by validate below: the files are tried on a throwaway broker before they replace
+# the live ones. A restart is the first time a running broker rereads them, so a file
+# it can't read (an old hash after an upgrade, an ACL typo) would otherwise only show
+# when it fails to start.
+- name: Install the file check
+  ansible.builtin.copy:
+    src: mosquitto-validate
+    dest: /usr/local/sbin/mosquitto-validate
+    owner: root
+    group: root
+    mode: "0755"
+
 # A login without ACL rules can connect but do nothing, which looks like a broken client.
 - name: Check every login has ACL rules
   ansible.builtin.assert:
@@ -47,6 +59,7 @@
     owner: mosquitto
     group: mosquitto
     mode: "0640"
+    validate: /usr/local/sbin/mosquitto-validate acl %s
   notify: Restart mosquitto
   when: not ansible_check_mode or 'mosquitto' in ansible_facts.packages
 
@@ -69,6 +82,7 @@
     owner: mosquitto
     group: mosquitto
     mode: "0600"
+    validate: /usr/local/sbin/mosquitto-validate password %s
   no_log: true
   notify: Restart mosquitto
   when: not ansible_check_mode or 'mosquitto' in ansible_facts.packages
