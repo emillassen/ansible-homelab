@@ -8,6 +8,15 @@ Every `*.hjem.sh` site except `jellyfin.hjem.sh` imports `lan_only`, which abort
 
 The Cloudflare API token is `vault_caddy_cloudflare_api_token` in `inventory/group_vars/all/vault.yml`, written to `/etc/caddy/.env`. The Cloudflare origin pull CA in `files/` is public: https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/
 
+`pve.hjem.sh` and `pbs.hjem.sh` verify their upstream's certificate. Caddy trusts pve's own CA (`files/pve-root-ca.pem`, the one the Proxmox modules use), which signs `pve-ssl.pem` and lasts until 2036, so pve renewing its certificate changes nothing. PBS has no CA: its self-signed `proxy.pem` (valid until 3026) is pinned as `files/pbs-proxy.pem`, with `tls_server_name pbs.hjem.sh` because it doesn't name the address. A reinstalled PBS or `proxmox-backup-manager cert update` makes a new one, and `pbs.hjem.sh` answers 502 until the file is replaced. Copy it from PBS and check its fingerprint against the one under Dashboard, Show Fingerprint:
+
+```sh
+scp root@192.168.1.122:/etc/proxmox-backup/proxy.pem files/pbs-proxy.pem
+openssl x509 -in files/pbs-proxy.pem -noout -fingerprint -sha256
+```
+
+BentoPDF (`bentopdf.hjem.sh`, `pdf.hjem.sh`) still skips the check: its self-signed certificate is made on the guest (`roles/bentopdf`), new on every rebuild, and the hop never leaves the LAN.
+
 ## Cloudflare
 
 1. The token: https://dash.cloudflare.com/profile/api-tokens → Create Token → Custom, name `Caddy`, permissions `Zone / Zone / Read` and `Zone / DNS / Edit`, zone resources `Include / Specific zone` for `hjem.sh` and `indud.io`. Put it in the vault.

@@ -196,6 +196,23 @@
   notify: Restart caddy
   when: not ansible_check_mode or 'caddy' in ansible_facts.packages
 
+# pve's own CA and PBS's self-signed certificate, so Caddy verifies both upstreams
+# instead of skipping the check. Before the Caddyfile, whose validation reads them.
+- name: Install the Proxmox and PBS certificates
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: /etc/caddy/{{ item.dest }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - {src: "{{ proxmox_ca_path }}", dest: pve-root-ca.pem}
+    - {src: "{{ inventory_dir }}/../files/pbs-proxy.pem", dest: pbs-proxy.pem}
+  loop_control:
+    label: "{{ item.dest }}"
+  notify: Restart caddy
+  when: not ansible_check_mode or 'caddy' in ansible_facts.packages
+
 - name: Write the Cloudflare token
   ansible.builtin.template:
     src: env.j2
