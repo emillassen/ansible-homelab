@@ -508,6 +508,10 @@ def deploy(t, base_tree, guest, sha, inv, state, logdir, good_backups, names):
     locked = False
     try:
         if guest == NEXTCLOUD:
+            # From here the lock may be taken, so finally stops the unit on any way out: a
+            # wait that fails after flock got it would otherwise keep AIO's 05:00 update
+            # waiting for the unit's four hours.
+            locked = True
             on_guest(t, guest, f"systemctl stop nightly-nextcloud-lock 2>/dev/null; rm -f {LOCK_FLAG}; "
                                "systemctl reset-failed nightly-nextcloud-lock 2>/dev/null; "
                                "systemd-run --unit=nightly-nextcloud-lock --collect "
@@ -517,7 +521,6 @@ def deploy(t, base_tree, guest, sha, inv, state, logdir, good_backups, names):
                              timeout=700)
             if rc != 0:
                 return {**rec, "result": "deferred", "note": "AIO's own update held the lock for 10 min"}
-            locked = True
 
         # A guest rebuilt since its last deploy (new address or host key): the old tree
         # would check the old guest, which may still be running. Check this one against
