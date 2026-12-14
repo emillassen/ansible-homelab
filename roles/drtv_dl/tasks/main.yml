@@ -42,19 +42,27 @@
   failed_when: false
   check_mode: false
 
-# A clean reinstall each time, so the patches always apply to an unpatched yt-dlp.
-- name: Install yt-dlp into the venv and patch it
+# A clean install each time, so the patches always apply to an unpatched yt-dlp. Each
+# build gets its own venv-<time> (pip writes its absolute path into the venv, so it can't
+# be built elsewhere and moved), and the venv symlink is switched to it only once the
+# patches applied and yt-dlp runs. A download that is running keeps its venv; a failed
+# build leaves the old one in place.
+- name: Install yt-dlp into a new venv and patch it
   ansible.builtin.shell:
     cmd: |
       set -euo pipefail
       rm -f .built-from
-      rm -rf {{ drtv_dl_venv }}
-      python3 -m venv {{ drtv_dl_venv }}
-      {{ drtv_dl_venv }}/bin/pip install --quiet --disable-pip-version-check -r requirements.txt
-      site="$({{ drtv_dl_venv }}/bin/python -c 'import os, yt_dlp; print(os.path.dirname(os.path.dirname(yt_dlp.__file__)))')"
+      new=venv-$(date +%s)
+      python3 -m venv "$new"
+      "$new"/bin/pip install --quiet --disable-pip-version-check -r requirements.txt
+      site="$("$new"/bin/python -c 'import os, yt_dlp; print(os.path.dirname(os.path.dirname(yt_dlp.__file__)))')"
       patch -d "$site" -p1 --forward --batch < fix-drtv-season-metadata.patch
       patch -d "$site" -p1 --forward --batch < fix-drtv-jpeg-images.patch
-      {{ drtv_dl_venv }}/bin/yt-dlp --version
+      "$new"/bin/yt-dlp --version
+      # The venv from before the builds were versioned was a directory, not a symlink.
+      if [ -d venv ] && [ ! -L venv ]; then mv -T venv venv-0; fi
+      ln -sfn "$new" venv.tmp
+      mv -T venv.tmp venv
       echo {{ drtv_dl_build_stamp | quote }} > .built-from
     chdir: "{{ drtv_dl_home }}"
     executable: /bin/bash
@@ -65,6 +73,26 @@
     drtv_dl_built_from.stdout != drtv_dl_build_stamp
     and (not ansible_check_mode or drtv_dl_home_created is not changed)
   changed_when: true
+
+# An old venv goes once no process runs from it (a timer run or a drtv-dl started by
+# hand); one still in use is left for a later apply. Failed builds' venvs go too.
+- name: Remove the venvs no longer in use
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      shopt -s nullglob
+      current="$(readlink venv || true)"
+      for d in venv-*; do
+        [ "$d" = "$current" ] && continue
+        pgrep -f -- {{ drtv_dl_home | quote }}/"$d"/ >/dev/null && continue
+        rm -rf -- "$d"
+        echo "removed $d"
+      done
+    chdir: "{{ drtv_dl_home }}"
+    executable: /bin/bash
+  register: drtv_dl_old_venvs
+  changed_when: drtv_dl_old_venvs.stdout != ''
+  when: not ansible_check_mode or drtv_dl_home_created is not changed
 
 # The strict mode and PATH are what Nix's writeShellApplication wraps the script in
 # on the laptop; the script itself is nix-conf's, unchanged.

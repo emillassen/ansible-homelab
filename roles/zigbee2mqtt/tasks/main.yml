@@ -46,17 +46,18 @@
     path: "{{ zigbee2mqtt_data }}/configuration.yaml"
   register: zigbee2mqtt_config
 
-# Fetched before anything is stopped or removed, so a GitHub outage leaves the old
-# version running. The cache exists only during an upgrade; emptied on every run, so an
-# archive an interrupted one left behind (any version) doesn't stay.
-- name: Empty the download cache
+# The new version is downloaded and built in a root-only staging directory while the old
+# one keeps running; only the swap stops it, so a GitHub outage or a failed build leaves
+# the old version up. Emptied on every run, so a build an interrupted run left behind
+# (any version) doesn't stay.
+- name: Empty the staging directory
   ansible.builtin.file:
     path: /var/cache/ansible-zigbee2mqtt
     state: absent
 
-- name: Create the download cache
+- name: Create the staging directory
   ansible.builtin.file:
-    path: /var/cache/ansible-zigbee2mqtt
+    path: /var/cache/ansible-zigbee2mqtt/build
     state: directory
     owner: root
     group: root
@@ -73,61 +74,16 @@
     - zigbee2mqtt_install
     - not ansible_check_mode
 
-# Don't swap the tree under a running process.
-- name: Stop Zigbee2MQTT for the upgrade
-  ansible.builtin.systemd_service:
-    name: zigbee2mqtt
-    state: stopped
-  when:
-    - zigbee2mqtt_install
-    - zigbee2mqtt_unit.stat.exists
-
-# Cleared before the tree is touched, so a failed upgrade is never taken for the old version.
-- name: Clear the version marker
-  ansible.builtin.file:
-    path: "{{ zigbee2mqtt_dir }}/.version"
-    state: absent
-  when: zigbee2mqtt_install
-
-# Everything but data/ goes, so files a version dropped don't linger or break the build.
-- name: Find the old app files
-  ansible.builtin.find:
-    paths: "{{ zigbee2mqtt_dir }}"
-    file_type: any
-    hidden: true
-    excludes: ["data"]
-  register: zigbee2mqtt_old
-  when: zigbee2mqtt_install
-
-- name: Remove the old app files
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: absent
-  loop: "{{ zigbee2mqtt_old.files | default([]) }}"
-  loop_control:
-    label: "{{ item.path | basename }}"
-  when: zigbee2mqtt_install
-
 # A tarball has no .git, so dist/.hash and the start-time check both read "unknown"
 # and Zigbee2MQTT never tries to rebuild itself at start.
 - name: Unpack the Zigbee2MQTT {{ zigbee2mqtt_version }} source
   ansible.builtin.unarchive:
     src: "{{ zigbee2mqtt_download.dest }}"
-    dest: "{{ zigbee2mqtt_dir }}"
+    dest: /var/cache/ansible-zigbee2mqtt/build
     remote_src: true
     extra_opts: [--strip-components=1]
     owner: root
     group: root
-  # Under --check the app directory may not exist yet.
-  when:
-    - zigbee2mqtt_install
-    - not ansible_check_mode
-  notify: Restart zigbee2mqtt
-
-- name: Remove the download cache
-  ansible.builtin.file:
-    path: /var/cache/ansible-zigbee2mqtt
-    state: absent
   when:
     - zigbee2mqtt_install
     - not ansible_check_mode
@@ -136,7 +92,7 @@
 # so pnpm follows the Zigbee2MQTT tag instead of a separate pin.
 - name: Read the tag's package.json
   ansible.builtin.slurp:
-    src: "{{ zigbee2mqtt_dir }}/package.json"
+    src: /var/cache/ansible-zigbee2mqtt/build/package.json
   register: zigbee2mqtt_package
   when:
     - zigbee2mqtt_install
@@ -166,7 +122,7 @@
 - name: Install the dependencies
   ansible.builtin.command:
     cmd: pnpm install --frozen-lockfile
-    chdir: "{{ zigbee2mqtt_dir }}"
+    chdir: /var/cache/ansible-zigbee2mqtt/build
   environment:
     CI: "true"
   when:
@@ -176,13 +132,52 @@
 - name: Build Zigbee2MQTT
   ansible.builtin.command:
     cmd: pnpm run build
-    chdir: "{{ zigbee2mqtt_dir }}"
+    chdir: /var/cache/ansible-zigbee2mqtt/build
   environment:
     CI: "true"
   when:
     - zigbee2mqtt_install
     - not ansible_check_mode
+
+# Don't swap the tree under a running process.
+- name: Stop Zigbee2MQTT for the upgrade
+  ansible.builtin.systemd_service:
+    name: zigbee2mqtt
+    state: stopped
+  when:
+    - zigbee2mqtt_install
+    - zigbee2mqtt_unit.stat.exists
+
+# Cleared before the tree is touched, so a failed swap is never taken for the old version.
+- name: Clear the version marker
+  ansible.builtin.file:
+    path: "{{ zigbee2mqtt_dir }}/.version"
+    state: absent
+  when: zigbee2mqtt_install
+
+# Everything but data/ is replaced, so files a version dropped don't linger. The tag's own
+# data/ (examples) stays behind. mv within one filesystem is a rename, so the service is
+# down for seconds, not for the build.
+- name: Swap in the new build
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      find {{ zigbee2mqtt_dir | quote }} -mindepth 1 -maxdepth 1 ! -name data -exec rm -rf -- {} +
+      find /var/cache/ansible-zigbee2mqtt/build -mindepth 1 -maxdepth 1 ! -name data -exec mv -t {{ zigbee2mqtt_dir | quote }} -- {} +
+    executable: /bin/bash
+  when:
+    - zigbee2mqtt_install
+    - not ansible_check_mode
+  changed_when: true
   notify: Restart zigbee2mqtt
+
+- name: Remove the staging directory
+  ansible.builtin.file:
+    path: /var/cache/ansible-zigbee2mqtt
+    state: absent
+  when:
+    - zigbee2mqtt_install
+    - not ansible_check_mode
 
 - name: Write the version marker
   ansible.builtin.copy:
