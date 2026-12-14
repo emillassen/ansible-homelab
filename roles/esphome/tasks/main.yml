@@ -124,6 +124,23 @@
   failed_when: false
   check_mode: false
 
+# Only on an upgrade: a first install has nothing to flash yet. The marker keeps the
+# flash owed until a run that isn't nightly starts it: the unit stops the dashboard
+# for longer than the nightly verify waits, and nobody watches the devices at night.
+# Written straight after the install, so a failure later in the run can't lose it: the
+# next run would see the same version before and after.
+- name: Mark the devices for flashing
+  ansible.builtin.copy:
+    content: "{{ esphome_version_after.stdout }}\n"
+    dest: "{{ esphome_flash_pending }}"
+    mode: "0644"
+  when:
+    - esphome_update_devices | bool
+    - not ansible_check_mode
+    - esphome_version_before.rc == 0
+    - esphome_version_after.rc == 0
+    - esphome_version_before.stdout != esphome_version_after.stdout
+
 # The dashboard can read secrets.yaml and flash every device, so it has a login.
 - name: Create the dashboard login directory
   ansible.builtin.file:
@@ -170,21 +187,6 @@
 # Restart the dashboard first: the update unit stops it while it flashes.
 - name: Run the pending handlers before flashing
   ansible.builtin.meta: flush_handlers
-
-# Only on an upgrade: a first install has nothing to flash yet. The marker keeps the
-# flash owed until a run that isn't nightly starts it: the unit stops the dashboard
-# for longer than the nightly verify waits, and nobody watches the devices at night.
-- name: Mark the devices for flashing
-  ansible.builtin.copy:
-    content: "{{ esphome_version_after.stdout }}\n"
-    dest: "{{ esphome_flash_pending }}"
-    mode: "0644"
-  when:
-    - esphome_update_devices | bool
-    - not ansible_check_mode
-    - esphome_version_before.rc == 0
-    - esphome_version_after.rc == 0
-    - esphome_version_before.stdout != esphome_version_after.stdout
 
 - name: Check for a flash that is owed
   ansible.builtin.stat:

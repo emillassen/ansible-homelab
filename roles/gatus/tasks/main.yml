@@ -114,6 +114,19 @@
         group: root
         mode: "0644"
 
+# An apply cut off between installing the binary and the restart leaves the old one
+# running, and the next run builds nothing (the build spec matches). The running
+# process's binary is then another file (device and inode) than the installed one.
+- name: Check that Gatus runs the installed binary
+  ansible.builtin.shell:
+    cmd: >-
+      pid=$(systemctl show --property MainPID --value gatus) && [ "$pid" -gt 0 ] 2>/dev/null &&
+      [ -e /proc/$pid/exe ] && ! [ /proc/$pid/exe -ef "{{ gatus_bin }}" ] && echo stale; true
+  register: gatus_running_bin
+  changed_when: gatus_running_bin.stdout == 'stale'
+  check_mode: false
+  notify: Restart gatus
+
 # About 1.5 GB of Go, source, modules and build cache; the next build fetches them again.
 - name: Find the build leftovers
   ansible.builtin.find:
