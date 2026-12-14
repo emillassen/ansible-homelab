@@ -37,9 +37,6 @@ hit the ChatGPT limit. In order:
    (`roles/wireguard/README.md`). Check the live state with `iptables -L FORWARD` on 118.
 1. `nextcloud.indud.io`: the origin-pull mTLS uses Cloudflare's global certificate, which
    every Cloudflare account shares. Move to zone-level AOP with an own certificate.
-1. Docker DOCKER-USER filter: order the unit `Before=docker.service` (it's open for
-   seconds after every reboot), and drop the `--ctorigdst` match (it fails open if the
-   address changes).
 1. changedetection: `MAX_CONCURRENT_CHROME_PROCESSES=10` on 4 GB with no `mem_limit`
    (go to 2-3); the password is set by hand after a rebuild.
 1. Hardening, one or two lines each:
