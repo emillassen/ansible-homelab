@@ -16,12 +16,14 @@ claude_code_projects:
   - nix-conf
   - sift
   - Garmin
+  - ebooklens
 claude_code_repos:
   ansible-homelab: https://github.com/emillassen/ansible-homelab.git
   homelab: https://github.com/emillassen/homelab.git
   nix-conf: https://github.com/emillassen/nix-conf.git
   sift: https://github.com/emillassen/sift.git
   Garmin: https://github.com/emillassen/Garmin.git
+  ebooklens: https://github.com/emillassen/ebooklens.git
 # The user skills are linked from a second homelab clone that the role owns and
 # resets to main on every apply, so they don't wait on someone pulling the working one.
 claude_code_skills_clone: "{{ claude_code_home }}/.local/share/homelab-skills"
