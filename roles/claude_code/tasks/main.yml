@@ -196,22 +196,33 @@
   loop_control:
     label: "{{ item.key }}"
 
-- name: Install the Remote Control unit
+# The per-project template (worktree sessions in ~/code/<project>), and a unit in ~/code
+# itself for starting new projects. ~/code isn't a git repo, so its sessions share it.
+- name: Install the Remote Control units
   ansible.builtin.template:
-    src: claude-remote-control@.service.j2
-    dest: /etc/systemd/system/claude-remote-control@.service
+    src: claude-remote-control.service.j2
+    dest: /etc/systemd/system/{{ item.unit }}.service
     owner: root
     group: root
     mode: "0644"
+  vars:
+    claude_code_rc_name: "{{ item.name }}"
+    claude_code_rc_dir: "{{ item.dir }}"
+    claude_code_rc_spawn: "{{ item.spawn }}"
+  loop:
+    - {unit: claude-remote-control@, name: "%i", dir: "{{ claude_code_dir }}/%i", spawn: worktree}
+    - {unit: claude-remote-control-code, name: "~/code", dir: "{{ claude_code_dir }}", spawn: same-dir}
+  loop_control:
+    label: "{{ item.unit }}"
   notify: Restart Remote Control
 
-- name: Run a Remote Control server per project
+- name: Run a Remote Control server per project, and one in ~/code
   ansible.builtin.systemd_service:
-    name: claude-remote-control@{{ item }}
+    name: "{{ item }}"
     enabled: true
     state: started
     daemon_reload: true
-  loop: "{{ claude_code_projects }}"
+  loop: "{{ claude_code_units }}"
   # On a fresh guest under --check the unit doesn't exist yet.
   when: not ansible_check_mode
 

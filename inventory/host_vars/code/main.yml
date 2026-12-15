@@ -19,13 +19,14 @@ ansible_host: 192.168.1.225
 
 # run verify (playbooks/verify.yml). Inactive until you have logged in and enabled
 # Remote Control (roles/claude_code/README.md).
-# One per project in claude_code_projects.
+# One per project in claude_code_projects, plus the one in ~/code.
 verify_units:
   - claude-remote-control@ansible-homelab
   - claude-remote-control@homelab
   - claude-remote-control@nix-conf
   - claude-remote-control@sift
   - claude-remote-control@Garmin
+  - claude-remote-control-code
 
 # ~/.config/homelab/<name> (roles/claude_code). ha-token: a long-lived HA token;
 # grafana-token: the service account `agents`, Viewer role, no expiry.
