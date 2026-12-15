@@ -22,9 +22,6 @@ claude_code_repos:
   nix-conf: https://github.com/emillassen/nix-conf.git
   sift: https://github.com/emillassen/sift.git
   Garmin: https://github.com/emillassen/Garmin.git
-# The Remote Control units: one per project, and claude-remote-control-code in
-# claude_code_dir itself, for starting projects that have no repo yet.
-claude_code_units: "{{ claude_code_projects | map('regex_replace', '^', 'claude-remote-control@') | list + ['claude-remote-control-code'] }}"
 # The user skills are linked from a second homelab clone that the role owns and
 # resets to main on every apply, so they don't wait on someone pulling the working one.
 claude_code_skills_clone: "{{ claude_code_home }}/.local/share/homelab-skills"

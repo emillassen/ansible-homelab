@@ -29,6 +29,8 @@ The user runs several sessions in parallel. Before adding a project, folder or s
 
 `roles/claude_code/README.md` has the steps. Without a terminal: set `projects["/home/emil/code/<p>"].hasTrustDialogAccepted = true` and `remoteControlSpawnMode: "worktree"` in `~/.claude.json`, then `sudo systemctl enable --now claude-remote-control@<p>`. `--spawn worktree` needs at least one commit in the folder.
 
+When the user asks for a new project that has no repo yet, do it from any session on `code`: `git init ~/code/<p>`, make a first commit, then the steps above. Don't create the GitHub repo: the `gh` token has no Administration, so the user makes it. Once it exists, push to it and add the project to `claude_code_projects`, `claude_code_repos` and `verify_units` in a PR. Until then, `run verify` doesn't check the unit and a Claude Code update doesn't restart it.
+
 ## Git in a worktree
 
 `gh pr close --delete-branch` fails in a worktree (it tries to check out `main`); delete the branch with `git push origin --delete <branch>`.
