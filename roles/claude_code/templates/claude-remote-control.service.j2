@@ -1,4 +1,4 @@
-# Managed by Ansible. A Remote Control server in {{ claude_code_rc_dir }};
+# Managed by Ansible. A Remote Control server in {{ claude_code_rc_dir | replace('%i', '<project>') }};
 # sessions are started from claude.ai/code or the Claude app{{ ', each in its own worktree' if claude_code_rc_spawn == 'worktree' else ', all in that directory' }}.
 [Unit]
 Description=Claude Code Remote Control, {{ claude_code_rc_name }}
