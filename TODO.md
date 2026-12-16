@@ -45,6 +45,14 @@ hit the ChatGPT limit. In order:
    (`roles/wireguard/README.md`). Check the live state with `iptables -L FORWARD` on 118.
 1. `nextcloud.indud.io`: the origin-pull mTLS uses Cloudflare's global certificate, which
    every Cloudflare account shares. Move to zone-level AOP with an own certificate.
+1. Let's Encrypt: lock issuing to Caddy's one ACME account with a CAA record
+   (`issue "letsencrypt.org; accounturi=<account URL>; validationmethods=dns-01"`, plus
+   `issuewild` if a wildcard is used), and shorten certificate lifetimes with the
+   `shortlived` profile (6 days) in Caddy's `acme` issuer. The account URL is in
+   `/var/lib/caddy`; a new account after a rebuild without `run migrate` would then be
+   refused. References: <https://letsencrypt.org/docs/caa/>,
+   <https://letsencrypt.org/docs/profiles/>,
+   <https://letsencrypt.org/docs/profiles/#shortlived>.
 1. changedetection: `MAX_CONCURRENT_CHROME_PROCESSES=10` on 4 GB with no `mem_limit`
    (go to 2-3); the password is set by hand after a rebuild.
 1. Hardening, one or two lines each:
