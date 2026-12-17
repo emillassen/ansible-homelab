@@ -7,8 +7,10 @@ services:
     ports:
       - "0.0.0.0:13378:80"
     volumes:
-      - /mnt/audiobooks:/audiobooks
-      - /mnt/podcasts:/podcasts
+      # rslave: the host's automount mounts and unmounts reach the container, so it
+      # can't keep its own copy of a stale NFS mount (roles/nfs_automount/README.md).
+      - /mnt/audiobooks:/audiobooks:rslave
+      - /mnt/podcasts:/podcasts:rslave
       - ./config:/config
       - ./metadata:/metadata
     environment:
