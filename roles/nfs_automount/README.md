@@ -17,7 +17,9 @@ ls /mnt/<share>
 cd ~/<project> && sudo docker compose restart         # the container may still hold the old mount
 ```
 
-Then `run verify --limit <host>`. Gatus's `Verify` endpoint stays down until the next 07:30 run: only the timer pushes to it.
+Then `run verify --limit <host>`, and run a library scan in the app if it marked media as missing while the share was stale. Gatus's `Verify` endpoint stays down until the next 07:30 run: only the timer pushes to it.
+
+It happened again on 17 December 2026, on the same share, and this time only inside the container: on the guest the automount had idled out and remounted fresh, but the container still held its own copy of the old NFS mount, since a Docker bind mount is private by default. Audiobookshelf's scan marked the books missing until a container restart and a rescan. Audiobookshelf now binds its shares with `rslave`, so the guest's mounts and unmounts reach the container and the fix above should clear it there too (untested). Immich binds its share without it; extend it there if the trial holds.
 
 If it happens again, try a fix on Holocron rather than repeating this. Neither has been tried, and the cause above is a guess, so neither is known to work here:
 
