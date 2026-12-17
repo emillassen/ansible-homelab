@@ -4,7 +4,7 @@ NFS shares in fstab as systemd automounts (`hard`, with a mount timeout and a on
 
 ## Stale file handle
 
-`verify` reports a share as `unreadable` when `df` on it gets no answer, and `ls` on it fails with "Stale file handle" (error 116). It happened once, on audiobookshelf's `/mnt/audiobooks`, on 13 December 2026. Holocron was fine: a fresh mount of the export worked at once, and so did every other guest's shares. The old NFS mount stayed stuck under the automount. `umount -l` and restarting the automount didn't clear it, because the next access remounted on top of it. Unraid's user shares (shfs, a FUSE layer) can change a file handle after the mover runs or the array restarts, which is the likely cause.
+`verify` reports a share as `unreadable` when `df` on it gets no answer, and `ls` on it fails with "Stale file handle" (error 116). It happened once, on audiobookshelf's `/mnt/audiobooks`, on 13 December 2026. Holocron was fine: a fresh mount of the export worked at once, and so did every other guest's shares. The old NFS mount stayed stuck under the automount. `umount -l` and restarting the automount didn't clear it, because the next access remounted on top of it. The cause is below.
 
 The fix, on the guest:
 
@@ -23,9 +23,8 @@ It happened again on 17 December 2026, on the same share, and this time only ins
 
 Binding the share with `rslave` doesn't help, and was tried in #282 and reverted. Docker binds whatever is mounted at the path when the container starts, which is the NFS mount, not the autofs one under it, and propagation only reaches mounts made below a bind. The container's copy had no `master:` in `/proc/self/mountinfo`, and after the guest's automount idled out the container kept reading its own copy. So the container restart above stays part of the fix.
 
-If it happens again, try a fix on Holocron rather than repeating this. None has been tried, and the cause above is a guess, so none is known to work here. Unraid's forums point first at the mover, which changes a file's inode when it moves it from the cache to the array:
+### The cause: the mover and the ZFS cache pool
 
-1. Set the share to use no cache, so the mover never moves its files.
-1. Turn off SMB for the share if nothing uses it: NFS and SMB on one share is another reported cause.
-1. Raise "Tunable (fuse_remember)" under Settings → NFS. It is meant to keep shfs's file handles valid for longer.
-1. Export the share from a disk or pool path rather than `/mnt/user`, which skips shfs.
+Holocron's syslog in Loki (`{job="holocron"}`) has the mover at 04:00 running `zfs destroy 'cache/books'` once it has moved the share's new files to the array; Unraid creates the dataset again (`zfs create`) on the next write, often a podcast download in the evening. An NFS file handle into the destroyed dataset is stale for good. Audiobookshelf logged `Unknown system error -116` (ESTALE) on 13 and 17 December after such nights, and on 17 December its scan failed with `Invalid folder path does not exist "/audiobooks/Audible"`.
+
+Since 17 December the `books` share is array only (the share table in [homelab's `docs/Holocron/unraid.md`](https://github.com/emillassen/homelab/blob/main/docs/Holocron/unraid.md)). A share a container keeps mounted should stay off the cache pool. `backups` still uses the cache: Paperless's nightly export reaches it on a fresh automount that idles out a minute later, so no handle outlives the mover. In the 30 days to 17 December Loki has no other stale handle from any container.
