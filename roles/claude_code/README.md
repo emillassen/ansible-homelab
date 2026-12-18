@@ -39,6 +39,8 @@ Until the login, the unit is skipped (its condition on `~/.claude/.credentials.j
 
 A new project: add it to `claude_code_projects` and `claude_code_repos`, apply, then trust it as above and start its unit.
 
+A local-only project (no remote, such as `unbound`): add it to `claude_code_projects` only, and make the folder on `code` yourself with at least one commit. The role doesn't clone it, but it still gets a unit, restarts with the others after a Claude Code update, and goes in `verify_units`. Nothing outside `code` has a copy of it.
+
 ## What else sessions get
 
 - uv and uvx in `~/.local/bin`, checked against the release's checksum (the `unifi-network` plugin starts with `uvx`).

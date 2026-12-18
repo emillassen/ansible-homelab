@@ -63,7 +63,8 @@
     group: "{{ claude_code_user }}"
     mode: "0755"
 
-# Made once; after that the sessions own the clone (branches, worktrees, pulls).
+# Made once; after that the sessions own the clone (branches, worktrees, pulls). A
+# project with no entry in claude_code_repos is local-only and isn't cloned.
 - name: Clone the projects
   ansible.builtin.git:
     repo: "{{ claude_code_repos[item] }}"
@@ -73,6 +74,7 @@
   become: true
   become_user: "{{ claude_code_user }}"
   loop: "{{ claude_code_projects }}"
+  when: item in claude_code_repos
 
 # The agent key reaches the controller as the restricted agent-shell (roles/controller).
 - name: Create the agent key for the controller
