@@ -42,6 +42,9 @@ jobs:
       # No vault password here: syntax-check must pass without secrets.
       - name: Syntax-check every playbook
         run: for p in playbooks/*.yml; do ansible-playbook --syntax-check "$p"; done
+      # The nightly deploy's hold logic (scripts/nightly), stdlib unittest with the venv's requests.
+      - name: Tests
+        run: python -m unittest discover -s tests -v
       - name: ansible-lint
         run: ansible-lint --offline
       - name: shellcheck
