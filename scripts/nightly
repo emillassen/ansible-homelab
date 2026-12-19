@@ -5,7 +5,9 @@
                                        04:30-06:00 window check and allows 90 minutes
   ansible-nightly dry-run              preflight and the plan for each guest; changes nothing
   ansible-nightly ran-check            06:30: push whether today's run finished
-  ansible-nightly hold GUEST REASON... skip GUEST until released
+  ansible-nightly hold GUEST REASON... skip GUEST until released (a hold the night makes
+                                       because only the verify after a deploy failed is
+                                       rechecked each night and clears itself once it passes)
   ansible-nightly release GUEST
   ansible-nightly held
   ansible-nightly weekly               what waits for you: held guests, open PRs, dashboard
@@ -353,9 +355,40 @@ def held():
     return out
 
 
-def hold(guest, reason, sha=""):
+def hold(guest, reason, sha="", recheck=False, since=None):
     HELD.mkdir(parents=True, exist_ok=True)
-    write_json(HELD / guest, {"reason": reason, "since": stamp(), "sha": sha})
+    info = {"reason": reason, "since": since or stamp(), "sha": sha}
+    if recheck:
+        info["recheck"] = True
+    write_json(HELD / guest, info)
+
+
+def rechecks(info):
+    """A hold the night made because only the verify after a deploy failed. The next night
+    verifies the guest again against that commit, then removes the hold and deploys if it
+    passes. Every other hold (run hold, a failed apply, an interrupted one) waits for release."""
+    return bool(info.get("recheck") and info.get("sha"))
+
+
+def settle(guest, r, sha, was_held=None):
+    """Records one guest's outcome in the holds and returns its record as the night reports
+    it. was_held is the rechecked hold it started the night with, if any: a deploy removes
+    it, a failure replaces it (keeping its date), and anything else keeps it (the guest is
+    still held)."""
+    if r["result"] == "failed":
+        hold(guest, r["note"], sha, recheck=r.get("recheck", False),
+             since=(was_held or {}).get("since"))
+    elif r["result"] == "deployed":
+        if was_held:
+            (HELD / guest).unlink(missing_ok=True)
+    elif was_held:
+        r = {**r, "result": "held",
+             "note": f"{was_held.get('reason', '')}; recheck: {r['result']}, {r.get('note', '')}"}
+    return r
+
+
+def hold_label(info):
+    return "clears itself once verify passes" if rechecks(info) else "until release"
 
 
 def held_for(info):
@@ -573,6 +606,8 @@ def deploy(t, base_tree, guest, sha, inv, state, logdir, good_backups, names):
         if rc != 0:
             evidence(t, guest, t0, is_docker, logdir)
             rec.update(result="failed", note=f"{what}: {problems(vout)}")
+            if what == "verify after the deploy":
+                rec["recheck"] = True
         else:
             rec["result"] = "deployed"
         return rec
@@ -680,16 +715,19 @@ def night(now_flag):
     for guest in order(hosts, c, state):
         g_state = state["guests"].setdefault(guest, {})
         holds = held()  # a `run hold` made during the night counts from the next guest on
-        if guest in holds:
-            r = {"guest": guest, "result": "held", "note": holds[guest].get("reason", "")}
+        h = holds.get(guest)
+        if h is not None and not rechecks(h):
+            r = {"guest": guest, "result": "held", "note": h.get("reason", "")}
         elif stopped:
             r = {"guest": guest, "result": "deferred", "note": stopped}
         elif now() >= deadline:
             r = {"guest": guest, "result": "deferred", "note": "deadline reached"}
         else:
-            print(f"{guest}: deploying {sha[:7]}")
-            base = tree(g_state["deployed"]) if g_state.get("deployed") else base_default
+            print(f"{guest}: deploying {sha[:7]}" + (" (rechecking its hold)" if h else ""))
             try:
+                # A rechecked guest runs the commit whose verify failed: check it against that.
+                base = tree(h["sha"]) if h else \
+                    tree(g_state["deployed"]) if g_state.get("deployed") else base_default
                 r = deploy(t, base, guest, sha, inv, state, logdir, good, names)
             except Exception as e:  # noqa: BLE001 - one guest's crash must not end the night
                 r = {"guest": guest, "result": "failed", "note": f"nightly crashed: {e!r}"[:300]}
@@ -697,14 +735,15 @@ def night(now_flag):
             # still holds the guest on the next start.
             if r["result"] == "deployed":
                 g_state["deployed"] = sha
-            elif r["result"] == "failed":
-                hold(guest, r["note"], sha)
+            r = settle(guest, r, sha, h)
             state.pop("attempt", None)
             write_json(STATE, state)
             if r["result"] == "failed":
                 shared = shared_problems(c, pve)
                 if shared:
                     stopped = "night stopped after a failure: " + "; ".join(shared)
+        if h is not None and r["result"] == "deferred":
+            r = settle(guest, r, sha, h)
         g_state["deferred"] = g_state.get("deferred", 0) + 1 if r["result"] == "deferred" else 0
         print(f"{guest}: {r['result']} {r.get('note', '')}")
         a["guests"].append(r)
@@ -758,10 +797,14 @@ def dry_run():
         holds[attempt["guest"]] = {"reason": "interrupted attempt on record"}
     for guest in order([g for g in inv["managed"]["hosts"] if g != "ansible-controller"], c, state):
         vmid = inv["_meta"]["hostvars"].get(guest, {}).get("vmid")
-        plan = ("held: " + holds[guest].get("reason", "")) if guest in holds else \
+        h = holds.get(guest)
+        plan = ("held: " + h.get("reason", "")) if h is not None and not rechecks(h) else \
                "skip: the night is skipped" if skip else \
                f"skip: VMID is {names.get(vmid)!r} in Proxmox" if names.get(vmid) != guest else \
                "deploy" if vmid in good else "skip: no good backup tonight"
+        if h is not None and rechecks(h):
+            plan = f"held, rechecked tonight ({h.get('reason', '')}): " + \
+                   ("deploy if verify passes" if plan == "deploy" else plan)
         print(f"  {guest} ({vmid}): {plan}")
     return 0
 
@@ -831,7 +874,7 @@ def weekly():
     h = held()
     if h:
         lines += ["Held guests (run apply --limit GUEST, then run release GUEST):"]
-        lines += [f"  {k}: {v.get('reason', '')} ({held_for(v)})" for k, v in h.items()]
+        lines += [f"  {k}: {v.get('reason', '')} ({held_for(v)}, {hold_label(v)})" for k, v in h.items()]
         short.append("held: " + ", ".join(h))
     try:
         prs = [p for p in gh_get(c, "/pulls", state="open", per_page=50)
@@ -878,7 +921,7 @@ def main(argv):
         return weekly()
     if cmd == "held" and len(argv) == 2:
         for k, v in held().items():
-            print(f"{k}: {v.get('reason', '')} (since {v.get('since', '?')}, {held_for(v)})")
+            print(f"{k}: {v.get('reason', '')} (since {v.get('since', '?')}, {held_for(v)}, {hold_label(v)})")
         return 0
     print(__doc__, file=sys.stderr)
     return 64
