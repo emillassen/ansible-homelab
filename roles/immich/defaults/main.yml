@@ -5,7 +5,7 @@
 # Versions and dates from GitHub: ghcr.io gives Renovate no release dates, so the
 # 3-day release age would hold every update.
 # renovate: datasource=github-releases depName=immich-app/immich
-immich_version: "v3.4.2"
+immich_version: "v3.4.3"
 # Valkey and the database (Postgres with VectorChord) aren't pinned here: the role takes
 # them, digests included, from the release's own docker-compose.yml, kept in this cache.
 immich_cache: /var/cache/ansible-immich
