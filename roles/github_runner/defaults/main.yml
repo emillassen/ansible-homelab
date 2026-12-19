@@ -18,7 +18,7 @@
 # updates itself, as GitHub expects: a runner more than 30 days behind is refused jobs, so
 # a pin left waiting on a merge would stop CI. A bump here changes only a rebuilt guest.
 # renovate: datasource=github-releases depName=actions/runner
-github_runner_version: "2.339.0"
+github_runner_version: "2.339.1"
 
 # Downloads wait here, root-only, between their checksum check and unpacking.
 github_runner_cache: /var/cache/ansible-github-runner
