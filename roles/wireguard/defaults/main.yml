@@ -1,6 +1,6 @@
 ---
 # renovate: datasource=github-releases depName=WGDashboard/WGDashboard
-wireguard_dashboard_version: "4.3.4"
+wireguard_dashboard_version: "4.3.5"
 wireguard_dashboard_dir: /opt/wgdashboard
 wireguard_dashboard_src: /opt/wgdashboard/src
 # The ini (account, TOTP secret, settings), the OIDC providers and the SQLite
