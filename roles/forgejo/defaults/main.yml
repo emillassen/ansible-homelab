@@ -1,7 +1,7 @@
 ---
 # The binary is checked against the release's .sha256 file, so a bump needs no hash edit.
 # renovate: datasource=forgejo-releases depName=forgejo/forgejo
-forgejo_version: "17.0.3"
+forgejo_version: "17.0.4"
 forgejo_bin: /usr/local/bin/forgejo
 forgejo_config: /etc/forgejo/app.ini
 # Repositories, the SQLite database and everything else Forgejo writes. Copied by `run migrate`.
