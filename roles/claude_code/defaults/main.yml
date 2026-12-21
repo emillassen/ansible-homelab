@@ -2,7 +2,7 @@
 # The native binary, checked against the checksum in Anthropic's manifest for this
 # version. Its own auto-updater is off; Renovate moves the pin.
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
-claude_code_version: "2.1.353"
+claude_code_version: "2.1.354"
 claude_code_download_url: https://downloads.claude.ai/claude-code-releases
 claude_code_user: emil
 claude_code_home: /home/{{ claude_code_user }}
@@ -31,9 +31,9 @@ claude_code_skills_clone: "{{ claude_code_home }}/.local/share/homelab-skills"
 # start on Opus in auto mode; modelSettings sets each model's effort (Sonnet's is for
 # subagents and /model).
 claude_code_settings:
-  model: claude-opus-5-5
+  model: claude-opus-5-6
   modelSettings:
-    claude-opus-5-5:
+    claude-opus-5-6:
       effortLevel: medium
     claude-sonnet-5-5:
       effortLevel: medium
