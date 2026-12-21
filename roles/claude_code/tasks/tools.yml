@@ -30,7 +30,8 @@
     mode: "0755"
 
 # uv and uvx, in the place the Remote Control unit's PATH puts first (the unifi-network
-# plugin starts with uvx).
+# plugin starts with uvx). Each server keeps the uvx it started with, so needrestart would
+# flag every unit and hold code after the nightly deploy; the restart picks up the new one.
 - name: Unpack uv and uvx into ~/.local/bin
   ansible.builtin.unarchive:
     src: "{{ claude_code_cache }}/uv-{{ claude_code_uv_version }}.tar.gz"
@@ -39,6 +40,7 @@
     extra_opts: [--strip-components=1]
     owner: "{{ claude_code_user }}"
     group: "{{ claude_code_user }}"
+  notify: Restart Remote Control
   # On the version, not on this run's download: a cached archive from an apply that
   # stopped before unpacking downloads as unchanged.
   when:

@@ -43,7 +43,7 @@ A local-only project (no remote, such as `unbound`): add it to `claude_code_proj
 
 ## What else sessions get
 
-- uv and uvx in `~/.local/bin`, checked against the release's checksum (the `unifi-network` plugin starts with `uvx`).
+- uv and uvx in `~/.local/bin`, checked against the release's checksum (the `unifi-network` plugin starts with `uvx`). A uv update restarts the servers, like a Claude Code update: each server's `uvx` would otherwise keep running the replaced binary, and needrestart would fail verify and hold `code`.
 - Node and npm (Ubuntu's), and Codex (`npm install -g`). Its model and profiles are the model defaults above.
 - Docker (Ubuntu's `docker.io` and `docker-compose-v2`) for sift's `testenv`, with `emil` in the `docker` group. Docker's rules come before UFW and this VM has no DOCKER-USER filter, so `daemon.json` makes `127.0.0.1` the default address for a published port: `ip` for the default bridge, and `default-network-opts` (`host_binding_ipv4`) for the networks Compose makes. A network made before this keeps its old binding until it is recreated (`testenv/down`, then `up`; `down` also deletes the test data, as it always does).
 - For sift: Temurin 17 and 21 in `~/.jdks/<tag>`, with the links `jdk-17` and `jdk-21`, and the Android SDK in `~/Android/Sdk`: the command-line tools once, then the packages in `claude_code_android_packages`. Gradle fetches anything else a build needs. A new JDK tag is unpacked next to the old one and the link moves; delete the old directory by hand.
