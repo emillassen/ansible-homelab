@@ -41,6 +41,8 @@ A new project: add it to `claude_code_projects` and `claude_code_repos`, apply, 
 
 A local-only project (no remote, such as `unbound`): add it to `claude_code_projects` only, and make the folder on `code` yourself with at least one commit. The role doesn't clone it, but it still gets a unit, restarts with the others after a Claude Code update, and goes in `verify_units`. Nothing outside `code` has a copy of it.
 
+Removing a project: take it out of `claude_code_projects`, `claude_code_repos` and `verify_units`. The role leaves what it made, so on `code` run `sudo systemctl disable --now claude-remote-control@<p>`, then delete `~/code/<p>`, its entry under `projects` in `~/.claude.json` and `~/.claude/projects/-home-emil-code-<p>` (its conversations). The GitHub repo is yours to archive or delete.
+
 ## What else sessions get
 
 - uv and uvx in `~/.local/bin`, checked against the release's checksum (the `unifi-network` plugin starts with `uvx`). A uv update restarts the servers, like a Claude Code update: each server's `uvx` would otherwise keep running the replaced binary, and needrestart would fail verify and hold `code`.
