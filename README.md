@@ -259,7 +259,7 @@ It must list exactly `/pool/ansible`, `/vms/903`, `/storage/local-zfs`, `/storag
 
 ### GitHub: Renovate
 
-Install the Renovate app on the repo. It opens a dependency dashboard issue and one PR per bump. An update only merges once the release is 3 days old (`minimumReleaseAge`), except Claude Code, which has no wait. One with no release date (Postgres: Docker Hub gives none past 1000 tags) doesn't wait, so it can't sit under "Pending Status Checks" for good. Security fixes Renovate knows of open at once, outside the schedule below: GitHub's advisories cover the Python and npm pins, not the Docker images.
+Install the Renovate app on the repo. It opens a dependency dashboard issue and one PR per bump. An update only merges once the release is 3 days old (`minimumReleaseAge`), except Claude Code and Codex, which have no wait. One with no release date (Postgres: Docker Hub gives none past 1000 tags) doesn't wait, so it can't sit under "Pending Status Checks" for good. Security fixes Renovate knows of open at once, outside the schedule below: GitHub's advisories cover the Python and npm pins, not the Docker images.
 
 Renovate merges minor, patch and digest updates itself once `lint` passes. It waits for that by its own runs, so a merge can take a few hours. Anything in `.github/workflows/` merges on its own too, majors included: it only affects CI, and it merges only when the required `lint` check passes. These still wait for you. Renovate opens them on Saturdays before 06:00, so they're in Sunday's weekly list and a Saturday merge deploys on Sunday night:
 
@@ -283,6 +283,7 @@ A merge deploys at 04:30 (see "Nightly deploy"). For one that needs a procedure 
 `.github/workflows/lint.yml` runs on every PR and every push to `main`:
 
 1. `ansible-playbook --syntax-check` on every playbook, without the vault password
+1. `tests/test_nightly.py`, the nightly deploy's hold rules
 1. `ansible-lint`, with existing findings in `.ansible-lint-ignore`. Fix one and delete its line. Don't add new lines.
 1. `shellcheck` on every tracked shell script
 1. `prettier --check` on every tracked Markdown file, with Prettier's defaults

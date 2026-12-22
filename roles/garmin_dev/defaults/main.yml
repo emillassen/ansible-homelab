@@ -12,6 +12,8 @@ garmin_dev_dir: "{{ garmin_dev_home }}/.Garmin/ConnectIQ"
 garmin_dev_sdk_version: "9.3.0"
 garmin_dev_sdk_file: connectiq-sdk-lin-9.3.0-2026-10-20-95888f262.zip
 garmin_dev_sdk_dir: "{{ garmin_dev_dir }}/Sdks/{{ garmin_dev_sdk_file | regex_replace('[.]zip$', '') }}"
+# On the same filesystem as Sdks/, outside it so the tools never list a half SDK.
+garmin_dev_unpack_dir: "{{ garmin_dev_dir }}/.sdk-unpack"
 garmin_dev_sdk_sha256: 1653cc98edd70029670a3e3fcd4ad6e746974a8b758a7b736a4e11506dfd8bc8
 garmin_dev_sdk_url: https://developer.garmin.com/downloads/connect-iq/sdks/{{ garmin_dev_sdk_file }}
 

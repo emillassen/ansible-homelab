@@ -103,16 +103,17 @@
     - caddy_build
     - not ansible_check_mode or caddy_build_dir_created is not changed
 
+# Unpacked on every build, not skipped when a file is already there, so an interrupted
+# unpack can't leave a half tree that every later build fails on.
 - name: Unpack Go and xcaddy
   ansible.builtin.unarchive:
     src: "{{ caddy_build_dir }}/{{ item.name }}.tar.gz"
     dest: "{{ caddy_build_dir }}/{{ item.name }}"
     remote_src: true
     extra_opts: "{{ item.opts }}"
-    creates: "{{ caddy_build_dir }}/{{ item.name }}/{{ item.creates }}"
   loop:
-    - {name: "go-{{ caddy_go_version }}", opts: [--strip-components=1], creates: bin/go}
-    - {name: "xcaddy-{{ caddy_xcaddy_version }}", opts: [], creates: xcaddy}
+    - {name: "go-{{ caddy_go_version }}", opts: [--strip-components=1]}
+    - {name: "xcaddy-{{ caddy_xcaddy_version }}", opts: []}
   loop_control:
     label: "{{ item.name }}"
   when:
