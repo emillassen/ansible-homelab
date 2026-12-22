@@ -6,7 +6,7 @@ Rules for any coding agent in this repo (Claude Code, Codex, others). `CLAUDE.md
 
 - `run apply`, `run weekly` (it pushes to Gatus) and merging a PR need the user's go-ahead for that exact step or PR. "Do everything" is not a go-ahead to merge. `sync`, `run check`, `run verify`, `run held` and `run nightly --dry-run` are fine without asking.
 - `provision`, `migrate`, `hold`, `release` and `nightly` (except `--dry-run`) are the user's only; the agent key on `code` can't run them.
-- Never push to `main`: open a PR, and `lint` must pass. Once the user approves the merge: `gh pr merge --squash --delete-branch --auto`, never `--admin`.
+- Never push to `main`: open a PR, and `lint` must pass. Once the user approves the merge: `gh pr merge <n> --squash --auto`, never `--admin`. GitHub deletes the branch.
 - Markdown is formatted with Prettier's defaults (no config committed); `lint` checks it. Run `npx --yes prettier --write <file>` before opening a PR.
 - UniFi is read-only for agents. DHCP reservations are the user's to make; don't change the MCP's policy to allow writes.
 - Vault edits wait for the user's YubiKey at home. Never suggest typing the vault password on the work laptop.
@@ -20,7 +20,7 @@ The user runs several sessions in parallel. Before adding a project, folder or s
 - `ssh ansible-controller <verb>` (README, top).
 - "busy: another sync or run holds the lock" between 04:30 and about 05:00 is the nightly deploy. Retry after it ends.
 - The nightly deploy skips the controller (113), so a change to `scripts/` or `roles/base` shows as `changed` on 113 in `run check` until `run apply --limit ansible-controller` (ask first).
-- Don't `run apply` on `code` from a session on `code`: a Claude Code, Codex or uv update in the `claude_code` role restarts Remote Control, which ends every session there and can cut the apply off halfway. For a full apply use `--limit 'all:!code'`, and leave `code` to the user's laptop or the nightly deploy.
+- Don't `run apply` on `code` from a session on `code`: a Claude Code or uv update in the `claude_code` role restarts Remote Control, which ends every session there and can cut the apply off halfway. For a full apply use `--limit 'all:!code'`, and leave `code` to the user's laptop or the nightly deploy.
 - `code` can't SSH to the guests (UFW allows only the controller and the laptops). Root on 113 is via the Proxmox web UI shell, then `pct enter 113`.
 - The work laptop's key runs only the controller's verbs, through WireGuard, and logs in to no guest (README, "Work access").
 - From the laptop at home, a burst of SSH logins to the controller trips UniFi IPS ("Scanning Activity") and SSH times out, while ping still answers. Offer to run the step from `code` instead, or wait it out. IPS has no suppression, by choice.
@@ -31,9 +31,10 @@ The user runs several sessions in parallel. Before adding a project, folder or s
 
 When the user asks for a new project that has no repo yet, do it from any session on `code`: `git init ~/code/<p>`, make a first commit, then the steps above. Don't create the GitHub repo: the `gh` token has no Administration, so the user makes it. Once it exists, push to it over HTTPS (`git remote add origin https://github.com/emillassen/<p>.git`; `gh` is the credential helper, and SSH fails because `code` doesn't know GitHub's host key), and add the project to `claude_code_projects`, `claude_code_repos` and `verify_units` in a PR. Until then, `run verify` doesn't check the unit and a Claude Code update doesn't restart it. A project that won't get a GitHub repo goes in `claude_code_projects` and `verify_units` only (local-only, `roles/claude_code/README.md`).
 
-## Git in a worktree
+## `gh` on `code`
 
-`gh pr close --delete-branch` fails in a worktree (it tries to check out `main`); delete the branch with `git push origin --delete <branch>`.
+- `--delete-branch` on `gh pr merge` or `gh pr close` fails: it tries to check out `main`, which another worktree has. After a close, delete the branch with `git push origin --delete <branch>`.
+- `gh pr edit` fails on Projects (classic). Use `gh api -X PATCH repos/emillassen/ansible-homelab/pulls/<n> -f title=... -f body=...`.
 
 ## Reviews with Codex
 
