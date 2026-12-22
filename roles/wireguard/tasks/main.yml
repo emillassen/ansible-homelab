@@ -55,7 +55,7 @@
     mode: "0755"
 
 # The marker holds the installed version and is written last, so a Renovate bump, a
-# revert or a failed step unpacks and builds again on the next run.
+# revert or a failed step downloads and builds again on the next run.
 - name: Read the installed version
   ansible.builtin.slurp:
     src: "{{ wireguard_dashboard_dir }}/.version"
@@ -71,8 +71,61 @@
     path: /etc/systemd/system/wg-dashboard.service
   register: wireguard_unit
 
-# Don't swap the tree under a running process.
-- name: Stop WGDashboard for the upgrade
+- name: Check for the migrated data
+  ansible.builtin.stat:
+    path: "{{ wireguard_marker }}"
+  register: wireguard_migrated
+
+# The dashboard brings wg0 up (autostart in its ini). It holds the same keys as the
+# old guest, so it only runs on the production MAC and address, after the copy.
+- name: Decide whether to run
+  ansible.builtin.set_fact:
+    wireguard_run: "{{ net_production and wireguard_migrated.stat.exists }}"
+
+# The new version is downloaded and built in a root-only staging directory, and the old
+# tree is only dropped once the new one is complete, so a GitHub, npm or PyPI outage leaves the
+# old version up. That matters more here than elsewhere: wg0 only comes back after a
+# reboot if the dashboard starts. Emptied on every run, so a build an interrupted run left
+# behind (any version) doesn't stay.
+- name: Empty the staging directory
+  ansible.builtin.file:
+    path: /var/cache/ansible-wgdashboard
+    state: absent
+
+- name: Create the staging directory
+  ansible.builtin.file:
+    path: /var/cache/ansible-wgdashboard/build
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when: wireguard_install
+
+- name: Download WGDashboard {{ wireguard_dashboard_version }}
+  ansible.builtin.get_url:
+    url: https://github.com/WGDashboard/WGDashboard/archive/refs/tags/v{{ wireguard_dashboard_version }}.tar.gz
+    dest: /var/cache/ansible-wgdashboard/wgdashboard-{{ wireguard_dashboard_version }}.tar.gz
+    mode: "0600"
+  register: wireguard_download
+  when:
+    - wireguard_install
+    - not ansible_check_mode
+
+- name: Unpack WGDashboard {{ wireguard_dashboard_version }}
+  ansible.builtin.unarchive:
+    src: "{{ wireguard_download.dest }}"
+    dest: /var/cache/ansible-wgdashboard/build
+    remote_src: true
+    extra_opts: [--strip-components=1]
+    owner: root
+    group: root
+  when:
+    - wireguard_install
+    - not ansible_check_mode
+
+# The guest has 1 GB, too little for a Vite build next to the running dashboard. wg0 stays
+# up without it.
+- name: Stop WGDashboard for the build
   ansible.builtin.systemd_service:
     name: wg-dashboard
     state: stopped
@@ -80,70 +133,90 @@
     - wireguard_install
     - wireguard_unit.stat.exists
 
-# Cleared before the tree is touched, so a failed upgrade is never taken for the old version.
-- name: Clear the version marker
-  ansible.builtin.file:
-    path: "{{ wireguard_dashboard_dir }}/.version"
-    state: absent
-  when: wireguard_install
-
-# The data lives in wireguard_dashboard_data, so the whole tree can go.
-- name: Find the old app files
-  ansible.builtin.find:
-    paths: "{{ wireguard_dashboard_dir }}"
-    file_type: any
-    hidden: true
-  register: wireguard_old
-  when: wireguard_install
-
-- name: Remove the old app files
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: absent
-  loop: "{{ wireguard_old.files | default([]) }}"
-  loop_control:
-    label: "{{ item.path | basename }}"
-  when: wireguard_install
-
-- name: Unpack WGDashboard {{ wireguard_dashboard_version }}
-  ansible.builtin.unarchive:
-    src: https://github.com/WGDashboard/WGDashboard/archive/refs/tags/v{{ wireguard_dashboard_version }}.tar.gz
-    dest: "{{ wireguard_dashboard_dir }}"
-    remote_src: true
-    extra_opts: [--strip-components=1]
-    owner: root
-    group: root
-  # Under --check the app directory may not exist yet.
+- name: Build WGDashboard {{ wireguard_dashboard_version }}
   when:
     - wireguard_install
     - not ansible_check_mode
-  notify: Restart wg-dashboard
+  block:
+    # What wgd.sh install does, without its apt and pip upgrades.
+    - name: Build the frontends
+      ansible.builtin.shell:
+        cmd: npm ci --no-audit --no-fund && npm run build && rm -rf node_modules
+        chdir: /var/cache/ansible-wgdashboard/build/src/static/{{ item }}
+      loop: [app, client]
+      changed_when: true
 
-# What wgd.sh install does, without its apt and pip upgrades.
-- name: Build the frontends
-  ansible.builtin.shell:
-    cmd: npm ci --no-audit --no-fund && npm run build
-    chdir: "{{ wireguard_dashboard_src }}/static/{{ item }}"
-  loop: [app, client]
-  changed_when: true
+    # A venv holds absolute paths, so it can't be built here and moved. Its packages are
+    # fetched as wheels, and the venv is made from them after the swap, without network.
+    - name: Fetch the Python dependencies as wheels
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          python3 -m venv venv
+          venv/bin/pip wheel --quiet --disable-pip-version-check --wheel-dir wheels -r build/src/requirements.txt
+        chdir: /var/cache/ansible-wgdashboard
+      changed_when: true
+
+    # Cleared before the tree is touched, so a failed swap is never taken for the old version.
+    - name: Clear the version marker
+      ansible.builtin.file:
+        path: "{{ wireguard_dashboard_dir }}/.version"
+        state: absent
+
+    # The old tree is set aside until the new venv is installed, and put back if anything
+    # fails. The data lives in wireguard_dashboard_data; the tree only holds links to it.
+    - name: Swap in the new version
+      ansible.builtin.shell:
+        cmd: |
+          set -euo pipefail
+          staging=/var/cache/ansible-wgdashboard
+          app={{ wireguard_dashboard_dir | quote }}
+          mkdir "$staging/old"
+          restore() {
+            find "$app" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+            find "$staging/old" -mindepth 1 -maxdepth 1 -exec mv -t "$app" -- {} +
+          }
+          find "$app" -mindepth 1 -maxdepth 1 -exec mv -t "$staging/old" -- {} +
+          trap restore ERR
+          find "$staging/build" -mindepth 1 -maxdepth 1 -exec mv -t "$app" -- {} +
+          cd {{ wireguard_dashboard_src | quote }}
+          python3 -m venv venv
+          venv/bin/pip install --quiet --disable-pip-version-check --no-index \
+            --find-links "$staging/wheels" -r requirements.txt
+        executable: /bin/bash
+      changed_when: true
+      notify: Restart wg-dashboard
+  rescue:
+    - name: Start the old WGDashboard again
+      ansible.builtin.systemd_service:
+        name: wg-dashboard
+        state: started
+      when:
+        - wireguard_run
+        - wireguard_unit.stat.exists
+
+    - name: Fail the upgrade
+      ansible.builtin.fail:
+        msg: >-
+          The WGDashboard {{ wireguard_dashboard_version }} upgrade failed;
+          {{ 'the old version is running again' if wireguard_run and wireguard_unit.stat.exists else 'there was no older version to go back to' }}.
+
+- name: Remove the staging directory
+  ansible.builtin.file:
+    path: /var/cache/ansible-wgdashboard
+    state: absent
   when:
     - wireguard_install
     - not ansible_check_mode
 
-- name: Remove the frontend build dependencies
-  ansible.builtin.file:
-    path: "{{ wireguard_dashboard_src }}/static/{{ item }}/node_modules"
-    state: absent
-  loop: [app, client]
-  when: wireguard_install
-
+# Already satisfied after a swap; this repairs a venv that lost a package.
 - name: Install the Python dependencies into the venv
   ansible.builtin.pip:
     requirements: "{{ wireguard_dashboard_src }}/requirements.txt"
     virtualenv: "{{ wireguard_dashboard_src }}/venv"
     virtualenv_command: python3 -m venv
-  # Under --check the module reports changed for any requirements file, and an install
-  # that would unpack has no requirements.txt yet; the unpack already reports the change.
+  # Under --check the module reports changed for any requirements file, and a fresh guest
+  # has no requirements.txt yet; the staging directory already reports an upgrade.
   when: not ansible_check_mode
   notify: Restart wg-dashboard
 
@@ -184,11 +257,6 @@
     mode: "0644"
   notify: Restart wg-dashboard
 
-- name: Check for the migrated data
-  ansible.builtin.stat:
-    path: "{{ wireguard_marker }}"
-  register: wireguard_migrated
-
 # The login comes from the vault, so a rebuild keeps the same password and TOTP. The ini
 # holds both, so only root may read it. A password changed in the dashboard is put back.
 - name: Set the dashboard login
@@ -217,12 +285,6 @@
     group: root
     mode: "0600"
   when: wireguard_migrated.stat.exists
-
-# The dashboard brings wg0 up (autostart in its ini). It holds the same keys as the
-# old guest, so it only runs on the production MAC and address, after the copy.
-- name: Decide whether to run
-  ansible.builtin.set_fact:
-    wireguard_run: "{{ net_production and wireguard_migrated.stat.exists }}"
 
 - name: Run WGDashboard in production
   ansible.builtin.systemd_service:

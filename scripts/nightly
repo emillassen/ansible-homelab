@@ -24,6 +24,7 @@ failed unit (which run verify reports on 113) means something Gatus doesn't know
 Runs as ansible on 113; run and dry-run hold run.lock throughout. Settings and secrets come from
 ~/.nightly.json (controller role). Everything it writes is under ~/nightly/.
 """
+import contextlib
 import datetime as dt
 import fcntl
 import json
@@ -355,6 +356,16 @@ def held():
     return out
 
 
+@contextlib.contextmanager
+def holds_lock():
+    """Held while a hold is changed, so a `run hold` can't fall between settle()'s read and
+    its write. Not run.lock: a hold has to work while the night runs."""
+    HELD.mkdir(parents=True, exist_ok=True)
+    with open(HELD / ".lock", "a", encoding="utf-8") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
 def hold(guest, reason, sha="", recheck=False, since=None):
     HELD.mkdir(parents=True, exist_ok=True)
     info = {"reason": reason, "since": since or stamp(), "sha": sha}
@@ -374,16 +385,21 @@ def settle(guest, r, sha, was_held=None):
     """Records one guest's outcome in the holds and returns its record as the night reports
     it. was_held is the rechecked hold it started the night with, if any: a deploy removes
     it, a failure replaces it (keeping its date), and anything else keeps it (the guest is
-    still held)."""
-    if r["result"] == "failed":
-        hold(guest, r["note"], sha, recheck=r.get("recheck", False),
-             since=(was_held or {}).get("since"))
-    elif r["result"] == "deployed":
-        if was_held:
-            (HELD / guest).unlink(missing_ok=True)
-    elif was_held:
-        r = {**r, "result": "held",
-             "note": f"{was_held.get('reason', '')}; recheck: {r['result']}, {r.get('note', '')}"}
+    still held). A `run hold` made while the guest was being worked on is left as it is."""
+    with holds_lock():
+        current = held().get(guest)
+        if current is not None and current != was_held:
+            note = f"held during the deploy: {current.get('reason', '')}"
+            return {**r, "note": f"{r['note']}; {note}" if r.get("note") else note}
+        if r["result"] == "failed":
+            hold(guest, r["note"], sha, recheck=r.get("recheck", False),
+                 since=(was_held or {}).get("since"))
+        elif r["result"] == "deployed":
+            if was_held:
+                (HELD / guest).unlink(missing_ok=True)
+        elif was_held:
+            r = {**r, "result": "held",
+                 "note": f"{was_held.get('reason', '')}; recheck: {r['result']}, {r.get('note', '')}"}
     return r
 
 
@@ -910,11 +926,13 @@ def main(argv):
     if cmd == "ran-check" and len(argv) == 2:
         return ran_check()
     if cmd == "hold" and guest_ok and len(argv) > 3:
-        hold(argv[2], " ".join(argv[3:]))
+        with holds_lock():
+            hold(argv[2], " ".join(argv[3:]))
         print(f"{argv[2]} held")
         return 0
     if cmd == "release" and guest_ok and len(argv) == 3:
-        (HELD / argv[2]).unlink(missing_ok=True)
+        with holds_lock():
+            (HELD / argv[2]).unlink(missing_ok=True)
         print(f"{argv[2]} released; the next night deploys main to it")
         return 0
     if cmd == "weekly" and len(argv) == 2:

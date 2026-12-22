@@ -2,6 +2,8 @@
 
 WireGuard (`wireguard-tools` from Debian) managed by WGDashboard, pinned in `defaults/main.yml` (Renovate updates it). The release has no built frontend, so the role builds it with Debian's Node and removes `node_modules` afterwards. The dashboard runs as root (it manages the interface) on 10086 and brings `wg0` up itself (`autostart = wg0` in its ini); `wg-quick@wg0` isn't enabled. There's no update timer.
 
+A Renovate bump (or a revert) is downloaded into a staging directory under `/var/cache`, then the dashboard stops while the frontends are built and the Python packages fetched there (the guest has 1 GB); `wg0` stays up. The new version then replaces `/opt/wgdashboard`, and its venv is made from the fetched packages, without network. If any step fails, the old version is put back and runs again.
+
 Data, copied by `run migrate` from the old guest:
 
 1. `/etc/wireguard`: `wg0.conf` with the server key, the peers and the PostUp and PostDown rules (forwarding, NAT out of eth0, and SSH through the tunnel only from 10.0.0.3 and 10.0.0.4). The dashboard rewrites it (`SaveConfig = true`), so it isn't templated.

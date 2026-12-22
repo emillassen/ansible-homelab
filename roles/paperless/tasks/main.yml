@@ -49,7 +49,8 @@
     docker_host_pg_version: "{{ paperless_postgres_version }}"
     docker_host_pg_app_containers: [paperless-ngx]
 
-# A fresh install: nothing is copied from the old VM. The first sign-up becomes the admin (README).
+# A fresh install: nothing is copied from the old VM. The admin comes
+# from the vault (README).
 - name: Run Paperless
   community.docker.docker_compose_v2:
     project_src: "{{ paperless_project }}"

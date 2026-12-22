@@ -3,6 +3,7 @@ import importlib.machinery
 import importlib.util
 import json
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -78,6 +79,36 @@ class Holds(unittest.TestCase):
         nightly.hold("immich", "by hand")
         nightly.settle("code", {"guest": "code", "result": "deployed"}, NEW)
         self.assertIsNotNone(self.read("immich"))
+
+    def test_a_hold_made_during_the_deploy_is_kept(self):
+        nightly.hold("code", "verify after the deploy: x", SHA, recheck=True)
+        was = nightly.held()["code"]
+        for started_with in (None, was):
+            for r in ({"guest": "code", "result": "deployed"},
+                      {"guest": "code", "result": "failed", "note": "verify after the deploy: y", "recheck": True}):
+                nightly.hold("code", "by hand")
+                mine = self.read("code")
+                out = nightly.settle("code", r, NEW, started_with)
+                self.assertEqual(out["result"], r["result"])
+                self.assertIn("by hand", out["note"])
+                self.assertEqual(self.read("code"), mine)
+
+    def test_a_hold_waits_for_settle(self):
+        done = threading.Event()
+
+        def run_hold():
+            nightly.main(["nightly", "hold", "code", "by", "hand"])
+            done.set()
+
+        t = threading.Thread(target=run_hold)
+        # is_dir: the guest is looked up in /opt/ansible, which only exists on the controller.
+        with mock.patch.object(nightly.Path, "is_dir", return_value=True):
+            with nightly.holds_lock():
+                t.start()
+                self.assertFalse(done.wait(0.2))
+                self.assertIsNone(self.read("code"))
+            t.join(5)
+        self.assertEqual(self.read("code")["reason"], "by hand")
 
 
 class Deploy(unittest.TestCase):

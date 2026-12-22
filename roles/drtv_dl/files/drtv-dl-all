@@ -23,6 +23,9 @@ fi
 
 # yt-dlp's errors for one video or show it can't have.
 unavailable='geo restriction|not available|unavailable|No video formats found|DRM protected|HTTP Error 404|HTTP Error 410'
+# An outage reads much the same ("HTTP Error 503: Service Unavailable"), but is worth
+# the second run.
+outage='HTTP Error (429|5[0-9][0-9])|temporarily unavailable'
 
 out="$(mktemp)"
 trap 'rm -f "$out"' EXIT
@@ -34,6 +37,7 @@ run() {
   local errors
   errors="$(grep -E '^ERROR:' "$out" | sort -u)"
   if [[ -n "$errors" ]] && ! grep -qviE "$unavailable" <<<"$errors" \
+    && ! grep -qiE "$outage" <<<"$errors" \
     && ! grep -q 'failed its check:' "$out"; then
     return 2
   fi
