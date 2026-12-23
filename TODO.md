@@ -70,7 +70,6 @@ hit the ChatGPT limit. In order:
 1. Open questions:
    - Should Claude Code keep skipping the 3-day `minimumReleaseAge`? It runs with sudo,
      the agent key and `gh` on `code`.
-   - Does Duplicacy encrypt the Paperless export on B2?
 
 ## YubiKey SSH keys (nix-conf)
 
