@@ -26,6 +26,7 @@ claude_code_repos:
   nix-conf: https://github.com/emillassen/nix-conf.git
   sift: https://github.com/emillassen/sift.git
   Garmin: https://github.com/emillassen/Garmin.git
+  litbo: https://github.com/emillassen/litbo.git
 # The user skills are linked from a second homelab clone that the role owns and
 # resets to main on every apply, so they don't wait on someone pulling the working one.
 claude_code_skills_clone: "{{ claude_code_home }}/.local/share/homelab-skills"
