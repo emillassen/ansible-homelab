@@ -18,6 +18,8 @@ claude_code_projects:
   - sift
   - Garmin
   - unbound
+  - aptipace
+  - litbo
 claude_code_repos:
   ansible-homelab: https://github.com/emillassen/ansible-homelab.git
   homelab: https://github.com/emillassen/homelab.git
