@@ -87,13 +87,23 @@
     label: "{{ github_runner.name }}"
 
 # The runner runs a hook only if its name ends in .sh, .ps1 or .js.
-- name: Install the job cleanup
+- name: Install the job hooks
   ansible.builtin.copy:
-    src: github-runner-cleanup.sh
-    dest: /usr/local/bin/github-runner-cleanup.sh
+    src: "{{ item }}"
+    dest: /usr/local/bin/{{ item }}
     owner: root
     group: root
     mode: "0755"
+  loop: [github-runner-turn.sh, github-runner-cleanup.sh]
+
+# Only ever locked, never written, so reading it is all a runner's user needs.
+- name: Create the lock the runners take turns with
+  ansible.builtin.copy:
+    content: ""
+    dest: /etc/github-runner-turn.lock
+    owner: root
+    group: root
+    mode: "0644"
 
 # Its first name, which the runner refused: every job failed at "Set up runner".
 - name: Remove the cleanup's old name

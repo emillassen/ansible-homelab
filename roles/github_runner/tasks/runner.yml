@@ -111,10 +111,10 @@
 # it returns lasts an hour and is spent by config.sh below.
 - name: Ask GitHub for a registration token
   ansible.builtin.uri:
-    url: https://api.github.com/repos/{{ github_runner_repo }}/actions/runners/registration-token
+    url: https://api.github.com/repos/{{ github_runner.repo }}/actions/runners/registration-token
     method: POST
     headers:
-      Authorization: Bearer {{ github_runner_admin_token }}
+      Authorization: Bearer {{ github_runner_admin_tokens[github_runner.repo] }}
       Accept: application/vnd.github+json
       X-GitHub-Api-Version: "2022-11-28"
     status_code: 201
@@ -132,7 +132,7 @@
       - --unattended
       - --replace
       - --url
-      - https://github.com/{{ github_runner_repo }}
+      - https://github.com/{{ github_runner.repo }}
       - --token
       - "{{ github_runner_registration.json.token }}"
       - --name
