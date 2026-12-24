@@ -60,7 +60,7 @@ claude_code_cache: /var/cache/ansible-claude-code
 # renovate: datasource=github-releases depName=astral-sh/uv
 claude_code_uv_version: "0.14.0"
 # renovate: datasource=npm depName=@openai/codex
-claude_code_codex_version: "0.179.0"
+claude_code_codex_version: "0.180.0"
 
 # sift: Gradle runs on 17, its test JVM on 21. Unpacked into ~/.jdks/<tag>, with the
 # links jdk-17 and jdk-21 that sift's scripts and skills name.
