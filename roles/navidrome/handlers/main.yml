@@ -1,0 +1,8 @@
+---
+- name: Restart navidrome
+  ansible.builtin.systemd_service:
+    name: navidrome
+    state: restarted
+    daemon_reload: true
+  # On a fresh guest under --check the unit doesn't exist yet.
+  when: not ansible_check_mode

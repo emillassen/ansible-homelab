@@ -48,7 +48,8 @@
         "Yeraze/meshmonitor",
         "advplyr/audiobookshelf",
         "paperless-ngx/paperless-ngx",
-        "forgejo/forgejo"
+        "forgejo/forgejo",
+        "navidrome/navidrome"
       ],
       "extractVersion": "^v(?<version>.+)$"
     },

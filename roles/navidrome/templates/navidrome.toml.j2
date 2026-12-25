@@ -1,0 +1,11 @@
+# Managed by Ansible (roles/navidrome/templates/navidrome.toml.j2).
+Address = "0.0.0.0"
+Port = {{ navidrome_port }}
+BaseUrl = "{{ navidrome_url }}"
+MusicFolder = "{{ navidrome_music }}"
+DataFolder = "{{ navidrome_home }}"
+# No anonymous usage reports.
+EnableInsightsCollector = false
+# The watcher uses inotify, which doesn't see changes made on an NFS server; "0" turns it off.
+Scanner.WatcherWait = "0"
+Scanner.Schedule = "{{ navidrome_scan_schedule }}"

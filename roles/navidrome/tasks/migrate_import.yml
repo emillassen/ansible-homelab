@@ -1,0 +1,13 @@
+---
+- name: Import the data directory
+  ansible.builtin.include_role:
+    name: data_copy
+    tasks_from: dir_import
+  vars:
+    data_copy_name: navidrome
+    data_copy_path: "{{ navidrome_home }}"
+    data_copy_owner: navidrome
+    data_copy_group: navidrome
+    data_copy_service: navidrome
+    # The first apply already started an empty Navidrome here.
+    data_copy_clean: true

@@ -1,0 +1,92 @@
+---
+# ffmpeg transcodes for clients that ask for a lower bitrate or another format.
+- name: Install ffmpeg
+  ansible.builtin.apt:
+    name: ffmpeg
+    install_recommends: false
+    state: present
+
+- name: Create the navidrome user
+  ansible.builtin.user:
+    name: navidrome
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ navidrome_home }}"
+    create_home: false
+
+- name: Create the data directory
+  ansible.builtin.file:
+    path: "{{ navidrome_home }}"
+    state: directory
+    owner: navidrome
+    group: navidrome
+    mode: "0750"
+
+- name: Create the config and download directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ navidrome_config | dirname }}"
+    - /var/cache/ansible-navidrome
+
+- name: Check for the binary
+  ansible.builtin.stat:
+    path: "{{ navidrome_bin }}"
+  register: navidrome_bin_stat
+
+# get_url downloads again whenever the tarball on disk doesn't match the release's
+# checksum, so a Renovate bump replaces it.
+- name: Download Navidrome {{ navidrome_version }}
+  ansible.builtin.get_url:
+    url: "{{ navidrome_release }}/navidrome_{{ navidrome_version }}_linux_amd64.tar.gz"
+    dest: /var/cache/ansible-navidrome/navidrome.tar.gz
+    checksum: "sha256:{{ navidrome_release }}/navidrome_checksums.txt"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    navidrome_release: https://github.com/navidrome/navidrome/releases/download/v{{ navidrome_version }}
+
+# Compared with the tarball at every apply, not only after a download, so an interrupted
+# unpack is repeated.
+- name: Unpack the binary
+  ansible.builtin.unarchive:
+    src: /var/cache/ansible-navidrome/navidrome.tar.gz
+    dest: "{{ navidrome_bin | dirname }}"
+    remote_src: true
+    include: [navidrome]
+    owner: root
+    group: root
+    mode: "0755"
+  when: not ansible_check_mode
+  notify: Restart navidrome
+
+- name: Write navidrome.toml
+  ansible.builtin.template:
+    src: navidrome.toml.j2
+    dest: "{{ navidrome_config }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart navidrome
+
+- name: Write the service unit
+  ansible.builtin.template:
+    src: navidrome.service.j2
+    dest: /etc/systemd/system/navidrome.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart navidrome
+
+- name: Start Navidrome
+  ansible.builtin.systemd_service:
+    name: navidrome
+    state: started
+    enabled: true
+    daemon_reload: true
+  when: not ansible_check_mode or navidrome_bin_stat.stat.exists

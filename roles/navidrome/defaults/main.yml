@@ -1,0 +1,15 @@
+---
+# The tarball is checked against the release's navidrome_checksums.txt, so a bump needs
+# no hash edit.
+# renovate: datasource=github-releases depName=navidrome/navidrome
+navidrome_version: "0.66.0"
+navidrome_bin: /usr/local/bin/navidrome
+navidrome_config: /etc/navidrome/navidrome.toml
+# The database (users, playlists, play counts) and the caches. Copied by `run migrate`.
+navidrome_home: /var/lib/navidrome
+navidrome_port: 4533
+navidrome_url: https://navidrome.hjem.sh
+# The music share, bind-mounted read-only from the Proxmox host (README).
+navidrome_music: /music
+# One scan a day: each walks the whole share on Holocron's array.
+navidrome_scan_schedule: "0 6 * * *"

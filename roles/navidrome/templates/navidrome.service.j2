@@ -1,0 +1,24 @@
+# Managed by Ansible.
+[Unit]
+Description=Navidrome
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=navidrome
+Group=navidrome
+WorkingDirectory={{ navidrome_home }}
+# Only with the NFS share there (mp0, and mounted on the Proxmox host): a scan of an empty
+# directory marks every track as missing.
+ExecCondition=/usr/bin/findmnt --mountpoint {{ navidrome_music }} --types nfs,nfs4
+ExecStart={{ navidrome_bin }} --configfile {{ navidrome_config }}
+Restart=always
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ navidrome_home }}
+
+[Install]
+WantedBy=multi-user.target
