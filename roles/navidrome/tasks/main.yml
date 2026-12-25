@@ -50,6 +50,8 @@
     mode: "0644"
   vars:
     navidrome_release: https://github.com/navidrome/navidrome/releases/download/v{{ navidrome_version }}
+  # On a fresh guest under --check the directory above doesn't exist yet.
+  when: not ansible_check_mode or navidrome_bin_stat.stat.exists
 
 # Compared with the tarball at every apply, not only after a download, so an interrupted
 # unpack is repeated.
