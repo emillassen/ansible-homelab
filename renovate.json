@@ -110,6 +110,13 @@
       "matchFileNames": [".github/workflows/**"],
       "automerge": true,
       "platformAutomerge": false
+    },
+    {
+      "description": "Renovate's own pin in lint: it releases several times a day, so its PR kept being updated before a Renovate run could merge it. One PR a week, and GitHub merges it as soon as lint passes",
+      "matchFileNames": [".github/workflows/**"],
+      "matchPackageNames": ["renovate"],
+      "platformAutomerge": true,
+      "schedule": ["* 0-5 * * 1"]
     }
   ]
 }
