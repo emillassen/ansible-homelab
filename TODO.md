@@ -36,9 +36,9 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
 ## New services
 
 1. [Navidrome](https://www.navidrome.org/) (music streaming, with Subsonic apps as
-   clients): a role and a guest. To decide first: where the music is on Holocron (a
-   read-only NFS share), LXC or Docker VM, and LAN and VPN only or also from outside.
-   Check the host's free memory before adding a guest.
+   clients): a role and an LXC, with the music from a music share on Holocron over
+   read-only NFS. Reachable only at home and over WireGuard, so `*.hjem.sh`, not
+   `*.indud.io`. Check the host's free memory before adding the guest.
 
 ## Security review (2026-12-10)
 
