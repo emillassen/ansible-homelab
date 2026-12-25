@@ -1,6 +1,6 @@
 # Managed by Ansible (roles/github_runner).
 [Unit]
-Description=GitHub Actions runner {{ github_runner.name }} for {{ github_runner_repo }}
+Description=GitHub Actions runner {{ github_runner.name }} for {{ github_runner.repo }}
 {% if github_runner.docker %}
 After=network-online.target docker.service
 Wants=network-online.target
@@ -17,8 +17,12 @@ WorkingDirectory={{ github_runner.dir }}
 ExecStart={{ github_runner.dir }}/run.sh
 # Jobs see these. ANDROID_HOME is where the setup action finds sdkmanager.
 Environment=ANDROID_HOME={{ github_runner.android_home }}
+# Before a job, wait for its turn; the runner with Docker then cleans up as well.
+Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/bin/github-runner-turn.sh
+Environment=GITHUB_RUNNER_TURN={{ github_runner.turn }}
+Environment="GITHUB_RUNNER_TURN_SKIP={{ github_runner.turn_skip | default([]) | join(' ') }}"
 {% if github_runner.docker %}
-Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/bin/github-runner-cleanup.sh
+Environment=GITHUB_RUNNER_CLEANUP=/usr/local/bin/github-runner-cleanup.sh
 Environment=ACTIONS_RUNNER_HOOK_JOB_COMPLETED=/usr/local/bin/github-runner-cleanup.sh
 {% endif %}
 # Every process in the unit gets the stop signal, the listener under run.sh included.

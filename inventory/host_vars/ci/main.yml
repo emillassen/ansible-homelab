@@ -17,27 +17,44 @@ startup: ""
 net_production: true
 ansible_host: 192.168.1.125
 
-# roles/github_runner: the repository, the token that registers its runners (role README), and
-# two runners. `ci` takes sift's contract jobs, with Docker for testenv; `ci-build` takes `bar`,
+# roles/github_runner: the tokens that register the runners (role README), two runners for
+# sift and one for litbo. `ci` takes sift's contract jobs, with Docker for testenv; `ci-build` takes `bar`,
 # with no Docker, so it can run beside them. Both at once peak at about 10 of 12 GB (a full
-# `bar` at 7.3 GB beside the largest contract job at 3.5).
-github_runner_repo: emillassen/sift
-github_runner_admin_token: "{{ vault_github_sift_runner_token }}"
+# `bar` at 7.3 GB beside the largest contract job at 3.5). Litbo's Gradle takes up to 6 more,
+# so its jobs and sift's never run at the same time: `turn`. Sift's jobs without Gradle or
+# containers skip it, since a wait would use up their 10 minutes.
+github_runner_admin_tokens:
+  emillassen/sift: "{{ vault_github_sift_runner_token }}"
+  emillassen/litbo: "{{ vault_github_litbo_runner_token }}"
 github_runners:
   - name: ci
+    repo: emillassen/sift
     user: runner
     dir: /opt/actions-runner
     unit: github-runner
     label: sift
     android_home: /opt/android-sdk
     docker: true
+    turn: shared
+    turn_skip: [prettier, coverage, verdict]
   - name: ci-build
+    repo: emillassen/sift
     user: runner-build
     dir: /opt/actions-runner-build
     unit: github-runner-build
     label: sift-build
     android_home: /opt/android-sdk-build
     docker: false
+    turn: shared
+  - name: ci-litbo
+    repo: emillassen/litbo
+    user: runner-litbo
+    dir: /opt/actions-runner-litbo
+    unit: github-runner-litbo
+    label: litbo
+    android_home: /opt/android-sdk-litbo
+    docker: false
+    turn: exclusive
 
 # run verify (playbooks/verify.yml). No container runs between jobs.
-verify_units: [github-runner, github-runner-build, docker, docker-image-prune.timer]
+verify_units: [github-runner, github-runner-build, github-runner-litbo, docker, docker-image-prune.timer]

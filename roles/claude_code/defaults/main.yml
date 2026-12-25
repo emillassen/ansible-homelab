@@ -2,7 +2,7 @@
 # The native binary, checked against the checksum in Anthropic's manifest for this
 # version. Its own auto-updater is off; Renovate moves the pin.
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
-claude_code_version: "2.1.357"
+claude_code_version: "2.1.358"
 claude_code_download_url: https://downloads.claude.ai/claude-code-releases
 claude_code_user: emil
 claude_code_home: /home/{{ claude_code_user }}
@@ -60,7 +60,7 @@ claude_code_cache: /var/cache/ansible-claude-code
 # renovate: datasource=github-releases depName=astral-sh/uv
 claude_code_uv_version: "0.14.0"
 # renovate: datasource=npm depName=@openai/codex
-claude_code_codex_version: "0.179.0"
+claude_code_codex_version: "0.180.0"
 
 # sift: Gradle runs on 17, its test JVM on 21. Unpacked into ~/.jdks/<tag>, with the
 # links jdk-17 and jdk-21 that sift's scripts and skills name.
