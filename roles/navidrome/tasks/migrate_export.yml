@@ -1,0 +1,13 @@
+---
+- name: Stop Navidrome on the old guest
+  ansible.builtin.service:
+    name: navidrome
+    state: stopped
+
+- name: Export the data directory
+  ansible.builtin.include_role:
+    name: data_copy
+    tasks_from: dir_export
+  vars:
+    data_copy_name: navidrome
+    data_copy_path: "{{ navidrome_home }}"

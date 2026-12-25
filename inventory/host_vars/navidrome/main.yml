@@ -1,0 +1,24 @@
+---
+vmid: 128
+cores: 2
+memory: 1024
+disk_gb: 8
+mac_temp: "BC:24:11:3D:57:A9"
+mac_production: "BC:24:11:8A:73:4E"
+ip_production: 192.168.1.126
+ip_static: false
+startup: ""
+# A new guest with no old one to replace: on its production MAC from the start.
+net_production: true
+ansible_host: 192.168.1.126
+ufw_allow:
+  - port: "4533"
+    proto: tcp
+    from: "{{ web_client_sources }}"
+
+# run verify (playbooks/verify.yml)
+verify_units: [navidrome]
+# The library, from the host's NFS mount (roles/navidrome/README.md, mp0).
+verify_nfs_paths: [/music]
+verify_http:
+  - url: http://127.0.0.1:4533/ping
