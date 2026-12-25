@@ -70,6 +70,11 @@
         description: Jellyfin is the volunteer-built media solution that puts you in control of your media.
         icon: jellyfin
         ping: https://jellyfin.hjem.sh
+    - Navidrome:
+        href: https://navidrome.hjem.sh
+        description: Navidrome is a self-hosted music server and streamer, with Subsonic apps as clients.
+        icon: navidrome
+        ping: https://navidrome.hjem.sh
     - Pinchflat:
         href: http://192.168.1.30:8945
         description: Pinchflat is a self-hosted app for downloading YouTube content built using yt-dlp.
