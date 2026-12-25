@@ -1,4 +1,7 @@
 ---
+- name: Set up swap
+  ansible.builtin.import_tasks: swap.yml
+
 - name: Install the tools sessions use
   ansible.builtin.apt:
     name:

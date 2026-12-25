@@ -1,0 +1,37 @@
+---
+# The VM has 10-16 GB (ballooning) and /tmp is tmpfs: without swap, idle sessions, idle
+# Gradle daemons and old files in /tmp all stay in RAM, and a build beside them got the
+# kernel's OOM killer. Made under another name first, so a stopped apply never leaves a
+# half-made /swapfile. A new claude_code_swap_size doesn't resize an existing file (README).
+- name: Create the swap file
+  ansible.builtin.shell:
+    cmd: |
+      set -e
+      umask 077
+      rm -f /swapfile.new
+      fallocate -l {{ claude_code_swap_size | quote }} /swapfile.new
+      mkswap /swapfile.new
+      mv /swapfile.new /swapfile
+    creates: /swapfile
+
+- name: Use the swap file from boot
+  ansible.posix.mount:
+    path: none
+    src: /swapfile
+    fstype: swap
+    opts: sw
+    state: present
+
+# Reports the change for the next task, which check mode skips.
+- name: Check that the swap file is on
+  ansible.builtin.command:
+    cmd: swapon --show=NAME --noheadings
+  register: claude_code_swap_active
+  changed_when: "'/swapfile' not in claude_code_swap_active.stdout_lines"
+  check_mode: false
+
+- name: Turn the swap file on
+  ansible.builtin.command:
+    cmd: swapon /swapfile
+  when: "'/swapfile' not in claude_code_swap_active.stdout_lines"
+  changed_when: false

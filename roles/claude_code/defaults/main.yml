@@ -6,6 +6,8 @@ claude_code_version: "2.1.358"
 claude_code_download_url: https://downloads.claude.ai/claude-code-releases
 claude_code_user: emil
 claude_code_home: /home/{{ claude_code_user }}
+# /swapfile (tasks/swap.yml). Room for a full /tmp (half the RAM) and some idle processes.
+claude_code_swap_size: 8G
 # One Remote Control server per project, each in a clone under claude_code_dir.
 # A clone is made once and then left alone; the sessions own it.
 claude_code_dir: "{{ claude_code_home }}/code"
@@ -45,6 +47,10 @@ claude_code_settings:
   # No claude.ai connectors (Gmail, Fastmail, Google, Claude Docs) in sessions here;
   # they stay on claude.ai. MCPs: TODO.md, "Decided, don't re-suggest".
   disableClaudeAiConnectors: true
+  # Each session starts its own copy of the plugin's MCP server (about 150 MB). Only the
+  # projects that use it turn it on, in their .claude/settings.json: homelab and this one.
+  enabledPlugins:
+    unifi-network@unifi-plugins: false
 # Codex: the base model, and one ~/.codex/<name>.config.toml per profile (codex -p <name>).
 claude_code_codex_model: gpt-6.2-sol
 claude_code_codex_effort: medium

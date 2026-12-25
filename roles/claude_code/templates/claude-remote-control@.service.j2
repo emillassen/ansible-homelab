@@ -17,6 +17,9 @@ Environment=DISABLE_AUTOUPDATER=1
 ExecStart=/usr/local/bin/claude remote-control --spawn worktree
 Restart=always
 RestartSec=30
+# The kernel's OOM killer takes one process, usually a session's build. The default (stop)
+# would then end the whole server and every session on it.
+OOMPolicy=continue
 
 [Install]
 WantedBy=multi-user.target
