@@ -169,6 +169,11 @@ myspeed.hjem.sh {
 	reverse_proxy 192.168.1.110:5216
 }
 
+navidrome.hjem.sh {
+	import lan_only
+	reverse_proxy 192.168.1.126:4533
+}
+
 nextcloud.indud.io {
 	import cloudflare_mtls
 	reverse_proxy 192.168.1.121:11000 {
