@@ -10,3 +10,24 @@
     src: 20auto-upgrades
     dest: /etc/apt/apt.conf.d/20auto-upgrades
     mode: "0644"
+
+# needrestart never restarts Docker, so a new libc only reaches it with a reboot. Ubuntu's
+# own script is in update-notifier-common, which needs ubuntu-pro-client, and that is in
+# base_purge_packages_vm.
+- name: Create the directory for the reboot request script
+  ansible.builtin.file:
+    path: /usr/share/update-notifier
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: "'vm' in group_names"
+
+- name: Let a libc upgrade request a reboot
+  ansible.builtin.copy:
+    src: notify-reboot-required
+    dest: /usr/share/update-notifier/notify-reboot-required
+    owner: root
+    group: root
+    mode: "0755"
+  when: "'vm' in group_names"
