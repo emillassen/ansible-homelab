@@ -4,7 +4,7 @@ cores: 6
 # Each Claude Code session takes about 0.3-0.5 GB.
 memory: 16384
 # Proxmox may shrink it to this when the host passes its ballooning target. The 7-day peak
-# was 6.3 GB, and /tmp is tmpfs with no swap behind it.
+# was 6.3 GB. Builds need more, and got OOM-killed at 10 GB in December 2026 (TODO.md).
 memory_min: 10240
 disk_gb: 96
 mac_temp: "BC:24:11:25:CC:95"

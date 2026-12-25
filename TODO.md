@@ -16,21 +16,22 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
    Tested only in nix-conf's suite.
 1. Renovate release dates (PR #68): the next Loki or Grafana release should get a PR
    about 3 days later.
-1. The resize of 2026-12-09 (PR #153): around 2026-12-23, check the per-guest memory and
-   CPU usage on the Proxmox dashboard (its data starts 2026-12-12), or from Proxmox's RRD
-   data on pve (`pvesh get /nodes/pve/<qemu|lxc>/<vmid>/rrddata --timeframe month --cf MAX`,
-   `mem`/`maxmem` and `cpu`·`maxcpu`). Nextcloud should stay well under 6 GB (check
-   `free -m` there: VM numbers count page cache), and nothing should sit at its new
-   limit: adguard 1 GB, smokeping 512 MB, changedetection and grafana-loki 2 cores. The host had 13 GB available before (62 GB, about 60 GB
-   allocated to VMs).
-1. Ballooning on `code` (PR #264, `memory_min: 10240` of 16 GB, live 2026-12-14). With the
-   host at about 95%, Proxmox started shrinking it at once. Around 2026-12-23, check that
-   `free -m` on code shows about 10 GB total and nothing was OOM-killed there
-   (`journalctl -k | grep -i oom`). If it held, give `memory_min` to one more VM at a time:
-   immich 6144 of 8192, nextcloud 4096 of 6144, paperless 3072 of 4096. Leave `ci` fixed: a
-   sift run peaks at 8-10 GB. HAOS (200) isn't managed here; set its minimum by hand in the
-   Proxmox UI if wanted. On 2026-12-14 the host had ARC 1.8 GB, no memory pressure, no swap,
-   and KSM sharing about 12 GB.
+1. Memory, checked 2026-12-25 on the Prometheus data since 2026-12-12. The resize of
+   2026-12-09 (PR #153) held: no guest but `code` was OOM-killed or near its limit. Ballooning
+   on `code` (PR #264) didn't: 16 OOM kills, most while the host had shrunk it to about
+   10 GB, each ending every session of a project. Since then `code` has swap and
+   `OOMPolicy=continue`. Around 2027-01-02, check OOM kills
+   (`increase(node_vmstat_oom_kill[7d])`), swap traffic (`rate(node_vmstat_pswpin[5m])`) and
+   `node_memory_Shmem_bytes` on `code`. Then:
+   - shrink one VM at a time, with `run provision` (a stop and start): immich 8 to 6 GB
+     (Immich's own minimum; the peak was 2.5), nextcloud 6 to 5 (peak 2.4), changedetection
+     4 to 3 (peak 0.8). It frees about 2 GB on the host, most of it page cache;
+   - then raise `code`'s `memory_min` to 12288;
+   - put `/tmp` on the disk (mask `tmp.mount`, then reboot) only if tmpfs still fills the RAM
+     or the swap.
+
+   No `memory_min` for more VMs: the host is nearly always above the 80% target, so they
+   would sit at the minimum. `ci` stays at 12 GB fixed (it peaked at 9.1).
 
 ## Security review (2026-12-10)
 
@@ -53,8 +54,8 @@ hit the ChatGPT limit. In order:
    refused. References: <https://letsencrypt.org/docs/caa/>,
    <https://letsencrypt.org/docs/profiles/>,
    <https://letsencrypt.org/docs/profiles/#shortlived>.
-1. changedetection: `MAX_CONCURRENT_CHROME_PROCESSES=10` on 4 GB with no `mem_limit`
-   (go to 2-3); the password is set by hand after a rebuild.
+1. changedetection: Chrome has no `mem_limit` (at most 2 at once since 2026-12-25); the
+   password is set by hand after a rebuild.
 1. Hardening, one or two lines each:
    - sandbox `drtv-web.service` and add `MAX_CONTENT_LENGTH`;
    - sandbox `wg-dashboard.service`;
