@@ -33,6 +33,13 @@ and Codex reviews are in `~/Documents/ansible-homelab-notes/archive/` on the lap
    No `memory_min` for more VMs: the host is nearly always above the 80% target, so they
    would sit at the minimum. `ci` stays at 12 GB fixed (it peaked at 9.1).
 
+## New services
+
+1. [Navidrome](https://www.navidrome.org/) (music streaming, with Subsonic apps as
+   clients): a role and a guest. To decide first: where the music is on Holocron (a read-only NFS
+   share), LXC or Docker VM, and LAN
+   and VPN only or also from outside. Check the host's free memory before adding a guest.
+
 ## Security review (2026-12-10)
 
 Nothing critical or high. The full report, with file:line evidence, is
