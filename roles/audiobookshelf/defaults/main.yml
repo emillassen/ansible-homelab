@@ -3,7 +3,7 @@
 # Versions and dates from GitHub: ghcr.io gives Renovate no release dates, so the
 # 3-day release age would hold every update.
 # renovate: datasource=github-releases depName=advplyr/audiobookshelf
-audiobookshelf_version: "2.39.0"
+audiobookshelf_version: "3.0.1"
 audiobookshelf_project: /home/emil/audiobookshelf
 # Audiobookshelf stays stopped until `run migrate` has copied config/ and metadata/.
 audiobookshelf_marker: "{{ audiobookshelf_project }}/config/.migrated"
