@@ -34,7 +34,6 @@ gatus_endpoints:
   - {group: Apps, name: Nextcloud, url: "https://nextcloud.indud.io"}
   - {group: Apps, name: Audiobookshelf, url: "http://192.168.1.116:13378"}
   - {group: Apps, name: Navidrome, url: "http://192.168.1.126:4533/ping"}
-  - {group: Apps, name: Paperless, url: "https://paperless.hjem.sh/dashboard"}
   - {group: Apps, name: Miniflux, url: "http://192.168.1.114"}
   - {group: Apps, name: Linkding, url: "http://192.168.1.114:9090"}
   - {group: Apps, name: Change Detection, url: "http://192.168.1.112:5000"}

@@ -153,10 +153,11 @@
   roles:
     - audiobookshelf
 
-- name: Paperless
-  hosts: managed:&paperless
-  roles:
-    - paperless
+# Turned off 2026-12-26 (roles/paperless/README.md).
+# - name: Paperless
+#   hosts: managed:&paperless
+#   roles:
+#     - paperless
 
 - name: Immich
   hosts: managed:&immich

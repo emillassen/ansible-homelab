@@ -118,6 +118,11 @@
       "matchPackageNames": ["renovate"],
       "platformAutomerge": true,
       "schedule": ["* 0-5 * * 1"]
+    },
+    {
+      "description": "Paperless is turned off (roles/paperless/README.md): no updates until it's back",
+      "matchFileNames": ["roles/paperless/**"],
+      "enabled": false
     }
   ]
 }
