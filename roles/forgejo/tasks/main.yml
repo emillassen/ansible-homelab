@@ -35,16 +35,59 @@
     path: "{{ forgejo_bin }}"
   register: forgejo_bin_stat
 
-# get_url downloads again whenever the file on disk doesn't match the release's checksum,
-# so a Renovate bump replaces the binary.
-- name: Download Forgejo {{ forgejo_version }}
-  ansible.builtin.get_url:
-    url: https://codeberg.org/forgejo/forgejo/releases/download/v{{ forgejo_version }}/forgejo-{{ forgejo_version }}-linux-amd64
-    dest: "{{ forgejo_bin }}"
-    checksum: "sha256:https://codeberg.org/forgejo/forgejo/releases/download/v{{ forgejo_version }}/forgejo-{{ forgejo_version }}-linux-amd64.sha256"
+# get_url fetches a checksum given as a URL at every apply, so a slow Codeberg held the
+# guest on a night with nothing to install. A release's file never changes, so it's
+# fetched once per version and kept, under --check too, or check couldn't compare the binary.
+- name: Create the checksum cache
+  ansible.builtin.file:
+    path: "{{ forgejo_cache }}"
+    state: directory
     owner: root
     group: root
     mode: "0755"
+  check_mode: false
+
+# get_url asks Codeberg even when the file is there (If-Modified-Since), so look first.
+- name: Look for the release's checksum in the cache
+  ansible.builtin.stat:
+    path: "{{ forgejo_cache }}/forgejo-{{ forgejo_version }}.sha256"
+  register: forgejo_checksum_cached
+
+- name: Fetch the checksum of Forgejo {{ forgejo_version }}
+  ansible.builtin.get_url:
+    url: "{{ forgejo_release }}.sha256"
+    dest: "{{ forgejo_cache }}/forgejo-{{ forgejo_version }}.sha256"
+    owner: root
+    group: root
+    mode: "0644"
+    timeout: 30
+  register: forgejo_checksum_fetch
+  until: forgejo_checksum_fetch is succeeded
+  retries: 3
+  delay: 10
+  check_mode: false
+  when: not forgejo_checksum_cached.stat.exists
+
+- name: Read the checksum
+  ansible.builtin.slurp:
+    src: "{{ forgejo_cache }}/forgejo-{{ forgejo_version }}.sha256"
+  register: forgejo_checksum
+
+# Downloads again only when the binary doesn't match the release's checksum, so a
+# Renovate bump replaces it and any other apply doesn't ask Codeberg.
+- name: Download Forgejo {{ forgejo_version }}
+  ansible.builtin.get_url:
+    url: "{{ forgejo_release }}"
+    dest: "{{ forgejo_bin }}"
+    checksum: "sha256:{{ (forgejo_checksum.content | b64decode).split() | first }}"
+    owner: root
+    group: root
+    mode: "0755"
+    timeout: 30
+  register: forgejo_download
+  until: forgejo_download is succeeded
+  retries: 3
+  delay: 10
   notify: Restart forgejo
 
 - name: Write app.ini

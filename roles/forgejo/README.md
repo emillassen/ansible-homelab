@@ -2,7 +2,7 @@
 
 A read-only copy of every GitHub repository, at https://git.hjem.sh (LAN only, login required). GitHub stays where the code lives and where pushes, pull requests, CI and Renovate happen; this is the copy that's still here if GitHub is down, locks the account or changes its terms.
 
-Forgejo runs from its pinned release binary, checked against the release's `.sha256`, with SQLite, as the `forgejo` user. No SSH, LFS, Actions, mail or sign-ups; `app.ini` is root's and only readable by Forgejo, so it can't add settings of its own.
+Forgejo runs from its pinned release binary, checked against the release's `.sha256`, with SQLite, as the `forgejo` user. The `.sha256` is fetched once per version and kept in `/var/cache/ansible-forgejo`, so an apply without a new version doesn't need Codeberg. No SSH, LFS, Actions, mail or sign-ups; `app.ini` is root's and only readable by Forgejo, so it can't add settings of its own.
 
 ## Mirrors
 
