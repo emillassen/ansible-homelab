@@ -53,11 +53,6 @@
         description: A safe home for all your data that's community-driven, free & open source.
         icon: nextcloud
         ping: nextcloud.indud.io
-    - Paperless-ngx:
-        href: https://paperless.hjem.sh
-        description: A community-supported open-source document management system that transforms your physical documents into a searchable online archive.
-        icon: paperless-ngx
-        ping: https://paperless.hjem.sh
 
 - Media:
     - Audiobookshelf:

@@ -1,5 +1,11 @@
 # paperless
 
+**Turned off since 2026-12-26: it wasn't used.** The VM (214) is kept, stopped and with `onboot` off, and nothing here deploys, checks or updates it. To bring it back:
+
+1. Revert the commit that turned it off ("paperless: turn it off"): the inventory, `site.yml`, Caddy, Gatus, Homepage and Renovate. Merge and `sync`.
+1. On the Proxmox host: `qm set 214 --onboot 1 && qm start 214`.
+1. `run apply --limit paperless`, then `run apply --limit caddy,gatus,homepage,grafana-loki`.
+
 Paperless-ngx with Postgres, Valkey, Gotenberg and Tika in Docker Compose, images pinned in `defaults/main.yml` (Renovate updates them). A Postgres major waits for approval and is dumped and restored on the next apply (`roles/docker_host`, "Postgres majors"); the old cluster stays in `/var/lib/docker/volumes/paperless_pgdata/postgres-<old>` until you delete it. The web UI is on 8000; Caddy serves it as `paperless.hjem.sh`, and `PAPERLESS_TRUSTED_PROXIES` trusts its `X-Forwarded-For`, so DOCKER-USER lets only Caddy reach 8000. Logs go to Loki through the Docker driver (`docker_host`).
 
 The database password and `PAPERLESS_SECRET_KEY` are `vault_paperless_db_password` and `vault_paperless_secret_key`, written to `.env` (0600). Postgres only reads the password when it creates the database, so changing it in the vault later locks Paperless out until the database's password is changed too.
