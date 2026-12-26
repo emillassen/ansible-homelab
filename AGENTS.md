@@ -8,7 +8,7 @@ Rules for any coding agent in this repo (Claude Code, Codex, others). `CLAUDE.md
 - `provision`, `migrate`, `hold`, `release` and `nightly` (except `--dry-run`) are the user's only; the agent key on `code` can't run them.
 - Never push to `main`: open a PR, and `lint` must pass. Once the user approves the merge: `gh pr merge <n> --squash --auto`, never `--admin`. GitHub deletes the branch.
 - Markdown is formatted with Prettier's defaults (no config committed); `lint` checks it. Run `npx --yes "prettier@$(awk '/PRETTIER_VERSION:/{print $2}' .github/workflows/lint.yml)" --write --no-config --no-editorconfig <file>` before opening a PR: the version `lint` uses.
-- UniFi: reading is fine. A change, DHCP reservations included, needs the user's go-ahead for that exact change, and goes through homelab's `unifi-firewall-change` skill (reservations and renames: `unifi-audit`). Don't change the MCP's policy to allow writes.
+- UniFi: reading is fine. The user makes every change, DHCP reservations included, in the UniFi UI: give them the exact steps for one change at a time, then check it with a fresh read. Homelab's `unifi-firewall-change` skill says how (reservations, renames and forgets: `unifi-audit`). Leave the plugin's write tools off.
 - Vault edits wait for the user's YubiKey at home. Never suggest typing the vault password on the work laptop.
 
 ## Before starting
