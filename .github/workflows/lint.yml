@@ -22,9 +22,6 @@ jobs:
       RENOVATE_VERSION: 45.49.0
       # renovate: datasource=npm depName=prettier
       PRETTIER_VERSION: 3.10.3
-      # Only for the GitHub fallback below: a dependency that requirements.yml doesn't pin.
-      # renovate: datasource=github-tags depName=ansible-collections/community.library_inventory_filtering
-      INVENTORY_FILTERING_VERSION: 1.1.5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -35,25 +32,13 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
-      # The same pins the controller installs at sync. While Galaxy is down they come from the
-      # collections' GitHub tags. If Galaxy answers, a failed install fails: sync would fail too.
+      # The same pins the controller installs at sync, and like there, --offline: never from Galaxy.
       - name: Install Ansible and the collections
         run: |
           uv venv .venv
           uv pip install --python .venv -r requirements.txt "ansible-lint==$ANSIBLE_LINT_VERSION"
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
-          if ! .venv/bin/ansible-galaxy collection install -r requirements.yml -p collections; then
-            if curl -sfL -m 30 -o /dev/null https://galaxy.ansible.com/api/; then exit 1; fi
-            echo "::warning::Galaxy is down, installing the collections from GitHub"
-            .venv/bin/python -c 'import yaml; [print(c["name"], c["version"]) for c in yaml.safe_load(open("requirements.yml"))["collections"]]' > pins
-            echo "community.library_inventory_filtering $INVENTORY_FILTERING_VERSION" >> pins
-            rm -rf collections
-            while read -r name version; do
-              .venv/bin/ansible-galaxy collection install --no-deps -p collections \
-                "git+https://github.com/ansible-collections/$name.git,$version" < /dev/null
-            done < pins
-            rm pins
-          fi
+          .venv/bin/ansible-galaxy collection install --offline -r requirements.yml -p collections
       # No vault password here: syntax-check must pass without secrets.
       - name: Syntax-check every playbook
         run: for p in playbooks/*.yml; do ansible-playbook --syntax-check "$p"; done
