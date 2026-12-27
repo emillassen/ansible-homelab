@@ -44,6 +44,15 @@ claude_code_settings:
       effortLevel: medium
   permissions:
     defaultMode: auto
+    # Root on Home Assistant asks first in every project, auto mode included. The same rules
+    # are in homelab's .claude/settings.json, for sessions off this guest.
+    ask:
+      - "Bash(*ha-ssh.sh*)"
+      - "Bash(ssh ha)"
+      - "Bash(ssh ha *)"
+      - "Bash(ssh * ha)"
+      - "Bash(ssh * ha *)"
+      - "Bash(ssh *192.168.1.104*)"
   # No claude.ai connectors (Gmail, Fastmail, Google, Claude Docs) in sessions here;
   # they stay on claude.ai. MCPs: TODO.md, "Decided, don't re-suggest".
   disableClaudeAiConnectors: true
