@@ -1,10 +1,20 @@
 ---
+# From GitHub, not Galaxy, whose outages stopped lint and sync. Pinned by commit, as a tag can be
+# moved. Every dependency must be listed, or the install asks Galaxy for it.
 collections:
-  - name: ansible.posix
-    version: "2.2.2"
-  - name: community.general
-    version: "14.1.0"
-  - name: community.proxmox
-    version: "2.1.0"
-  - name: community.docker
-    version: "5.4.2"
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: e98d9a0756458be1ac710988498000973889075c # 2.2.2
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: cc761228a823927e5e9e85a6d8b0683aa0269ddd # 14.1.0
+  - name: https://github.com/ansible-collections/community.proxmox.git
+    type: git
+    version: db51fb20d0188635f8a411e28acbdf87d08d0def # 2.1.0
+  - name: https://github.com/ansible-collections/community.docker.git
+    type: git
+    version: ade613b433b4511d918141ad926b88b5c623a207 # 5.4.2
+  # Needed by community.docker and community.general.
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 5f70dd8678885157cb186e8b64382a30cab3e12f # 1.1.5

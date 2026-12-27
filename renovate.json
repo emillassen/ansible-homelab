@@ -12,7 +12,19 @@
   "pip_requirements": {
     "managerFilePatterns": ["/(^|/)requirements(-[a-z]+)?\\.txt$/"]
   },
+  "ansible-galaxy": {
+    "enabled": false
+  },
   "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Ansible collections, pinned by commit with the tag in a comment, which the ansible-galaxy manager can't read",
+      "managerFilePatterns": ["/^requirements\\.yml$/"],
+      "matchStrings": [
+        "- name: https://github\\.com/(?<depName>\\S+)\\.git\\n\\s+type: git\\n\\s+version: (?<currentDigest>[0-9a-f]{40}) # (?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "github-tags"
+    },
     {
       "customType": "regex",
       "description": "Pins in role defaults marked with a renovate comment",
@@ -36,6 +48,12 @@
       "matchUpdateTypes": ["minor", "patch", "digest"],
       "automerge": true,
       "platformAutomerge": false
+    },
+    {
+      "description": "A collection's tag that moved to another commit: look before merging",
+      "matchFileNames": ["requirements.yml"],
+      "matchUpdateTypes": ["digest"],
+      "automerge": false
     },
     {
       "description": "Release tags with a v prefix; the pins in role defaults are bare versions",

@@ -265,6 +265,7 @@ Renovate merges minor, patch and digest updates itself once `lint` passes. It wa
 
 1. Majors, outside CI: the apps and their parts, Immich's included (read its release notes), and the controller's tooling. A Postgres major waits for approval on the dependency dashboard first, and opens when you approve it.
 1. ansible-core's minors, its feature releases, which drop deprecated features. It takes effect at `sync`, so follow one with `run check`.
+1. An Ansible collection whose tag moved to another commit (`requirements.yml`): check upstream why before merging.
 
 uv, pinned for the controller and for `code`, comes as one PR and merges on its own like the rest; a uv that breaks `sync` fails the whole night, not one guest.
 
@@ -772,7 +773,7 @@ The backups are still on Holocron. Rebuild in this order:
 1. The work key runs on a laptop you don't control. Whoever has it unlocked on the laptop, with its WireGuard tunnel up, can run any of your controller commands, `provision` and `migrate` included: not new code, but enough to stop guests or hold the nightly deploy. Revoke it by emptying `work_ssh_key` and applying the controller, from home or through the agent key on `code`.
 1. Nextcloud AIO updates itself daily at 05:00 on the beta channel, as upstream recommends, outside Renovate's delay and review.
 1. The repo is public: IPs, MACs and public keys are visible, and the vault files can be attacked offline. The vault password must be long and random.
-1. Python packages are pinned by version, not hash. Galaxy collections are not signature-checked.
+1. Python packages are pinned by version, not hash. The Ansible collections come from GitHub, pinned by commit, and are not signature-checked.
 1. Caddy's and Gatus's Go and xcaddy downloads, the AdGuard Home download, the Forgejo and Navidrome binaries, the Claude Code binary, uv and the Temurin JDKs on `code` are checked against the checksums upstream publishes, fetched at apply time over HTTPS, not pinned in the repo. A compromised upstream release passes, and an outage blocks that apply. The other GitHub downloads (the Gatus source, WGDashboard, Homepage, Zigbee2MQTT, MySpeed, BentoPDF) are trusted on HTTPS alone.
 1. A merged Renovate PR goes live at the next 04:30 deploy, breaking changes included. Minor, patch and digest updates merge without review; `lint` checks syntax and style, not whether the new version works.
 1. A nightly deploy that breaks a guest is held and alerted, not rolled back; the guest stays broken until you fix it. The report shows which commits it broke on, not why.

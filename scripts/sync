@@ -3,6 +3,7 @@
 # copy it to /opt/ansible. Runs as the ansible user on the controller. The Python and
 # collection installs run only when the requirement files changed; their hash goes to
 # .tooling-installed after all three succeed, and run refuses without a matching one.
+# The collections have their own marker too, so a uv or Ansible bump doesn't download them.
 # .synced holds the commit /opt/ansible was copied from, written last: an interrupted
 # copy leaves it missing, and run refuses a half-copied tree.
 set -Eeuo pipefail
@@ -55,7 +56,13 @@ if [ "$(cat "$marker" 2>/dev/null)" != "$want" ]; then
   rm -f "$marker"
   "$home/uv/bin/pip" install --quiet --disable-pip-version-check -r /opt/ansible/requirements-uv.txt
   "$home/uv/bin/uv" pip install --quiet --python "$home/venv" -r /opt/ansible/requirements.txt
-  "$home/venv/bin/ansible-galaxy" collection install --upgrade -r /opt/ansible/requirements.yml -p "$home/collections"
+  collections_marker="$home/.collections-installed"
+  want_collections=$(sha256sum < /opt/ansible/requirements.yml | cut -d' ' -f1)
+  if [ "$(cat "$collections_marker" 2>/dev/null)" != "$want_collections" ]; then
+    rm -f "$collections_marker"
+    "$home/venv/bin/ansible-galaxy" collection install --upgrade -r /opt/ansible/requirements.yml -p "$home/collections"
+    echo "$want_collections" > "$collections_marker"
+  fi
   echo "$want" > "$marker"
 fi
 git rev-parse HEAD > "$home/.synced"
