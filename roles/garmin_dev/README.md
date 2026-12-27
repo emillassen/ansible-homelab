@@ -12,7 +12,10 @@ It isn't installed by this role. The SDK's simulator needs `libwebkit2gtk-4.0` a
 
 ```sh
 cd ~/code/Garmin
-tools/sim/sim start && tools/sim/sim run fr965 && tools/sim/sim shot out.png
+tools/build hud
+tools/sim/sim start
+tools/sim/sim run hud        # stays attached; take the shot from another terminal
+tools/sim/sim shot out.png
 ```
 
 ## After the first apply
@@ -34,7 +37,7 @@ openssl pkcs8 -topk8 -inform PEM -outform DER -in developer_key.pem -out develop
 chmod 600 developer_key.pem developer_key.der
 ```
 
-Build with `monkeyc -d <device> -f monkey.jungle -o bin/face.prg -y ~/.Garmin/developer_key.der`, from `~/code/Garmin`.
+Build with `tools/build`, from `~/code/Garmin` (its README, "Build").
 
 Garmin is also a Remote Control project, so, like the other projects, trust it and start its unit once (`roles/claude_code/README.md`, "After the first apply").
 
