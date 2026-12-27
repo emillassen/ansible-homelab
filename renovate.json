@@ -53,7 +53,8 @@
       "description": "A collection's tag that moved to another commit: look before merging",
       "matchFileNames": ["requirements.yml"],
       "matchUpdateTypes": ["digest"],
-      "automerge": false
+      "automerge": false,
+      "schedule": ["* 0-5 * * 6"]
     },
     {
       "description": "Release tags with a v prefix; the pins in role defaults are bare versions",

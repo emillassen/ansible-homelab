@@ -1,6 +1,6 @@
 ---
-# From GitHub, not Galaxy, whose outages stopped lint and sync. Pinned by commit, as a tag can be
-# moved. Every dependency must be listed, or the install asks Galaxy for it.
+# From GitHub, not Galaxy, whose outages stopped lint and could stop sync. Pinned by commit, as a
+# tag can be moved. List every dependency: the installs use --offline, so a missing one fails.
 collections:
   - name: https://github.com/ansible-collections/ansible.posix.git
     type: git

@@ -76,7 +76,7 @@ infocmp -x xterm-ghostty | ssh root@192.168.1.100 -- tic -x -
 cd ~/Documents/ansible-homelab
 uv venv --python "$(command -v python3)" .venv
 uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/ansible-galaxy collection install -r requirements.yml
+.venv/bin/ansible-galaxy collection install --offline -r requirements.yml
 PATH="$PWD/.venv/bin:$PATH" scripts/new-controller-keys.sh
 ```
 

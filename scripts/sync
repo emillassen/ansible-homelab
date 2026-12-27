@@ -60,7 +60,7 @@ if [ "$(cat "$marker" 2>/dev/null)" != "$want" ]; then
   want_collections=$(sha256sum < /opt/ansible/requirements.yml | cut -d' ' -f1)
   if [ "$(cat "$collections_marker" 2>/dev/null)" != "$want_collections" ]; then
     rm -f "$collections_marker"
-    "$home/venv/bin/ansible-galaxy" collection install --upgrade -r /opt/ansible/requirements.yml -p "$home/collections"
+    "$home/venv/bin/ansible-galaxy" collection install --offline --upgrade -r /opt/ansible/requirements.yml -p "$home/collections"
     echo "$want_collections" > "$collections_marker"
   fi
   echo "$want" > "$marker"

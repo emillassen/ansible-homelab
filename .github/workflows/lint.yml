@@ -32,13 +32,13 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
-      # The same pins the controller installs at sync.
+      # The same pins the controller installs at sync, and like there, --offline: never from Galaxy.
       - name: Install Ansible and the collections
         run: |
           uv venv .venv
           uv pip install --python .venv -r requirements.txt "ansible-lint==$ANSIBLE_LINT_VERSION"
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
-          .venv/bin/ansible-galaxy collection install -r requirements.yml -p collections
+          .venv/bin/ansible-galaxy collection install --offline -r requirements.yml -p collections
       # No vault password here: syntax-check must pass without secrets.
       - name: Syntax-check every playbook
         run: for p in playbooks/*.yml; do ansible-playbook --syntax-check "$p"; done
