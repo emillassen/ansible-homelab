@@ -11,14 +11,16 @@ journalctl -u drtv-dl --since today
 systemctl start --no-block drtv-dl   # run now
 ```
 
-The script stays installed for runs by hand, for example `drtv-dl -n -d /mnt/drtv/<library>` to list what's missing.
+An episode DR has only given a new number is renamed, not downloaded again. It is known by DR's episode ID, in the URL that yt-dlp puts in the video's metadata; a video without one, or without its NFO, is downloaded again under its new number.
+
+The script stays installed for runs by hand, for example `/usr/local/bin/drtv-dl -n -d /mnt/drtv/<library>` to list what's missing.
 
 ## DR login
 
-DR plays its programmes only to a logged-in account; a free one is enough. After the first apply, or when a run fails with "DR login required", log in from a terminal on the guest as root:
+DR plays its programmes only to a logged-in account; a free one is enough. After the first apply, or when a run fails with "DR login required", log in from a terminal on the guest as root (the full path, as `pct enter`'s shell doesn't look in `/usr/local/bin`):
 
 ```sh
-drtv-dl -n -d /tmp https://www.dr.dk/drtv/episode/00852209550
+/usr/local/bin/drtv-dl -n -d /tmp https://www.dr.dk/drtv/episode/00852209550
 ```
 
 Open the link it shows, check that the code matches, and approve it; any episode's URL will do. yt-dlp keeps the login in `/var/cache/drtv-dl/yt-dlp/drtv/tokens.json` and renews it on each run. Deleting `/var/cache/drtv-dl` logs the guest out.
@@ -35,7 +37,7 @@ https://drtv.hjem.sh (LAN only, no login) lists the shows in each library, with 
 
 ## Two copies
 
-The laptop keeps its own drtv-dl in nix-conf (`pkgs/drtv-dl`), with the tests (`tests/cases/drtv-dl`). `files/drtv-dl.sh` and the three patches here are copies of nix-conf's at commit `72200a4`. Change the script in nix-conf, run its tests there, then copy the four files here unchanged. On the laptop Nix wraps the script in strict mode and its PATH; here the "Install drtv-dl" task does the same.
+The laptop keeps its own drtv-dl in nix-conf (`pkgs/drtv-dl`), with the tests (`tests/cases/drtv-dl`). `files/drtv-dl.sh` and the three patches here are copies of nix-conf's at commit `f28f720`. Change the script in nix-conf, run its tests there, then copy the four files here unchanged. On the laptop Nix wraps the script in strict mode and its PATH; here the "Install drtv-dl" task does the same.
 
 ## yt-dlp
 
