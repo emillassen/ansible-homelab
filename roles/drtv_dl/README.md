@@ -13,6 +13,16 @@ systemctl start --no-block drtv-dl   # run now
 
 The script stays installed for runs by hand, for example `drtv-dl -n -d /mnt/drtv/<library>` to list what's missing.
 
+## DR login
+
+DR plays its programmes only to a logged-in account; a free one is enough. After the first apply, or when a run fails with "DR login required", log in from a terminal on the guest as root:
+
+```sh
+XDG_CACHE_HOME=/var/cache/drtv-dl /opt/drtv-dl/current/bin/yt-dlp --simulate https://www.dr.dk/drtv/episode/00852209550
+```
+
+Open the link it shows, check that the code matches, and approve it; any episode's URL will do. yt-dlp keeps the login in `/var/cache/drtv-dl/yt-dlp/drtv/tokens.json` and renews it on each run. Deleting `/var/cache/drtv-dl` logs the guest out.
+
 ## drtv-web
 
 https://drtv.hjem.sh (LAN only, no login) lists the shows in each library, with DR's title, the episodes on disk and whether DR still has the show, and adds and removes them:
@@ -23,15 +33,13 @@ https://drtv.hjem.sh (LAN only, no login) lists the shows in each library, with 
 
 `files/drtv_web.py` is one Flask file under gunicorn, both from Debian. It runs as root, like drtv-dl, so lists it rewrites on the share are owned as before; its systemd sandbox can write only to the libraries and its cache. A rewrite goes to a temp file renamed into place, so a run never reads half a list. DR titles and brands are cached in `/var/cache/drtv-web` and checked every 6 hours. POSTs must come from the page itself, as there is no login. It answers only to `drtv.hjem.sh` (`drtv_dl_web_host`) and to IP addresses, so a site that points its own name at the guest (DNS rebinding) is refused, and no other site may frame it.
 
-The page asks DR's current API (`api.drtv-platform.dr.dk`). yt-dlp 2026.12.12 and `drtv-dl.sh` still ask the old one (`production-cdn.dr-massive.com`), which no longer gets everything new, so a show can be on the page and in DR's search but not download. DR's new API gives no video to an anonymous client ([yt-dlp#18212](https://github.com/yt-dlp/yt-dlp/issues/18212)).
-
 ## Two copies
 
-The laptop keeps its own drtv-dl in nix-conf (`pkgs/drtv-dl`), with the tests (`tests/cases/drtv-dl`). `files/drtv-dl.sh` and the two patches here are copies of nix-conf's at commit `e0c2488`. Change the script in nix-conf, run its tests there, then copy the three files here unchanged. On the laptop Nix wraps the script in strict mode and its PATH; here the "Install drtv-dl" task does the same.
+The laptop keeps its own drtv-dl in nix-conf (`pkgs/drtv-dl`), with the tests (`tests/cases/drtv-dl`). `files/drtv-dl.sh` and the three patches here are copies of nix-conf's at commit `a9c309f`. Change the script in nix-conf, run its tests there, then copy the four files here unchanged. On the laptop Nix wraps the script in strict mode and its PATH; here the "Install drtv-dl" task does the same.
 
 ## yt-dlp
 
-`files/requirements.txt` pins yt-dlp, with its default extras. The two patches fix DRTV's extractor (season and show metadata, artwork, JPEG posters) and must apply to that version. Renovate merges each new version on its own after the usual 3 days, a new year's (a major) too: the patches touch only `yt_dlp/extractor/drtv.py`, which most releases leave alone. Any change to the pin or the patches builds a new venv (`venv-<time>`) from scratch and patches it, and `current` is a symlink switched to it only once that worked, so a running download keeps its old venv (removed by a later apply, once nothing runs from it). A failed build's venv is removed straight away. A patch that doesn't apply fails the apply and the nightly deploy holds 126, but the old yt-dlp stays in use, so the daily run goes on. To fix it, rebase the patches in nix-conf on the new version, copy them here, then `run apply --limit drtv-dl` and `run release drtv-dl`.
+`files/requirements.txt` pins yt-dlp, with its default extras. The three patches fix DRTV's extractor and must apply to that version: `fix-drtv-new-api.patch` (DR's current API and its login, from the patches in [yt-dlp#18295](https://github.com/yt-dlp/yt-dlp/issues/18295)), then season and show metadata with artwork, and JPEG posters. Once yt-dlp supports the new API itself, the first patch stops applying: drop it and rebase the other two. Renovate merges each new version on its own after the usual 3 days, a new year's (a major) too: the patches touch only `yt_dlp/extractor/drtv.py`, which most releases leave alone. Any change to the pin or the patches builds a new venv (`venv-<time>`) from scratch and patches it, and `current` is a symlink switched to it only once that worked, so a running download keeps its old venv (removed by a later apply, once nothing runs from it). A failed build's venv is removed straight away. A patch that doesn't apply fails the apply and the nightly deploy holds 126, but the old yt-dlp stays in use, so the daily run goes on. To fix it, rebase the patches in nix-conf on the new version, copy them here, then `run apply --limit drtv-dl` and `run release drtv-dl`.
 
 ## Proxmox host setup
 

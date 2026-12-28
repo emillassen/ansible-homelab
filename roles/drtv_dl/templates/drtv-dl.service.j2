@@ -8,9 +8,11 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 # yt-dlp works under %C/drtv-dl/work on the guest's disk and moves only finished
-# videos onto the share. %C/drtv-dl also holds yt-dlp's cache; /root is hidden below.
+# videos onto the share. %C/drtv-dl also holds yt-dlp's cache, with the DR login in it;
+# /root is hidden below.
 ExecStart=/usr/local/sbin/drtv-dl-all {{ drtv_dl_root }} %C/drtv-dl/work
 CacheDirectory=drtv-dl
+CacheDirectoryMode=0700
 Environment=XDG_CACHE_HOME=%C/drtv-dl
 # drtv-dl-all's own check runs yt-dlp.
 Environment=PATH={{ drtv_dl_venv }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin

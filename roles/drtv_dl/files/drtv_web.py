@@ -38,7 +38,7 @@ LIST = "drtv-series.txt"
 API = ("https://api.drtv-platform.dr.dk/api/page?device=web_browser"
        "&item_detail_expand=all&lang=da&max_list_prefetch=3&path=")
 SEARCH = "https://api.drtv-platform.dr.dk/api/v2/search"
-URL_RE = re.compile(r"^https://www\.dr\.dk/drtv/(serie|saeson|program)/[\w-]+_\d+$")
+URL_RE = re.compile(r"^https://www\.dr\.dk/drtv/(serie|saeson|program)/[\w-]+$")
 LINE_URL_RE = re.compile(r"^\s*(https://www\.dr\.dk/drtv/\S+)")
 LIBRARY_RE = re.compile(r"^\w[\w .-]{0,39}$")
 HOST_RE = re.compile(r"\[([0-9A-Fa-f:.]+)\](?::\d+)?|([A-Za-z0-9.-]+)(?::\d+)?")  # Host header
