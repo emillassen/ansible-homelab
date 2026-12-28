@@ -135,6 +135,15 @@
     group: root
     mode: "0755"
 
+# Before the unit's first start: the login by hand (README) writes its tokens here.
+- name: Create the cache directory, which holds the DR login
+  ansible.builtin.file:
+    path: /var/cache/drtv-dl
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
 - name: Write the service and timer
   ansible.builtin.template:
     src: "{{ item }}.j2"
