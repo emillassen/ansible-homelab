@@ -38,7 +38,7 @@ run() {
   errors="$(grep -E '^ERROR:' "$out" | sort -u)"
   if [[ -n "$errors" ]] && ! grep -qviE "$unavailable" <<<"$errors" \
     && ! grep -qiE "$outage" <<<"$errors" \
-    && ! grep -q 'failed its check:' "$out"; then
+    && ! grep -qE 'failed its check:|warning: could not rename' "$out"; then
     return 2
   fi
   return 1
