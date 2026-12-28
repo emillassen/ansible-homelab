@@ -1,0 +1,10 @@
+# Managed by Ansible (roles/github_runner). needrestart takes a Java process with an open jar
+# newer than itself for one on old code, but Gradle builds jars and opens them in the same
+# run. Without this, `run verify` fails during a build, and needrestart after an apt run
+# restarts the runner, which cuts the job off. Old system libraries are still found.
+# A runner's home holds only what its jobs download and build (~/.gradle, Robolectric's ~/.m2).
+push @{$nrconf{blacklist_interp}},
+{% for runner in github_runners %}
+    qr(^{{ runner.dir }}/_work/),
+    qr(^/home/{{ runner.user }}/){{ ';' if loop.last else ',' }}
+{% endfor %}
