@@ -1,4 +1,14 @@
 ---
+# First, so it's there before this role's own apt run calls needrestart. Ubuntu's image has
+# needrestart and this directory.
+- name: Keep needrestart from taking a build for old code
+  ansible.builtin.template:
+    src: needrestart-60-github-runner.conf.j2
+    dest: /etc/needrestart/conf.d/60-github-runner.conf
+    owner: root
+    group: root
+    mode: "0644"
+
 # What sift's jobs call that the runner doesn't bring: testenv's seed scripts (curl,
 # python3, openssl, htpasswd), the Android command-line tools (unzip) and unsubscribe.yml (gh).
 - name: Install the tools the jobs use
