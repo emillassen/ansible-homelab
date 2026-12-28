@@ -35,10 +35,10 @@ FILM_LIBRARY = os.environ.get("DRTV_FILM_LIBRARY", "Film")
 HOST = os.environ.get("DRTV_HOST", "drtv.hjem.sh")
 UNIT = "drtv-dl.service"
 LIST = "drtv-series.txt"
-API = ("https://production-cdn.dr-massive.com/api/page?device=web_browser"
+API = ("https://api.drtv-platform.dr.dk/api/page?device=web_browser"
        "&item_detail_expand=all&lang=da&max_list_prefetch=3&path=")
-SEARCH = "https://production-cdn.dr-massive.com/api/v2/search"
-URL_RE = re.compile(r"^https://www\.dr\.dk/drtv/(serie|saeson|program)/[\w-]+_\d+$")
+SEARCH = "https://api.drtv-platform.dr.dk/api/v2/search"
+URL_RE = re.compile(r"^https://www\.dr\.dk/drtv/(serie|saeson|program)/[\w-]+$")
 LINE_URL_RE = re.compile(r"^\s*(https://www\.dr\.dk/drtv/\S+)")
 LIBRARY_RE = re.compile(r"^\w[\w .-]{0,39}$")
 HOST_RE = re.compile(r"\[([0-9A-Fa-f:.]+)\](?::\d+)?|([A-Za-z0-9.-]+)(?::\d+)?")  # Host header
@@ -118,10 +118,9 @@ def lookup(url):
         return None
     except (OSError, ValueError):
         return None
-    entries = data.get("entries") or []
-    item = (entries[0].get("item") if entries else None) or {}
-    if not item:
-        return GONE
+    item = data.get("item")
+    if not item:  # a dead link is a 404, so this is an answer we can't read, not a dead show
+        return None
     show = item.get("show") or item
     fields = show.get("customFields") or item.get("customFields") or {}
     return {

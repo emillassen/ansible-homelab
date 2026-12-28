@@ -11,6 +11,7 @@ drtv_dl_on_calendar: "*-*-* 10:00"
 # The files yt-dlp is installed and patched from; a change to any of them rebuilds it.
 drtv_dl_build_files:
   - requirements.txt
+  - fix-drtv-new-api.patch
   - fix-drtv-season-metadata.patch
   - fix-drtv-jpeg-images.patch
 # drtv-web, the page for adding and removing shows (drtv.hjem.sh through Caddy).

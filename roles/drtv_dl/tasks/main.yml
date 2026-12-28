@@ -62,8 +62,11 @@
       python3 -m venv "$new"
       "$new"/bin/pip install --quiet --disable-pip-version-check -r requirements.txt
       site="$("$new"/bin/python -c 'import os, yt_dlp; print(os.path.dirname(os.path.dirname(yt_dlp.__file__)))')"
+      patch -d "$site" -p1 --forward --batch < fix-drtv-new-api.patch
       patch -d "$site" -p1 --forward --batch < fix-drtv-season-metadata.patch
       patch -d "$site" -p1 --forward --batch < fix-drtv-jpeg-images.patch
+      # The wheel's copy of every extractor's URL pattern, from before the patches.
+      rm -f "$site"/yt_dlp/extractor/lazy_extractors.py
       "$new"/bin/yt-dlp --version
       ln -sfn "$new" {{ drtv_dl_venv | quote }}.tmp
       mv -T {{ drtv_dl_venv | quote }}.tmp {{ drtv_dl_venv | quote }}
@@ -116,6 +119,8 @@
       set -o nounset
       set -o pipefail
       export PATH={{ drtv_dl_venv }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      # yt-dlp's cache holds the DR login; a run by hand uses the timer's.
+      export XDG_CACHE_HOME=/var/cache/drtv-dl
       {{ lookup('ansible.builtin.file', 'drtv-dl.sh') }}
     dest: /usr/local/bin/drtv-dl
     owner: root
@@ -129,6 +134,15 @@
     owner: root
     group: root
     mode: "0755"
+
+# Before the unit's first start: the login by hand (README) writes its tokens here.
+- name: Create the cache directory, which holds the DR login
+  ansible.builtin.file:
+    path: /var/cache/drtv-dl
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
 
 - name: Write the service and timer
   ansible.builtin.template:

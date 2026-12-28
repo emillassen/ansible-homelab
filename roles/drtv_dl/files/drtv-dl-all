@@ -72,10 +72,10 @@ if [[ ${#again[@]} -gt 0 ]]; then
   done
 fi
 
-# The first episode of up to five listed shows, picked at random: one that plays
+# The first episode of up to five listed shows (dr.dk URLs only, as in drtv-dl), at random: one that plays
 # shows DR still serves us.
 if [[ "$skipped" == 1 && "$rc" == 0 ]]; then
-  mapfile -t urls < <(awk '$1 ~ /^https?:\/\// {print $1}' "${lists[@]}" | shuf -n 5)
+  mapfile -t urls < <(awk '$1 ~ /^https?:\/\/([a-z0-9-]+\.)*dr\.dk\// {print $1}' "${lists[@]}" | shuf -n 5)
   served=0
   for url in "${urls[@]}"; do
     if timeout 5m yt-dlp --simulate --quiet --no-warnings --playlist-items 1 "$url" </dev/null; then

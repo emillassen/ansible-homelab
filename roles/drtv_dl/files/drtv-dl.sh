@@ -29,7 +29,8 @@ touched.
 
 With no URLs, they are read from a drtv-series.txt in the library root
 (see -d): one series or season URL per line; blank lines, #-comments and
-anything after the URL are ignored. Keep one next to your series and
+anything after the URL are ignored, and so (with a warning) is a line that
+is not a dr.dk URL - unlike the command line, the file passes no options. Keep one next to your series and
 staying current is just:
 
   cd /mnt/series && drtv-dl -n    # list episodes you don't have yet
@@ -256,11 +257,20 @@ if [[ $# -eq 0 ]]; then
     echo "drtv-dl: no URLs given and no $subs to read them from" >&2
     usage 1
   fi
+  # Only dr.dk URLs are taken from the file. On the command line, anything that
+  # is not a URL passes through to yt-dlp as an option, and some of yt-dlp's
+  # options run commands (--exec); the file sits on a share other machines can
+  # write to, so a line there must never become one.
   sub_urls=()
   while read -r url _ || [[ -n "$url" ]]; do
     url="${url%$'\r'}"
-    if [[ -n "$url" && "$url" != \#* ]]; then
+    if [[ -z "$url" || "$url" == \#* ]]; then
+      continue
+    fi
+    if [[ "$url" =~ ^https?://([a-z0-9-]+\.)*dr\.dk/ ]]; then
       sub_urls+=("$url")
+    else
+      echo "drtv-dl: warning: ignoring \"$url\" in $subs: not a dr.dk URL" >&2
     fi
   done <"$subs"
   if [[ ${#sub_urls[@]} -eq 0 ]]; then
@@ -283,12 +293,12 @@ warn() {
 # DRTV's site puts the *season* URL in the address bar while you browse a
 # show, so it is easy to subscribe to one season thinking it is the whole
 # series. Warn when a season URL names a show that has more seasons.
-season_api='https://production-cdn.dr-massive.com/api/page?device=web_browser&item_detail_expand=all&lang=da&max_list_prefetch=3&path='
+season_api='https://api.drtv-platform.dr.dk/api/page?device=web_browser&item_detail_expand=all&lang=da&max_list_prefetch=3&path='
 check_single_season() {
   local url="$1" path msg
   path="${url#*://*/drtv}"
   msg="$(curl -fsSL -m 10 "$season_api${path%/}" 2>/dev/null | jq -r --arg url "$url" '
-    .entries[0].item as $item
+    .item as $item
     | ($item.show.seasons.items | length) as $n
     | if $n > 1 then
         "\($url) is only season \($item.seasonNumber) of \"\($item.show.title)\", which has \($n) seasons;"
@@ -326,7 +336,14 @@ for url in "$@"; do
         resolved=""
     fi
     [[ "$resolved" == /* ]] && resolved="https://www.dr.dk$resolved"
-    if [[ -n "$resolved" && "$resolved" != "$url" ]]; then
+    # What the page answered becomes an argument to yt-dlp, which takes
+    # anything that is not a URL for an option; only a dr.dk URL is used.
+    if [[ ! "$resolved" =~ ^https?://([a-z0-9-]+\.)*dr\.dk/ ]]; then
+      resolved=""
+    fi
+    if [[ -n "$resolved" && "${resolved%/}" == "${url%/}" ]]; then
+      : # newer shows and seasons have no slug: the page names this URL its own
+    elif [[ -n "$resolved" ]]; then
       echo "drtv-dl: resolved $url -> $resolved" >&2
       url="$resolved"
     else
@@ -334,7 +351,7 @@ for url in "$@"; do
         "yt-dlp may not recognise it - use the URL from your browser's address bar"
     fi
   fi
-  if [[ "$url" =~ ^https?://(www\.)?dr\.dk/drtv/(serie|saeson)/[^/]+_[0-9]+/?$ ]]; then
+  if [[ "$url" =~ ^https?://(www\.)?dr\.dk/drtv/(serie|saeson)/[^/]+/?$ ]]; then
     playlist_urls+=("$url")
     if [[ "$recheck" == 1 ]]; then
       probe_args+=("$url")
@@ -362,7 +379,7 @@ if [[ "$links_only" == 1 ]]; then
   # original URL so yt-dlp still gets a chance to report what's wrong with it.
   links_args=()
   for url in "${args[@]}"; do
-    if [[ "$url" =~ ^https?://(www\.)?dr\.dk/drtv/serie/[^/]+_[0-9]+/?$ ]]; then
+    if [[ "$url" =~ ^https?://(www\.)?dr\.dk/drtv/serie/[^/]+/?$ ]]; then
       expanded=()
       while IFS= read -r line; do
         [[ "$line" == http* ]] && expanded+=("$line")
@@ -418,16 +435,32 @@ if [[ -n "$scratch" ]]; then
     echo "drtv-dl: could not create the work directory $work" >&2
     exit 1
   fi
+  # The work directory is emptied only once every cut-short copy is gone: if
+  # one could not be compared or removed (the share read-only, or gone for a
+  # moment), its complete source here is the only good copy left, and the
+  # truncated one in the library would pass for downloaded from then on. So
+  # the run stops with both left as they are, and the next one tries again.
   if [[ "$check_only" == 0 ]]; then
+    recovery_failed=0
     while IFS= read -r -d '' f; do
       rel="${f#"$work"/}"
       lib_copy="$lib_abs/$rel"
-      if [[ -f "$lib_copy" && "$(stat -c %s -- "$f")" != "$(stat -c %s -- "$lib_copy")" ]]; then
-        if rm -f -- "$lib_copy"; then
+      [[ -f "$lib_copy" ]] || continue
+      if ! src_size="$(stat -c %s -- "$f")" || ! lib_size="$(stat -c %s -- "$lib_copy")"; then
+        recovery_failed=1
+      elif [[ "$src_size" != "$lib_size" ]]; then
+        if rm -f -- "$lib_copy" && [[ ! -e "$lib_copy" ]]; then
           echo "drtv-dl: removed $rel: its move into the library was cut short; downloading it again" >&2
+        else
+          echo "drtv-dl: could not remove $rel, whose move into the library was cut short" >&2
+          recovery_failed=1
         fi
       fi
     done < <(find "$work" -type f -print0)
+    if [[ "$recovery_failed" == 1 ]]; then
+      echo "drtv-dl: left $work as it is, since it holds the only complete copy; fix the library and run again" >&2
+      exit 1
+    fi
     find "$work" -mindepth 1 -delete
   fi
 fi
@@ -645,12 +678,16 @@ if [[ "$check_only" == 1 && "$probe_has_url" == 1 ]]; then
       printf '%s\n' "${rel//\/\//\/}"
     fi
   done < <(yt-dlp --ignore-errors --skip-download --no-write-info-json \
-    "${meta_args[@]}" --output "$outtmpl" --print filename "${probe_args[@]}" 2>/dev/null || true)
+    "${meta_args[@]}" --output "$outtmpl" --print filename "${probe_args[@]}" 2>"$tmpdir/probe-errors" || true)
   # DR takes films down again; a URL that answers nothing would otherwise be
   # missing from the list without a word, which reads as "you have it already"
-  if [[ "$probed" -lt "$probe_url_count" ]]; then
+  if grep -q 'DR login required' "$tmpdir/probe-errors"; then
+    warn "$(grep -om 1 'DR login required.*' "$tmpdir/probe-errors")"
+    scan_failed=1 # the films are not in the list
+  elif [[ "$probed" -lt "$probe_url_count" ]]; then
     warn "$((probe_url_count - probed)) of $probe_url_count film/episode URLs could not be checked" \
       "- gone from DR, or a URL that no longer resolves"
+    grep -E '^ERROR:' "$tmpdir/probe-errors" | sort -u | sed 's/^/drtv-dl:   /' >&2 || true
   fi
 fi
 
