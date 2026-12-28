@@ -23,6 +23,8 @@ https://drtv.hjem.sh (LAN only, no login) lists the shows in each library, with 
 
 `files/drtv_web.py` is one Flask file under gunicorn, both from Debian. It runs as root, like drtv-dl, so lists it rewrites on the share are owned as before; its systemd sandbox can write only to the libraries and its cache. A rewrite goes to a temp file renamed into place, so a run never reads half a list. DR titles and brands are cached in `/var/cache/drtv-web` and checked every 6 hours. POSTs must come from the page itself, as there is no login. It answers only to `drtv.hjem.sh` (`drtv_dl_web_host`) and to IP addresses, so a site that points its own name at the guest (DNS rebinding) is refused, and no other site may frame it.
 
+The page asks DR's current API (`api.drtv-platform.dr.dk`). yt-dlp 2026.12.12 and `drtv-dl.sh` still ask the old one (`production-cdn.dr-massive.com`), which no longer gets everything new, so a show can be on the page and in DR's search but not download. DR's new API gives no video to an anonymous client ([yt-dlp#18212](https://github.com/yt-dlp/yt-dlp/issues/18212)).
+
 ## Two copies
 
 The laptop keeps its own drtv-dl in nix-conf (`pkgs/drtv-dl`), with the tests (`tests/cases/drtv-dl`). `files/drtv-dl.sh` and the two patches here are copies of nix-conf's at commit `e0c2488`. Change the script in nix-conf, run its tests there, then copy the three files here unchanged. On the laptop Nix wraps the script in strict mode and its PATH; here the "Install drtv-dl" task does the same.
