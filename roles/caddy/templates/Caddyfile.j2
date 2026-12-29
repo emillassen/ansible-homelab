@@ -46,8 +46,14 @@
 	abort @outside
 }
 
+# The admin UIs: only the addresses in caddy_admin_sources, not the whole LAN.
+(admin_only) {
+	@outside not remote_ip {{ caddy_admin_sources | join(' ') }}
+	abort @outside
+}
+
 adguard.hjem.sh {
-	import lan_only
+	import admin_only
 	reverse_proxy 192.168.1.101:80
 }
 
@@ -190,7 +196,7 @@ nextcloud.indud.io {
 }
 
 pbs.hjem.sh {
-	import lan_only
+	import admin_only
 	# PBS's self-signed certificate (files/pbs-proxy.pem) names pbs.hjem.sh, not the address.
 	reverse_proxy 192.168.1.122:8007 {
 		transport http {
@@ -211,7 +217,7 @@ pdf.hjem.sh {
 }
 
 pve.hjem.sh {
-	import lan_only
+	import admin_only
 	# pve-ssl.pem is signed by pve's own CA (files/pve-root-ca.pem) and names 192.168.1.100.
 	reverse_proxy 192.168.1.100:8006 {
 		transport http {
@@ -229,7 +235,7 @@ smokeping.hjem.sh {
 }
 
 wgd.hjem.sh {
-	import lan_only
+	import admin_only
 	reverse_proxy 192.168.1.102:10086
 }
 
