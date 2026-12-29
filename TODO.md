@@ -39,8 +39,6 @@ Nothing critical or high. The full report, with file:line evidence, is
 `~/security-review-ansible-homelab-2026-12-10.md` on `code`. Codex didn't check it: every run
 hit the ChatGPT limit. In order:
 
-1. Caddy: an `admin_only` snippet from `admin_sources` for `pve`, `pbs`, `wgd` and
-   `adguard`. Not `.102`: every VPN peer arrives as `.102`.
 1. WireGuard: every peer reaches the whole LAN; only port 22 is filtered. Limit the work
    laptop (`10.0.0.3`) to `192.168.1.103:22` and `192.168.1.88:443` in `PostUp`/`PostDown`
    (`roles/wireguard/README.md`). Check the live state with `iptables -L FORWARD` on 118.

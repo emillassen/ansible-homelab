@@ -17,6 +17,12 @@ caddy_go_version: "1.27.5"
 # Both downloads are checked against the checksums upstream publishes for that version
 # (go.dev/dl JSON, xcaddy's release checksums file), so a Renovate bump needs no hash edit.
 
+# Who reaches the admin UIs (the admin_only sites). Every WireGuard peer arrives as
+# wireguard_lan_ip, so that lets in all of them, the work laptop included, by choice.
+caddy_admin_sources: "{{ admin_sources + [caddy_admin_phone, wireguard_lan_ip] }}"
+# Pixel 7 Pro on WiFi. Needs its DHCP reservation in UniFi, or the address can move to another device.
+caddy_admin_phone: 192.168.1.151
+
 caddy_build_dir: /opt/caddy-build
 caddy_bin: /usr/local/bin/caddy
 # Certificates, ACME accounts and OCSP staples. Copied by `run migrate`; Caddy stays
