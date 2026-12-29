@@ -16,10 +16,10 @@
                                        or by hand to refresh the monitor after a fix)
 
 Exit codes: by hand, run exits 0 only if every guest deployed (1 otherwise, 75 if run.lock
-stayed busy, 64 outside the window) and ran-check 1 if no run finished today. Started by a
-unit (ANSIBLE_NIGHTLY_UNIT=1), run, ran-check and weekly exit 0 once their result reached
-Gatus, up or down, and 1 if the push failed: the result is Gatus's to alert on, and a
-failed unit (which run verify reports on 113) means something Gatus doesn't know.
+stayed busy, 64 outside the window), ran-check 1 if no run finished today, and weekly 1 if
+the push failed. Started by a unit (ANSIBLE_NIGHTLY_UNIT=1), run, ran-check and weekly
+exit 0 once their result reached Gatus, up or down, and 1 if the push failed: the result
+is Gatus's to alert on, and a failed unit (which run verify reports on 113) means something Gatus doesn't know.
 
 Runs as ansible on 113; run and dry-run hold run.lock throughout. Settings and secrets come from
 ~/.nightly.json (controller role). Everything it writes is under ~/nightly/.
@@ -376,8 +376,9 @@ def hold(guest, reason, sha="", recheck=False, since=None):
 
 def rechecks(info):
     """A hold the night made because only the verify after a deploy failed. The next night
-    verifies the guest again against that commit, then removes the hold and deploys if it
-    passes. Every other hold (run hold, a failed apply, an interrupted one) waits for release."""
+    verifies the guest again against that commit, or tonight's if it fails that, then removes
+    the hold and deploys if it passes. Every other hold (run hold, a failed apply, an
+    interrupted one) waits for release."""
     return bool(info.get("recheck") and info.get("sha"))
 
 
@@ -732,6 +733,7 @@ def night(now_flag):
         g_state = state["guests"].setdefault(guest, {})
         holds = held()  # a `run hold` made during the night counts from the next guest on
         h = holds.get(guest)
+        late = False  # no turn tonight; settle() reports a rechecked guest as held instead
         if h is not None and not rechecks(h):
             r = {"guest": guest, "result": "held", "note": h.get("reason", "")}
         elif stopped:
@@ -747,6 +749,7 @@ def night(now_flag):
                 r = deploy(t, base, guest, sha, inv, state, logdir, good, names)
             except Exception as e:  # noqa: BLE001 - one guest's crash must not end the night
                 r = {"guest": guest, "result": "failed", "note": f"nightly crashed: {e!r}"[:300]}
+            late = r["result"] == "deferred"
             # The outcome is saved before the attempt is cleared, so a crash in between
             # still holds the guest on the next start.
             if r["result"] == "deployed":
@@ -758,9 +761,11 @@ def night(now_flag):
                 shared = shared_problems(c, pve)
                 if shared:
                     stopped = "night stopped after a failure: " + "; ".join(shared)
-        if h is not None and r["result"] == "deferred":
-            r = settle(guest, r, sha, h)
-        g_state["deferred"] = g_state.get("deferred", 0) + 1 if r["result"] == "deferred" else 0
+        if r["result"] == "deferred":
+            late = True
+            if h is not None:
+                r = settle(guest, r, sha, h)
+        g_state["deferred"] = g_state.get("deferred", 0) + 1 if late else 0
         print(f"{guest}: {r['result']} {r.get('note', '')}")
         a["guests"].append(r)
         write_json(STATE, state)
@@ -893,7 +898,7 @@ def weekly():
         lines += [f"  {k}: {v.get('reason', '')} ({held_for(v)}, {hold_label(v)})" for k, v in h.items()]
         short.append("held: " + ", ".join(h))
     try:
-        prs = [p for p in gh_get(c, "/pulls", state="open", per_page=50)
+        prs = [p for p in gh_get(c, "/pulls", state="open", sort="created", direction="asc", per_page=100)
                if t - dt.datetime.fromisoformat(p["created_at"].replace("Z", "+00:00")) > dt.timedelta(days=1)]
         if prs:
             lines += ["Open PRs, over a day old:"] + [f"  #{p['number']} {p['title']}" for p in prs]
@@ -912,7 +917,25 @@ def weekly():
         short.append("nights: " + ", ".join(d[5:] for d, _ in nights) + " (run weekly)")
     msg = "; ".join(short) or "nothing waiting"
     print("\n".join(lines) or "Nothing waiting.")
-    return exit_code(0, push(c, "weekly-todo", "down" if short else "up", msg))
+    pushed = push(c, "weekly-todo", "down" if short else "up", msg)
+    return exit_code(0 if pushed else 1, pushed)
+
+
+def release(guest):
+    """Removes the hold, and the record of a deploy of guest that was cut off: the next night
+    would make a new hold from it. Only a run writes the state, so that needs run.lock."""
+    if (read_json(STATE, {}).get("attempt") or {}).get("guest") == guest:
+        if not lock(0):
+            print(f"busy: another sync or run holds the lock; {guest} is not released", file=sys.stderr)
+            return 75
+        state = read_json(STATE, {})
+        if (state.get("attempt") or {}).get("guest") == guest:
+            del state["attempt"]
+            write_json(STATE, state)
+    with holds_lock():
+        (HELD / guest).unlink(missing_ok=True)
+    print(f"{guest} released; the next night deploys main to it")
+    return 0
 
 
 def main(argv):
@@ -931,15 +954,16 @@ def main(argv):
         print(f"{argv[2]} held")
         return 0
     if cmd == "release" and guest_ok and len(argv) == 3:
-        with holds_lock():
-            (HELD / argv[2]).unlink(missing_ok=True)
-        print(f"{argv[2]} released; the next night deploys main to it")
-        return 0
+        return release(argv[2])
     if cmd == "weekly" and len(argv) == 2:
         return weekly()
     if cmd == "held" and len(argv) == 2:
         for k, v in held().items():
             print(f"{k}: {v.get('reason', '')} (since {v.get('since', '?')}, {held_for(v)}, {hold_label(v)})")
+        x = read_json(STATE, {}).get("attempt")
+        if x:
+            print(f"{x['guest']}: the apply of {x['sha'][:7]} on {x['at']} is running or was cut off "
+                  "(if cut off, the next night holds it, until release)")
         return 0
     print(__doc__, file=sys.stderr)
     return 64
