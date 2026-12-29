@@ -633,6 +633,12 @@ def deploy(t, base_tree, guest, sha, inv, state, logdir, good_backups, names):
             on_guest(t, guest, "systemctl stop nightly-nextcloud-lock 2>/dev/null; true")
 
 
+def stop_nextcloud_lock(guest):
+    """After a deploy that was cut off: its unit would keep AIO's 05:00 update waiting."""
+    if guest == NEXTCLOUD:
+        on_guest(Path("/opt/ansible"), NEXTCLOUD, "systemctl stop nightly-nextcloud-lock 2>/dev/null; true")
+
+
 def night(now_flag):
     c, start = conf(), now()
     h0, m0 = map(int, c["start"].split(":"))
@@ -685,8 +691,7 @@ def night(now_flag):
         x = state.pop("attempt")
         hold(x["guest"], f"interrupted during the apply of {x['sha'][:7]} on {x['at']}; "
                          f"run apply --limit {x['guest']}, then release", x["sha"])
-        if x["guest"] == NEXTCLOUD:
-            on_guest(Path("/opt/ansible"), NEXTCLOUD, "systemctl stop nightly-nextcloud-lock 2>/dev/null; true")
+        stop_nextcloud_lock(x["guest"])
         write_json(STATE, state)
 
     pve = PVE(c)
@@ -930,6 +935,7 @@ def release(guest):
             return 75
         state = read_json(STATE, {})
         if (state.get("attempt") or {}).get("guest") == guest:
+            stop_nextcloud_lock(guest)
             del state["attempt"]
             write_json(STATE, state)
     with holds_lock():

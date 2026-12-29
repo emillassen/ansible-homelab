@@ -330,8 +330,8 @@ Before a rebuild, write down the data to copy, how, and how to test it. Below, `
 
 1. Keep the nightly deploy off it: `ssh ansible-controller run hold <host> rebuild`.
 1. Point the inventory at both guests. Add the old guest to `legacy_lxc` or `legacy_vm` in `inventory/hosts.yml` as `<host>-old`, with `ansible_host` (its production IP) and `migrate_roles` (the roles with a `migrate_export.yml`). In `inventory/host_vars/<host>/main.yml` set `legacy_host: <host>-old`, the new `vmid`, `net_production: false` and `ansible_host` to the temporary address. `mac_temp` must differ from `mac_production` (`code` and `ci` have them equal; give them a new one), or provision refuses. Copy the `<host>` line in `known_hosts` to a `<host>-old` line. Once the rebuild is accepted, remove `<host>-old`, its `known_hosts` line and `legacy_host` again.
-1. Provision on the temporary MAC and DHCP address, as in "Add a service". Zigbee2MQTT and the VMs with NFS shares stay stopped. drtv-dl and Navidrome start as soon as they have their bind mount, so for them do the role README's "Proxmox host" step only once the old guest is stopped (drtv-dl would write to the same libraries).
-1. Copy the data, if the service has any. The old guest lists its roles under `migrate_roles` in `inventory/hosts.yml`. Most exports stop the app on the old guest, so this is usually the start of the outage (Caddy keeps serving; AdGuard restarts after its export):
+1. Provision on the temporary MAC and DHCP address, as in "Add a service". Zigbee2MQTT and the VMs with NFS shares stay stopped. drtv-dl and Navidrome start as soon as they have their bind mount, so for them do the role README's "Proxmox host" step only once the old guest is stopped (drtv-dl would write to the same libraries). The role READMEs' `pct` commands name today's VMID; use `<new>` in its place.
+1. Copy the data, if the service has any. The old guest lists its roles under `migrate_roles` in `inventory/hosts.yml`. Most exports stop the app on the old guest, so this is usually the start of the outage (Caddy keeps serving; AdGuard restarts after its export). Go straight on to stopping the old guest below: a reboot, such as unattended-upgrades' at 02:00, starts its app again, and whatever it writes then is lost. If the old app did run again after an import that stopped partway, delete the `.migrated` files that import left on the new guest before you repeat it. For WireGuard, be at home: the export takes the VPN down until the cutover.
 
    ```sh
    ssh ansible-controller run migrate --check --limit <host>,<host>-old
@@ -355,7 +355,7 @@ Before a rebuild, write down the data to copy, how, and how to test it. Below, `
 
    The second `apply` must show `changed=0`, and `run verify --limit <host>` must pass. Then test through the Caddy hostname with real data.
 
-1. Rollback, on the Proxmox host. `<mac_temp>` is in `inventory/host_vars/<host>/main.yml`. For a VM use `qm` and `--net0 virtio=<mac_temp>,bridge=vmbr0,firewall=1`. For Zigbee2MQTT run `pct exec <new> -- systemctl disable --now zigbee2mqtt` first, so the new guest can't take the coordinator back on its next boot:
+1. Rollback, on the Proxmox host. What was written on the new guest since the cutover stays behind there. Immich and Nextcloud keep their files on Holocron but their database on the guest, so after real use the old database no longer matches the files: fix the new guest instead, or expect to repair that by hand. `<mac_temp>` is in `inventory/host_vars/<host>/main.yml`. For a VM use `qm` and `--net0 virtio=<mac_temp>,bridge=vmbr0,firewall=1`. For Zigbee2MQTT run `pct exec <new> -- systemctl disable --now zigbee2mqtt` first, so the new guest can't take the coordinator back on its next boot:
 
    ```sh
    pct stop <new>
@@ -370,7 +370,7 @@ Before a rebuild, write down the data to copy, how, and how to test it. Below, `
    qm guest exec <old> --timeout 120 -- sh -c 'docker start $(docker ps -aq)'
    ```
 
-   For Nextcloud, start them in the AIO interface. Then revert the `host_vars` commit.
+   For Nextcloud, start them in the AIO interface. On `ci`, register the runners again (`roles/github_runner/README.md`, "Re-register"): the new guest took over their registrations. Then revert the rebuild's commits to `inventory/` and `known_hosts`, the first one included, so `<host>` is the old guest again.
 
 A rebuild is done when it's accepted and has a backup (the 23:30 PBS job picks up new IDs). Then `ssh ansible-controller run release <host>`. The old guest stays stopped until you delete it.
 
@@ -378,7 +378,7 @@ A rebuild is done when it's accepted and has a backup (the 23:30 PBS job picks u
 
 Restore it from its nightly PBS backup (see "Backups"); that brings the data and the `.migrated` markers back, and `run check --limit <host>` should then show nothing to do.
 
-Provisioning it again with no old guest to copy from (a fresh install) leaves the apps that wait for copied data stopped. Most wait for a marker, the role's `*_marker` default (usually `.migrated` in the data directory); Zigbee2MQTT waits for `data/configuration.yaml`. Once the data is in place, or to start empty on purpose, create the marker on the guest and apply:
+Provisioning it again with no old guest to copy from (a fresh install) leaves the apps that wait for copied data stopped. Most wait for a marker, the role's `*_marker` default (usually `.migrated` in the data directory); Zigbee2MQTT waits for `data/configuration.yaml`. Once the data is in place, or to start empty on purpose, create the marker on the guest and apply (WireGuard can't start empty: it needs its `wg-dashboard.ini` too):
 
 ```sh
 touch <data directory>/.migrated
@@ -754,7 +754,7 @@ The backups are still on Holocron. The LAN has no DNS until AdGuard (`117`) is r
 
    Once AdGuard answers, set the DNS servers back to `192.168.1.101` and turn the UniFi policies on again.
 
-1. On the laptop, point the repo at the new host, as in "Laptop: CA and vault": copy the new CA into `files/pve-root-ca.pem`, put the new token secrets in the vault (`.venv/bin/ansible-vault edit inventory/group_vars/all/vault.yml`), commit, push, then `ssh ansible-controller sync`.
+1. On the laptop, point the repo at the new host, as in "Laptop: CA and vault": copy the new CA into `files/pve-root-ca.pem` and PBS's new certificate into `files/pbs-proxy.pem` (`roles/caddy/README.md`), put the new token secrets in the vault (`.venv/bin/ansible-vault edit inventory/group_vars/all/vault.yml`), commit, push, then `ssh ansible-controller sync`.
 1. On the Proxmox host, bring back the NFS mounts that Jellyfin, Navidrome and drtv-dl get their media from (`/mnt/movies`, `/mnt/series`, `/mnt/music`); without the directories, those guests don't start. Their lines are in `/etc/fstab` in the host's config backup (homelab `docs/proxmox/proxmox.md`, "Config backup"). Create the directories, add the lines, then `systemctl daemon-reload` and `mount -a`.
 1. Restore every other guest with its own ID, **into the `ansible` pool** (the pool membership isn't in the backup, and without it the controller's token can't manage the guest). Restore the VM template `903` first and re-run its ACL line from "Bootstrap" (`pveum acl modify /vms/903 ...`):
 
@@ -765,10 +765,10 @@ The backups are still on Holocron. The LAN has no DNS until AdGuard (`117`) is r
 
    Start the guests (`pct start <id>` / `qm start <id>`), or reboot the host so `onboot` starts them in order.
 
-1. From the laptop, apply the two guests that keep a copy of the new tokens or CA (the nightly deploy skips every night until `113` has them), then check. The check should show nothing to do:
+1. From the laptop, apply the three guests that keep a copy of the new tokens or certificates (the nightly deploy skips every night until `113` has them), then check. The check should show nothing to do:
 
    ```sh
-   ssh ansible-controller run apply --limit ansible-controller,grafana-loki
+   ssh ansible-controller run apply --limit ansible-controller,grafana-loki,caddy
    ssh ansible-controller run check
    ```
 

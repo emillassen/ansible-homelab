@@ -27,7 +27,7 @@ Each runner's repository has a token of its own, in host vars under `github_runn
 
 ## Re-register
 
-A rebuilt guest registers its runners under the same names and replaces the old registrations. To register one again (after removing it in GitHub, Settings → Actions → Runners), with its unit and directory:
+A rebuilt guest registers its runners under the same names and replaces the old registrations. A runner that is already registered keeps its registration: a changed `repo`, `name` or `label` in host vars only takes effect once it's registered again. To register one again (after removing it in GitHub, Settings → Actions → Runners), with its unit and directory:
 
 ```sh
 sudo systemctl stop github-runner

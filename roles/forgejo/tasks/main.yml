@@ -255,6 +255,13 @@
         fail_msg: Over 200 GitHub repositories; add a page to "List the GitHub repositories".
         quiet: true
 
+    # A token of another account, or a renamed owner, lists nothing that passes the filter.
+    - name: Check that the token sees the owner's repositories
+      ansible.builtin.assert:
+        that: forgejo_github_repos | length > 0
+        fail_msg: vault_forgejo_github_token lists no repository owned by {{ forgejo_github_owner }}.
+        quiet: true
+
     - name: Look for each mirror
       ansible.builtin.uri:
         url: http://127.0.0.1:{{ forgejo_port }}/api/v1/repos/{{ forgejo_admin_user }}/{{ item }}

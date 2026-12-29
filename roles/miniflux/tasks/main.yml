@@ -57,6 +57,7 @@
     docker_host_pg_db: miniflux
     docker_host_pg_version: "{{ miniflux_postgres_version }}"
     docker_host_pg_app_containers: [miniflux]
+    docker_host_pg_restored: true
   when: miniflux_migrated.stat.exists
 
 - name: Run Miniflux once its database is restored

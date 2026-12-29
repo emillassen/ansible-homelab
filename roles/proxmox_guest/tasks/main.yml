@@ -19,13 +19,17 @@
 
 # Creating a guest straight onto the production MAC (a rebuild that forgot
 # net_production: false) needs the old guest off too, as net_change.yml checks for a move.
-- name: Check that the old guest is off before creating on its MAC
+# So does starting one that is already on it (a cutover repeated after a rollback).
+- name: Check that the old guest is off before using its MAC
   ansible.builtin.wait_for:
     host: "{{ hostvars[legacy_host].ansible_host }}"
     port: 22
     state: stopped
     timeout: 10
-  when: not proxmox_guest_exists and net_production and legacy_host is defined
+  when:
+    - net_production
+    - legacy_host is defined
+    - not proxmox_guest_exists or proxmox_guest_info.proxmox_vms[0].status == 'stopped'
 
 # On temporary networking the new guest takes mac_temp while the old one still runs on
 # its production MAC. code and ci were built with mac_temp = mac_production (their

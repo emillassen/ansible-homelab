@@ -160,10 +160,12 @@
     - caddy_build
     - not ansible_check_mode
 
-# The running Caddy keeps the old inode; the restart picks up the new binary.
+# The running Caddy keeps the old inode; the restart picks up the new binary. The old
+# spec goes first: cut off before the new one is written, the next run builds again
+# rather than trust a spec for the binary this one replaced.
 - name: Install the new binary
-  ansible.builtin.command:
-    cmd: mv {{ caddy_bin }}.new {{ caddy_bin }}
+  ansible.builtin.shell:
+    cmd: rm -f {{ caddy_build_dir }}/build-spec && mv {{ caddy_bin }}.new {{ caddy_bin }}
   changed_when: true
   when:
     - caddy_build

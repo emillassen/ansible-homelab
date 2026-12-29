@@ -200,10 +200,23 @@
   register: docker_user_unit
   when: docker_user_filter | length > 0
 
+# An apply cut off between writing the rules and loading them leaves the old ones live, and
+# the next one finds the file unchanged.
+- name: Check that the rules on disk are the ones loaded
+  ansible.builtin.shell:
+    cmd: >-
+      loaded=$(systemctl show --property ActiveEnterTimestamp --value docker-user-filter) &&
+      [ -n "$loaded" ] && [ "$(stat --format %Y /etc/docker-user-filter.rules)" -gt "$(date --date "$loaded" +%s)" ] &&
+      echo stale; true
+  register: docker_user_loaded
+  changed_when: docker_user_loaded.stdout == 'stale'
+  check_mode: false
+  when: docker_user_filter | length > 0
+
 - name: Run the DOCKER-USER filter
   ansible.builtin.systemd_service:
     name: docker-user-filter
-    state: "{{ 'restarted' if (docker_user_unit is changed or docker_user_rules is changed) else 'started' }}"
+    state: "{{ 'restarted' if (docker_user_unit is changed or docker_user_rules is changed or docker_user_loaded is changed) else 'started' }}"
     enabled: true
     daemon_reload: "{{ docker_user_unit is changed }}"
   when:

@@ -21,6 +21,8 @@
 #   docker_host_pg_user, docker_host_pg_db POSTGRES_USER and POSTGRES_DB
 #   docker_host_pg_version     the image tag now in the compose file, e.g. "19.0-alpine"
 #   docker_host_pg_app_containers  containers to stop before the dump
+#   docker_host_pg_restored    true if this only runs once the database was restored, so a
+#                              volume without one is refused (default false)
 
 - name: Find the Postgres majors in the volume
   ansible.builtin.find:
@@ -62,14 +64,15 @@
 
 # A dump only resumes an upgrade to a newer major than the one it's from. Any other is
 # left over (from a rollback, or from before .from was written) and restoring it with
-# --clean would replace everything written since, so it has to be looked at by hand.
+# --clean would replace everything written since, so it has to be looked at by hand. So
+# has a dump older than the cluster still in the volume: either could be the complete one.
 - name: Refuse a dump that isn't from an older major
   ansible.builtin.assert:
     that:
       - docker_host_pg_dump_from.rc == 0
       - docker_host_pg_dump_from.stdout | trim is match('^[0-9]+$')
       - docker_host_pg_dump_from.stdout | trim | int < docker_host_pg_target | int
-      - docker_host_pg_old | int == 0 or docker_host_pg_dump_from.stdout | trim | int <= docker_host_pg_old | int
+      - docker_host_pg_old | int == 0 or docker_host_pg_dump_from.stdout | trim | int == docker_host_pg_old | int
     fail_msg: >-
       {{ docker_host_pg_dumpfile }} is from Postgres
       {{ docker_host_pg_dump_from.stdout | default('') | trim or '(unknown)' }}, which doesn't
@@ -80,6 +83,19 @@
       {{ docker_host_pg_project }} and apply again.
     quiet: true
   when: docker_host_pg_dump_file.stat.exists
+
+# For an install whose database was restored (docker_host_pg_restored), an empty volume isn't a
+# fresh guest: Postgres would make an empty cluster and the app a new install in it. A
+# newer major alone (the bump was reverted) ends the same way.
+- name: Refuse an install without its database
+  ansible.builtin.assert:
+    that: docker_host_pg_old | int > 0 or docker_host_pg_target_present | bool or docker_host_pg_dump_file.stat.exists
+    fail_msg: >-
+      {{ docker_host_pg_volume_dir }}/_data holds no Postgres {{ docker_host_pg_target }} or older,
+      and there is no {{ docker_host_pg_dumpfile }}: the database is missing, or from a newer
+      major. Put it back (or restore it), or the newer tag, and apply again.
+    quiet: true
+  when: docker_host_pg_restored | default(false) | bool
 
 # An older cluster in the mount is always pending, after a rollback too (postgres-<old>
 # moved back, old tag back), when .postgres-<new> is still there from the abandoned try.
@@ -179,9 +195,13 @@
             and docker_host_pg_running.stdout | trim | int // 10000 == docker_host_pg_old | int
             and docker_host_pg_dump_from.stdout | trim | int == docker_host_pg_old | int)
 
-    # The old one, or the new one stuck refusing to start next to the old cluster.
+    # The old one, or the new one stuck refusing to start next to the old cluster. Gone
+    # counts as stopped here too: an upgrade cut off while its container was recreated.
     - name: Stop Postgres
-      ansible.builtin.command: docker stop {{ docker_host_pg_container }}
+      ansible.builtin.shell:
+        cmd: >-
+          id=$(docker container ls --all --quiet --filter "name=^{{ docker_host_pg_container }}\$") || exit 1;
+          [ -z "$id" ] || docker stop "$id"
       changed_when: true
 
     - name: Move the old cluster out of the mount

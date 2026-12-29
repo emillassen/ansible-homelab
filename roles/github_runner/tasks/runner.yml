@@ -84,13 +84,22 @@
         path: "{{ github_runner_cache }}/bin"
         state: absent
 
+# config.sh last and on its own: it marks the runner installed, so an unpack that fails
+# halfway (a full disk) runs again.
 - name: Unpack the runner
   ansible.builtin.unarchive:
     src: "{{ github_runner_download.dest }}"
     dest: "{{ github_runner.dir }}"
     remote_src: true
+    exclude: "{{ item.exclude | default(omit) }}"
+    include: "{{ item.include | default(omit) }}"
     owner: "{{ github_runner.user }}"
     group: "{{ github_runner.user }}"
+  loop:
+    - {label: everything but config.sh, exclude: [./config.sh]}
+    - {label: config.sh, include: [./config.sh]}
+  loop_control:
+    label: "{{ item.label }}"
   when: not github_runner_installed.stat.exists and not ansible_check_mode
 
 - name: Install the runner unit
