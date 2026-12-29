@@ -39,9 +39,6 @@ Nothing critical or high. The full report, with file:line evidence, is
 `~/security-review-ansible-homelab-2026-12-10.md` on `code`. Codex didn't check it: every run
 hit the ChatGPT limit. In order:
 
-1. WireGuard: every peer reaches the whole LAN; only port 22 is filtered. Limit the work
-   laptop (`10.0.0.3`) to `192.168.1.103:22` and `192.168.1.88:443` in `PostUp`/`PostDown`
-   (`roles/wireguard/README.md`). Check the live state with `iptables -L FORWARD` on 118.
 1. `nextcloud.indud.io`: the origin-pull mTLS uses Cloudflare's global certificate, which
    every Cloudflare account shares. Move to zone-level AOP with an own certificate.
 1. Let's Encrypt: lock issuing to Caddy's one ACME account with a CAA record
@@ -103,6 +100,8 @@ Vault is AES-256, which quantum doesn't meaningfully weaken.
 
 ## Decided, don't re-suggest
 
+- The work laptop isn't limited on WireGuard (2026-12-29): like every peer it reaches the
+  whole LAN, the admin UIs on `hjem.sh` included. Only SSH is filtered per peer.
 - No outside dead-man alert for the Proxmox host: the user notices an outage.
 - Metrics stop at node_exporter on the guests and pve-exporter (the Hosts and Proxmox
   dashboards, 2026-12-12). No cAdvisor, Caddy, AdGuard, PBS or Holocron exporters, and no
