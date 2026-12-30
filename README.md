@@ -730,7 +730,7 @@ On PBS, the datastore's notification mode (Datastore → `homelab` → Options) 
 
 ### After losing the Proxmox host
 
-The backups are still on Holocron. The LAN has no DNS until AdGuard (`117`) is restored, and UniFi blocks every other DNS server. Until then, pause the `Block other DNS` policies in UniFi and use `9.9.9.9` as the DNS server on the Proxmox host, PBS and the laptop. Rebuild in this order:
+The backups are still on Holocron. The LAN has no DNS until AdGuard is restored, and UniFi blocks every other DNS server. Until then, pause the `Block other DNS` policies in UniFi and use `9.9.9.9` as the DNS server on the Proxmox host, PBS and the laptop. Rebuild in this order:
 
 1. Install Proxmox. Do "Proxmox host: user, token and pool for Ansible" and "Proxmox host: monitoring token for Prometheus" from "Bootstrap": they give new token secrets, and the install gives the host a new CA.
 1. Do steps 2, 3 and 5 above (create `217`, install, updates). Skip 1 and 4: the share and the reservation still exist.
@@ -742,12 +742,12 @@ The backups are still on Holocron. The LAN has no DNS until AdGuard (`117`) is r
 
 1. Step 7 in full: the jobs, the user and a **new** token (the old secret went with the old PBS). Save the new secret and fingerprint.
 1. Steps 8, 10, 12 and 13: storage, backup job, mail, update notices and Pushover alerts. The host's own mail and Pushover alerts are in the `homelab` repo, `docs/proxmox/proxmox.md`.
-1. On the Proxmox host, list the backups and restore AdGuard and `113` first, with their own IDs. `113` is not in the `ansible` pool:
+1. On the Proxmox host, list the backups and restore AdGuard and `113` first, with their own IDs. AdGuard's is the `vmid` in `inventory/host_vars/adguard/main.yml`. `113` is not in the `ansible` pool:
 
    ```sh
    pvesm list pbs
-   pct restore 117 pbs:backup/ct/117/<time> --storage local-zfs --pool ansible
-   pct start 117
+   pct restore <adguard> pbs:backup/ct/<adguard>/<time> --storage local-zfs --pool ansible
+   pct start <adguard>
    pct restore 113 pbs:backup/ct/113/<time> --storage local-zfs
    pct start 113
    ```
