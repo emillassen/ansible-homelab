@@ -110,6 +110,33 @@ class Holds(unittest.TestCase):
             t.join(5)
         self.assertEqual(self.read("code")["reason"], "by hand")
 
+    def test_release_of_a_guest_no_longer_in_the_inventory(self):
+        nightly.hold("retired", "by hand")
+        with mock.patch.object(nightly, "STATE", Path(self.tmp.name) / "state.json"):
+            self.assertEqual(nightly.main(["nightly", "release", "retired"]), 0)
+            self.assertIsNone(self.read("retired"))
+            self.assertEqual(nightly.main(["nightly", "release", "unknown"]), 64)
+
+    def test_release_clears_an_interrupted_deploy(self):
+        state = Path(self.tmp.name) / "state.json"
+        for free in (True, False):
+            for guest in ("code", "immich"):
+                nightly.hold("code", "by hand")
+                before = {"guests": {}, "attempt": {"guest": guest, "sha": SHA, "at": "x"}}
+                state.write_text(json.dumps(before))
+                with mock.patch.multiple(nightly, STATE=state, lock=lambda w, free=free: free):
+                    rc = nightly.release("code")
+                after = json.loads(state.read_text())
+                if guest == "immich":  # another guest's record stays, and needs no lock
+                    self.assertEqual((rc, after), (0, before))
+                    self.assertIsNone(self.read("code"))
+                elif free:
+                    self.assertEqual((rc, after), (0, {"guests": {}}))
+                    self.assertIsNone(self.read("code"))
+                else:
+                    self.assertEqual((rc, after), (75, before))
+                    self.assertIsNotNone(self.read("code"))
+
 
 class Deploy(unittest.TestCase):
     """deploy() marks a failure for recheck only when the apply passed and verify didn't."""
@@ -205,6 +232,16 @@ class Night(unittest.TestCase):
         r, _ = self.night({"result": "already failing", "note": "before the deploy: x"})
         self.assertEqual(r["result"], "held")
         self.assertEqual(nightly.held()["code"], before)
+
+    def test_a_deferred_recheck_counts_toward_going_first(self):
+        nightly.hold("code", "verify after the deploy: x", SHA, recheck=True)
+        state = Path(self.tmp.name) / "state.json"
+        for n in (1, 2):
+            r, _ = self.night({"result": "deferred", "note": "unattended-upgrades still running"})
+            self.assertEqual(r["result"], "held")
+            self.assertEqual(json.loads(state.read_text())["guests"]["code"]["deferred"], n)
+        self.night({"result": "already failing", "note": "x"})
+        self.assertEqual(json.loads(state.read_text())["guests"]["code"]["deferred"], 0)
 
     def test_verify_failure_holds_for_recheck(self):
         r, _ = self.night({"result": "failed", "note": "verify after the deploy: x", "recheck": True})

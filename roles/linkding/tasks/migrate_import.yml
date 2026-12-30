@@ -1,4 +1,12 @@
 ---
+# Running from an earlier import, when this one repeats it. Not with the marker there: then
+# the data isn't replaced.
+- name: Stop Linkding before replacing its data
+  ansible.builtin.command:
+    cmd: docker compose stop
+    chdir: "{{ linkding_project }}"
+    creates: "{{ linkding_project }}/data/.migrated"
+
 - name: Import data/
   ansible.builtin.include_role:
     name: data_copy

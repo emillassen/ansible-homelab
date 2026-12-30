@@ -54,6 +54,29 @@
     - bentopdf_install
     - not ansible_check_mode
 
+- name: Create the staging directory
+  ansible.builtin.file:
+    path: /var/cache/ansible-bentopdf/site
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - bentopdf_install
+    - not ansible_check_mode
+
+# Before the old site is removed, so a bad archive or a full disk leaves it up.
+- name: Unpack BentoPDF {{ bentopdf_version }}
+  ansible.builtin.unarchive:
+    src: "{{ bentopdf_download.dest }}"
+    dest: /var/cache/ansible-bentopdf/site
+    remote_src: true
+    owner: root
+    group: root
+  when:
+    - bentopdf_install
+    - not ansible_check_mode
+
 # Cleared before the tree is touched, so a failed upgrade is never taken for the old version.
 - name: Clear the version marker
   ansible.builtin.file:
@@ -67,21 +90,10 @@
     state: absent
   when: bentopdf_install
 
-- name: Create the site directory
-  ansible.builtin.file:
-    path: "{{ bentopdf_root }}"
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
-
-- name: Unpack BentoPDF {{ bentopdf_version }}
-  ansible.builtin.unarchive:
-    src: "{{ bentopdf_download.dest }}"
-    dest: "{{ bentopdf_root }}"
-    remote_src: true
-    owner: root
-    group: root
+- name: Move the new site into place
+  ansible.builtin.command:
+    cmd: mv /var/cache/ansible-bentopdf/site {{ bentopdf_root }}
+  changed_when: true
   when:
     - bentopdf_install
     - not ansible_check_mode

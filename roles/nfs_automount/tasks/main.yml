@@ -43,11 +43,12 @@
   when: net_production and not ansible_check_mode
 
 # Listing the directory triggers the automount; until then findmnt sees only autofs.
-# A hard mount on a dead server blocks forever, hence the timeout.
+# A hard mount on a dead server blocks forever, hence the timeout, and only a kill is sure
+# to end it.
 - name: Check that the shares mount
   ansible.builtin.shell:
     cmd: >-
-      timeout 30 ls {{ item.path | quote }} > /dev/null &&
+      timeout --kill-after=5 30 ls {{ item.path | quote }} > /dev/null &&
       test "$(findmnt --mountpoint {{ item.path | quote }} --types nfs,nfs4 --noheadings --output SOURCE)" = {{ item.src | quote }}
   changed_when: false
   loop: "{{ nfs_automount_shares }}"

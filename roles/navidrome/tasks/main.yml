@@ -38,18 +38,49 @@
     path: "{{ navidrome_bin }}"
   register: navidrome_bin_stat
 
+# get_url fetches a checksum given as a URL at every apply, so a slow GitHub could hold the
+# guest on a night with nothing to install. A release's file never changes, so it's fetched
+# once per version and kept, as in the forgejo role.
+- name: Look for the release's checksums in the cache
+  ansible.builtin.stat:
+    path: /var/cache/ansible-navidrome/checksums-{{ navidrome_version }}.txt
+  register: navidrome_checksums_cached
+
+- name: Fetch the checksums of Navidrome {{ navidrome_version }}
+  ansible.builtin.get_url:
+    url: https://github.com/navidrome/navidrome/releases/download/v{{ navidrome_version }}/navidrome_checksums.txt
+    dest: /var/cache/ansible-navidrome/checksums-{{ navidrome_version }}.txt
+    owner: root
+    group: root
+    mode: "0644"
+    timeout: 30
+  register: navidrome_checksums_fetch
+  until: navidrome_checksums_fetch is succeeded
+  retries: 3
+  delay: 10
+  check_mode: false
+  when:
+    - not navidrome_checksums_cached.stat.exists
+    - not ansible_check_mode or navidrome_bin_stat.stat.exists
+
+- name: Read the checksums
+  ansible.builtin.slurp:
+    src: /var/cache/ansible-navidrome/checksums-{{ navidrome_version }}.txt
+  register: navidrome_checksums
+  when: not ansible_check_mode or navidrome_bin_stat.stat.exists
+
 # get_url downloads again whenever the tarball on disk doesn't match the release's
-# checksum, so a Renovate bump replaces it.
+# checksum, so a Renovate bump replaces it and any other apply doesn't ask GitHub.
 - name: Download Navidrome {{ navidrome_version }}
   ansible.builtin.get_url:
-    url: "{{ navidrome_release }}/navidrome_{{ navidrome_version }}_linux_amd64.tar.gz"
+    url: https://github.com/navidrome/navidrome/releases/download/v{{ navidrome_version }}/{{ navidrome_tarball }}
     dest: /var/cache/ansible-navidrome/navidrome.tar.gz
-    checksum: "sha256:{{ navidrome_release }}/navidrome_checksums.txt"
+    checksum: "sha256:{{ navidrome_checksums.content | b64decode | regex_search('([0-9a-f]{64})\\s+' ~ navidrome_tarball | regex_escape, '\\1') | first }}"
     owner: root
     group: root
     mode: "0644"
   vars:
-    navidrome_release: https://github.com/navidrome/navidrome/releases/download/v{{ navidrome_version }}
+    navidrome_tarball: navidrome_{{ navidrome_version }}_linux_amd64.tar.gz
   # On a fresh guest under --check the directory above doesn't exist yet.
   when: not ansible_check_mode or navidrome_bin_stat.stat.exists
 

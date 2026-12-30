@@ -156,7 +156,8 @@
     name: "{{ item }}"
     enabled: "{{ controller_push_token != '' }}"
     state: "{{ 'started' if controller_push_token != '' else 'stopped' }}"
-    daemon_reload: "{{ controller_units is changed }}"
+    # Always: a retry after an apply cut off before the reload still loads a new schedule.
+    daemon_reload: true
   loop:
     - ansible-verify.timer
     - ansible-nightly.timer

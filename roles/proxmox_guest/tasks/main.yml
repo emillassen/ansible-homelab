@@ -19,13 +19,17 @@
 
 # Creating a guest straight onto the production MAC (a rebuild that forgot
 # net_production: false) needs the old guest off too, as net_change.yml checks for a move.
-- name: Check that the old guest is off before creating on its MAC
+# So does starting one that is already on it (a cutover repeated after a rollback).
+- name: Check that the old guest is off before using its MAC
   ansible.builtin.wait_for:
     host: "{{ hostvars[legacy_host].ansible_host }}"
     port: 22
     state: stopped
     timeout: 10
-  when: not proxmox_guest_exists and net_production and legacy_host is defined
+  when:
+    - net_production
+    - legacy_host is defined
+    - not proxmox_guest_exists or proxmox_guest_info.proxmox_vms[0].status == 'stopped'
 
 # On temporary networking the new guest takes mac_temp while the old one still runs on
 # its production MAC. code and ci were built with mac_temp = mac_production (their
@@ -37,7 +41,19 @@
     fail_msg: >-
       {{ inventory_hostname }}'s mac_temp is its mac_production, which {{ legacy_host }}
       still uses. Give it a new mac_temp (BC:24:11:xx:xx:xx) for the rebuild.
-  when: not proxmox_guest_exists and not net_production and legacy_host is defined
+  when: not net_production and legacy_host is defined
+
+# The new guest has the old one's name, so the check above can't tell them apart. Moving it
+# off the production MAC would stop the guest that serves.
+- name: Refuse a rebuild on the old guest's VMID
+  ansible.builtin.assert:
+    that:
+      - mac_production | upper not in proxmox_guest_config.net0 | upper
+    fail_msg: >-
+      VMID {{ vmid }} has {{ inventory_hostname }}'s production MAC, so it's the guest in
+      production. Give the rebuild a new vmid (or, to roll back a cutover, follow README
+      "Rebuild a guest").
+  when: proxmox_guest_exists and not net_production and legacy_host is defined
 
 - name: Report what would be created
   ansible.builtin.debug:

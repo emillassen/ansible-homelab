@@ -90,11 +90,12 @@
     group: "{{ claude_code_user }}"
   when: not claude_code_sdkmanager.stat.exists and not ansible_check_mode
 
+# A latest without sdkmanager is left from an update of its own that failed.
 - name: Move them to cmdline-tools/latest
-  ansible.builtin.command:
-    cmd: mv cmdline-tools latest
+  ansible.builtin.shell:
+    cmd: rm -rf latest && mv cmdline-tools latest
     chdir: "{{ claude_code_home }}/Android/Sdk/cmdline-tools"
-    creates: "{{ claude_code_home }}/Android/Sdk/cmdline-tools/latest"
+  changed_when: true
   when: not claude_code_sdkmanager.stat.exists and not ansible_check_mode
 
 - name: Install the SDK packages sift builds with

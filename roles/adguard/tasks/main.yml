@@ -31,6 +31,20 @@
     - "{{ adguard_dist }}"
   register: adguard_dirs
 
+# The marker holds the installed version and is written last, so a Renovate bump, a
+# revert or a failed step unpacks again on the next run.
+- name: Read the installed version
+  ansible.builtin.slurp:
+    src: "{{ adguard_dir }}/.version"
+  register: adguard_version_marker
+  failed_when: false
+
+- name: Decide whether to install
+  ansible.builtin.set_fact:
+    adguard_install: "{{ (adguard_version_marker.content | default('') | b64decode | trim) != adguard_version }}"
+
+# Only for an install, so an apply that finds AdGuard down (the LAN's DNS, so GitHub can't
+# be reached either) can still start it.
 - name: Download AdGuard Home {{ adguard_version }}
   ansible.builtin.get_url:
     url: https://github.com/AdguardTeam/AdGuardHome/releases/download/{{ adguard_version }}/AdGuardHome_linux_amd64.tar.gz
@@ -38,7 +52,9 @@
     checksum: "sha256:https://github.com/AdguardTeam/AdGuardHome/releases/download/{{ adguard_version }}/checksums.txt"
     mode: "0644"
   # Under --check on a fresh guest the directory isn't there to download into.
-  when: not ansible_check_mode or adguard_dirs is not changed
+  when:
+    - adguard_install
+    - not ansible_check_mode or adguard_dirs is not changed
 
 - name: Find old downloads
   ansible.builtin.find:
@@ -56,30 +72,40 @@
   loop_control:
     label: "{{ item.path | basename }}"
 
-# The marker holds the installed version and is written last, so a Renovate bump, a
-# revert or a failed step unpacks again on the next run.
-- name: Read the installed version
-  ansible.builtin.slurp:
-    src: "{{ adguard_dir }}/.version"
-  register: adguard_version_marker
-  failed_when: false
-
-- name: Decide whether to install
-  ansible.builtin.set_fact:
-    adguard_install: "{{ (adguard_version_marker.content | default('') | b64decode | trim) != adguard_version }}"
-
 - name: Check for the service unit
   ansible.builtin.stat:
     path: /etc/systemd/system/adguardhome.service
   register: adguard_unit
 
-- name: Stop AdGuard Home for the upgrade
-  ansible.builtin.systemd_service:
-    name: adguardhome
-    state: stopped
+# Unpacked aside and moved in while AdGuard runs: it keeps the old binary's inode until the
+# restart, so an upgrade that fails anywhere leaves DNS up.
+- name: Empty the staging directory
+  ansible.builtin.file:
+    path: "{{ adguard_dist }}/new"
+    state: absent
+
+- name: Create the staging directory
+  ansible.builtin.file:
+    path: "{{ adguard_dist }}/new"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
   when:
     - adguard_install
-    - adguard_unit.stat.exists
+    - not ansible_check_mode
+
+- name: Unpack AdGuard Home {{ adguard_version }}
+  ansible.builtin.unarchive:
+    src: "{{ adguard_dist }}/AdGuardHome_{{ adguard_version }}_linux_amd64.tar.gz"
+    dest: "{{ adguard_dist }}/new"
+    remote_src: true
+    extra_opts: [--strip-components=2]
+    owner: root
+    group: root
+  when:
+    - adguard_install
+    - not ansible_check_mode
 
 - name: Clear the version marker
   ansible.builtin.file:
@@ -87,14 +113,10 @@
     state: absent
   when: adguard_install
 
-- name: Unpack AdGuard Home {{ adguard_version }}
-  ansible.builtin.unarchive:
-    src: "{{ adguard_dist }}/AdGuardHome_{{ adguard_version }}_linux_amd64.tar.gz"
-    dest: "{{ adguard_dir }}"
-    remote_src: true
-    extra_opts: [--strip-components=2]
-    owner: root
-    group: root
+- name: Move the new version into place
+  ansible.builtin.shell:
+    cmd: mv -f {{ adguard_dist }}/new/* {{ adguard_dir }}/ && rmdir {{ adguard_dist }}/new
+  changed_when: true
   when:
     - adguard_install
     - not ansible_check_mode
@@ -130,3 +152,17 @@
     daemon_reload: true
   register: adguard_service
   when: not ansible_check_mode or adguard_unit.stat.exists
+
+# An apply cut off between installing the binary and the restart leaves the old one
+# running, and the next run installs nothing (the marker matches). The running process's
+# binary is then another file (device and inode) than the installed one.
+- name: Check that AdGuard Home runs the installed binary
+  ansible.builtin.shell:
+    cmd: >-
+      pid=$(systemctl show --property MainPID --value adguardhome) && [ "$pid" -gt 0 ] 2>/dev/null &&
+      [ -e /proc/$pid/exe ] && ! [ /proc/$pid/exe -ef "{{ adguard_dir }}/AdGuardHome" ] && echo stale; true
+  register: adguard_running_bin
+  changed_when: adguard_running_bin.stdout == 'stale'
+  check_mode: false
+  notify: Restart adguardhome
+  when: adguard_migrated.stat.exists
