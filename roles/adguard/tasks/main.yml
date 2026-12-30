@@ -43,8 +43,8 @@
   ansible.builtin.set_fact:
     adguard_install: "{{ (adguard_version_marker.content | default('') | b64decode | trim) != adguard_version }}"
 
-# Only for an install: AdGuard is the LAN's DNS, so with it stopped GitHub can't be reached,
-# and an apply has to be able to start it again.
+# Only for an install, so an apply that finds AdGuard down (the LAN's DNS, so GitHub can't
+# be reached either) can still start it.
 - name: Download AdGuard Home {{ adguard_version }}
   ansible.builtin.get_url:
     url: https://github.com/AdguardTeam/AdGuardHome/releases/download/{{ adguard_version }}/AdGuardHome_linux_amd64.tar.gz
@@ -77,7 +77,8 @@
     path: /etc/systemd/system/adguardhome.service
   register: adguard_unit
 
-# Unpacked before the stop, so a bad archive or a full disk leaves the old version running.
+# Unpacked aside and moved in while AdGuard runs: it keeps the old binary's inode until the
+# restart, so an upgrade that fails anywhere leaves DNS up.
 - name: Empty the staging directory
   ansible.builtin.file:
     path: "{{ adguard_dist }}/new"
@@ -105,14 +106,6 @@
   when:
     - adguard_install
     - not ansible_check_mode
-
-- name: Stop AdGuard Home for the upgrade
-  ansible.builtin.systemd_service:
-    name: adguardhome
-    state: stopped
-  when:
-    - adguard_install
-    - adguard_unit.stat.exists
 
 - name: Clear the version marker
   ansible.builtin.file:
@@ -159,3 +152,17 @@
     daemon_reload: true
   register: adguard_service
   when: not ansible_check_mode or adguard_unit.stat.exists
+
+# An apply cut off between installing the binary and the restart leaves the old one
+# running, and the next run installs nothing (the marker matches). The running process's
+# binary is then another file (device and inode) than the installed one.
+- name: Check that AdGuard Home runs the installed binary
+  ansible.builtin.shell:
+    cmd: >-
+      pid=$(systemctl show --property MainPID --value adguardhome) && [ "$pid" -gt 0 ] 2>/dev/null &&
+      [ -e /proc/$pid/exe ] && ! [ /proc/$pid/exe -ef "{{ adguard_dir }}/AdGuardHome" ] && echo stale; true
+  register: adguard_running_bin
+  changed_when: adguard_running_bin.stdout == 'stale'
+  check_mode: false
+  notify: Restart adguardhome
+  when: adguard_migrated.stat.exists

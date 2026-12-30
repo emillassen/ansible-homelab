@@ -962,7 +962,9 @@ def main(argv):
             hold(argv[2], " ".join(argv[3:]))
         print(f"{argv[2]} held")
         return 0
-    if cmd == "release" and guest_ok and len(argv) == 3:
+    # A hold outlives a guest that was removed or renamed, and would keep every night down.
+    known = guest_ok or (len(argv) == 3 and argv[2] in held())
+    if cmd == "release" and known and len(argv) == 3:
         return release(argv[2])
     if cmd == "weekly" and len(argv) == 2:
         return weekly()

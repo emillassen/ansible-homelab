@@ -110,6 +110,13 @@ class Holds(unittest.TestCase):
             t.join(5)
         self.assertEqual(self.read("code")["reason"], "by hand")
 
+    def test_release_of_a_guest_no_longer_in_the_inventory(self):
+        nightly.hold("retired", "by hand")
+        with mock.patch.object(nightly, "STATE", Path(self.tmp.name) / "state.json"):
+            self.assertEqual(nightly.main(["nightly", "release", "retired"]), 0)
+            self.assertIsNone(self.read("retired"))
+            self.assertEqual(nightly.main(["nightly", "release", "unknown"]), 64)
+
     def test_release_clears_an_interrupted_deploy(self):
         state = Path(self.tmp.name) / "state.json"
         for free in (True, False):

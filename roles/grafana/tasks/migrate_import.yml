@@ -3,7 +3,7 @@
 # the data isn't replaced.
 - name: Stop Grafana before replacing its data
   ansible.builtin.command:
-    cmd: docker compose stop
+    cmd: docker compose stop grafana
     chdir: "{{ grafana_project }}"
     creates: "{{ grafana_project }}/data/.migrated"
 
