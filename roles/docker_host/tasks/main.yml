@@ -145,6 +145,13 @@
     - docker_loki_installed.rc == 0
     - docker_loki_recorded.stdout != docker_loki_driver_image
   block:
+    # First, so a bump reverted before the handler records the new one still puts the old
+    # driver back.
+    - name: Forget the recorded Loki driver
+      ansible.builtin.file:
+        path: "{{ docker_loki_driver_marker }}"
+        state: absent
+
     - name: Disable the Loki driver
       ansible.builtin.command:
         cmd: docker plugin disable loki --force
@@ -163,12 +170,17 @@
     - name: Enable the old Loki driver again
       ansible.builtin.command:
         cmd: docker plugin enable loki
+      register: docker_loki_reenable
       changed_when: true
       failed_when: false
 
     - name: Stop after the failed upgrade
       ansible.builtin.fail:
-        msg: "The Loki driver upgrade failed; the old version is enabled again."
+        msg: >-
+          The Loki driver upgrade failed;
+          {{ 'the old version is enabled again' if docker_loki_reenable.rc == 0
+             or 'already enabled' in docker_loki_reenable.stderr
+             else 'enabling the old one failed too: ' ~ docker_loki_reenable.stderr }}.
 
 # Also covers a plugin left disabled by hand or by an earlier failure.
 - name: Enable the Loki driver

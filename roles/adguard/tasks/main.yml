@@ -31,6 +31,20 @@
     - "{{ adguard_dist }}"
   register: adguard_dirs
 
+# The marker holds the installed version and is written last, so a Renovate bump, a
+# revert or a failed step unpacks again on the next run.
+- name: Read the installed version
+  ansible.builtin.slurp:
+    src: "{{ adguard_dir }}/.version"
+  register: adguard_version_marker
+  failed_when: false
+
+- name: Decide whether to install
+  ansible.builtin.set_fact:
+    adguard_install: "{{ (adguard_version_marker.content | default('') | b64decode | trim) != adguard_version }}"
+
+# Only for an install: AdGuard is the LAN's DNS, so with it stopped GitHub can't be reached,
+# and an apply has to be able to start it again.
 - name: Download AdGuard Home {{ adguard_version }}
   ansible.builtin.get_url:
     url: https://github.com/AdguardTeam/AdGuardHome/releases/download/{{ adguard_version }}/AdGuardHome_linux_amd64.tar.gz
@@ -38,7 +52,9 @@
     checksum: "sha256:https://github.com/AdguardTeam/AdGuardHome/releases/download/{{ adguard_version }}/checksums.txt"
     mode: "0644"
   # Under --check on a fresh guest the directory isn't there to download into.
-  when: not ansible_check_mode or adguard_dirs is not changed
+  when:
+    - adguard_install
+    - not ansible_check_mode or adguard_dirs is not changed
 
 - name: Find old downloads
   ansible.builtin.find:
@@ -56,22 +72,39 @@
   loop_control:
     label: "{{ item.path | basename }}"
 
-# The marker holds the installed version and is written last, so a Renovate bump, a
-# revert or a failed step unpacks again on the next run.
-- name: Read the installed version
-  ansible.builtin.slurp:
-    src: "{{ adguard_dir }}/.version"
-  register: adguard_version_marker
-  failed_when: false
-
-- name: Decide whether to install
-  ansible.builtin.set_fact:
-    adguard_install: "{{ (adguard_version_marker.content | default('') | b64decode | trim) != adguard_version }}"
-
 - name: Check for the service unit
   ansible.builtin.stat:
     path: /etc/systemd/system/adguardhome.service
   register: adguard_unit
+
+# Unpacked before the stop, so a bad archive or a full disk leaves the old version running.
+- name: Empty the staging directory
+  ansible.builtin.file:
+    path: "{{ adguard_dist }}/new"
+    state: absent
+
+- name: Create the staging directory
+  ansible.builtin.file:
+    path: "{{ adguard_dist }}/new"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - adguard_install
+    - not ansible_check_mode
+
+- name: Unpack AdGuard Home {{ adguard_version }}
+  ansible.builtin.unarchive:
+    src: "{{ adguard_dist }}/AdGuardHome_{{ adguard_version }}_linux_amd64.tar.gz"
+    dest: "{{ adguard_dist }}/new"
+    remote_src: true
+    extra_opts: [--strip-components=2]
+    owner: root
+    group: root
+  when:
+    - adguard_install
+    - not ansible_check_mode
 
 - name: Stop AdGuard Home for the upgrade
   ansible.builtin.systemd_service:
@@ -87,14 +120,10 @@
     state: absent
   when: adguard_install
 
-- name: Unpack AdGuard Home {{ adguard_version }}
-  ansible.builtin.unarchive:
-    src: "{{ adguard_dist }}/AdGuardHome_{{ adguard_version }}_linux_amd64.tar.gz"
-    dest: "{{ adguard_dir }}"
-    remote_src: true
-    extra_opts: [--strip-components=2]
-    owner: root
-    group: root
+- name: Move the new version into place
+  ansible.builtin.shell:
+    cmd: mv -f {{ adguard_dist }}/new/* {{ adguard_dir }}/ && rmdir {{ adguard_dist }}/new
+  changed_when: true
   when:
     - adguard_install
     - not ansible_check_mode

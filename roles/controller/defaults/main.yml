@@ -1,9 +1,10 @@
 ---
 # Verify, the nightly deploy and the weekly list report to Gatus's external endpoints
 # (roles/gatus, on 124): POST <base><name>/external with this bearer token. Without the
-# token the verify, nightly and weekly timers stay off.
+# token the verify, nightly and weekly timers stay off. ip_production, not ansible_host: that
+# is a temporary address during a rebuild, and only an apply of the controller rewrites this.
 controller_push_token: "{{ vault_gatus_push_token | default('') }}"
-controller_push_base: "http://{{ hostvars['gatus'].ansible_host }}:8080/api/v1/endpoints/ansible_"
+controller_push_base: "http://{{ hostvars['gatus'].ip_production }}:8080/api/v1/endpoints/ansible_"
 # After the 01:00 unattended-upgrades run, the 02:00 reboots and the 05:00 updates.
 controller_verify_time: "07:30"
 

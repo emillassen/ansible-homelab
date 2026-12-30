@@ -177,7 +177,7 @@ ssh-add -l
 
 ### `code`: the agents' key (optional)
 
-Skip this until you want the Claude Code sessions on `code` to run `sync`, `check` and `apply`. The first `apply` on `code` makes the key and prints it. Put it in `agent_ssh_key` in `inventory/group_vars/all/main.yml`, commit, push, then:
+Skip this until you want the Claude Code sessions on `code` to run `sync`, `check` and `apply`. The first `apply` on `code` that gets past cloning the projects (`gh` has to be logged in, `roles/claude_code/README.md`) makes the key and prints it. Put it in `agent_ssh_key` in `inventory/group_vars/all/main.yml`, commit, push, then:
 
 ```sh
 ssh ansible-controller sync
@@ -303,7 +303,7 @@ Repo setting: auto-merge allowed, head branches deleted after merge.
 
 ## Add a service
 
-1. Add the host to `lxc` or `vm` in `inventory/hosts.yml` and write `inventory/host_vars/<host>/main.yml` (copy a neighbour; pick a new temporary MAC with the `BC:24:11` prefix).
+1. Add the host to `lxc` or `vm` in `inventory/hosts.yml` and write `inventory/host_vars/<host>/main.yml` (copy a neighbour, with a new `vmid`, a new `mac_temp` and a new `mac_production`, both with the `BC:24:11` prefix; a `mac_production` left from the neighbour takes that guest's address).
 1. Write `roles/<service>/` with versions pinned in `defaults/main.yml`, each under a `# renovate:` comment.
 1. Add a play for it to `playbooks/site.yml`.
 1. Add `verify_units` and `verify_http` (or `verify_tcp`) for it to `host_vars` (see "Verify").
@@ -364,13 +364,13 @@ Before a rebuild, write down the data to copy, how, and how to test it. Below, `
    pct start <old>
    ```
 
-   The export stopped the old guest's containers, and Docker leaves most of them stopped after a boot. On the Docker VMs, except Nextcloud, start them:
+   The export stopped the old guest's containers, and Docker leaves most of them stopped after a boot. On `audiobookshelf`, `grafana-loki`, `meshmonitor` and `miniflux-linkding`, start them:
 
    ```sh
    qm guest exec <old> --timeout 120 -- sh -c 'docker start $(docker ps -aq)'
    ```
 
-   For Nextcloud, start them in the AIO interface. Then revert the rebuild's commits to `inventory/` and `known_hosts`, the first one included, so `<host>` is the old guest again, merge that and `sync`. On `ci`, register the runners again after that (`roles/github_runner/README.md`, "Re-register"): the new guest took over their registrations.
+   For Nextcloud, start them in the AIO interface. Then revert the rebuild's commits to `inventory/` and `known_hosts`, the first one included, so `<host>` is the old guest again, merge that and `sync`. On `ci`, register the runners again after that (`roles/github_runner/README.md`, "Re-register"): the new guest took over their registrations. On `code`, apply the controller too (`run apply --limit ansible-controller`, from the laptop), so it takes the old guest's agent key again.
 
 A rebuild is done when it's accepted and has a backup (the 23:30 PBS job picks up new IDs). Then `ssh ansible-controller run release <host>`. The old guest stays stopped until you delete it.
 
@@ -378,7 +378,7 @@ A rebuild is done when it's accepted and has a backup (the 23:30 PBS job picks u
 
 Restore it from its nightly PBS backup (see "Backups"); that brings the data and the `.migrated` markers back, and `run check --limit <host>` should then show nothing to do.
 
-Provisioning it again with no old guest to copy from (a fresh install) leaves the apps that wait for copied data stopped. Most wait for a marker, the role's `*_marker` default (usually `.migrated` in the data directory); Zigbee2MQTT waits for `data/configuration.yaml`. Once the data is in place, or to start empty on purpose, create the marker on the guest and apply (WireGuard can't start empty: it needs its `wg-dashboard.ini` too):
+Provisioning it again with no old guest to copy from (a fresh install) leaves the apps that wait for copied data stopped. Most wait for a marker, the role's `*_marker` default (usually `.migrated` in the data directory); Zigbee2MQTT waits for `data/configuration.yaml`. Once the data is in place, or to start empty on purpose, create the marker on the guest and apply (WireGuard can't start empty: it needs its `wg-dashboard.ini` too). Where the data directory isn't there yet, make it first with `mkdir -p`, and give it to the role's `*_uid` if it has one:
 
 ```sh
 touch <data directory>/.migrated
@@ -763,7 +763,7 @@ The backups are still on Holocron. The LAN has no DNS until AdGuard (`117`) is r
    qmrestore pbs:backup/vm/<id>/<time> <id> --storage local-zfs --pool ansible
    ```
 
-   Start the guests (`pct start <id>` / `qm start <id>`), or reboot the host so `onboot` starts them in order.
+   Start the guests that have `onboot` (`pct start <id>` / `qm start <id>`), or reboot the host so it starts them in order. Leave the others stopped: an old guest kept from a rebuild has the same MAC as the new one.
 
 1. From the laptop, apply the three guests that keep a copy of the new tokens or certificates (the nightly deploy skips every night until `113` has them), then check. The check should show nothing to do:
 

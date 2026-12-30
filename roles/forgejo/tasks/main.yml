@@ -268,7 +268,8 @@
         url_username: "{{ forgejo_admin_user }}"
         url_password: "{{ forgejo_admin_password }}"
         force_basic_auth: true
-        status_code: [200, 404]
+        # Under --check a new admin password isn't set yet.
+        status_code: "{{ [200, 401, 404] if ansible_check_mode else [200, 404] }}"
       loop: "{{ forgejo_github_repos }}"
       register: forgejo_existing
       no_log: true

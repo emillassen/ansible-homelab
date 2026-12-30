@@ -31,7 +31,7 @@ pct exec 113 -- pkill -f ansible-playbook
 
 ## Rebuild `113`
 
-The nightly deploy's holds (`~/nightly/held/`) and its record of each guest's last deploy and of an apply that was cut off (`~/nightly/state.json`) are only on `113`. Without them a held guest is deployed the first night, so they move to the new `113` by hand. A restore from PBS (project README, "Backups") keeps them; this is for a rebuild.
+The nightly deploy's holds (`~/nightly/held/`) and its record of each guest's last deploy and of an apply that was cut off (`~/nightly/state.json`) are only on `113`. Without them a held guest is deployed the first night, so they move to the new `113` by hand. A restore from PBS (project README, "Backups") brings them back as they were at 23:30: before the next 04:30, hold again every guest you have held since. This is for a rebuild.
 
 1. On the Proxmox host, stop the old `113`'s nightly deploy, wait until no run is going, and save them. The archive's listing should show `held` (and `state.json` once a night has run):
 

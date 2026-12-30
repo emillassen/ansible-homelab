@@ -1,4 +1,10 @@
 ---
+# Running from an earlier import, when this one repeats it.
+- name: Stop Linkding
+  community.docker.docker_compose_v2:
+    project_src: "{{ linkding_project }}"
+    state: stopped
+
 - name: Import data/
   ansible.builtin.include_role:
     name: data_copy

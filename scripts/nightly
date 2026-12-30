@@ -636,7 +636,10 @@ def deploy(t, base_tree, guest, sha, inv, state, logdir, good_backups, names):
 def stop_nextcloud_lock(guest):
     """After a deploy that was cut off: its unit would keep AIO's 05:00 update waiting."""
     if guest == NEXTCLOUD:
-        on_guest(Path("/opt/ansible"), NEXTCLOUD, "systemctl stop nightly-nextcloud-lock 2>/dev/null; true")
+        rc, _ = on_guest(Path("/opt/ansible"), NEXTCLOUD, "systemctl stop nightly-nextcloud-lock 2>/dev/null; true")
+        if rc != 0:
+            print("nextcloud didn't answer: if nightly-nextcloud-lock still runs there, AIO's update waits "
+                  "until it ends (4 hours after it started)", file=sys.stderr)
 
 
 def night(now_flag):
