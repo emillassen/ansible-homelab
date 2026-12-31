@@ -61,7 +61,7 @@ claude_code_settings:
   enabledPlugins:
     unifi-network@unifi-plugins: false
 # Codex: the base model, and one ~/.codex/<name>.config.toml per profile (codex -p <name>).
-claude_code_codex_model: gpt-6.2-sol
+claude_code_codex_model: gpt-6.3-astra
 claude_code_codex_effort: medium
 claude_code_codex_profiles:
   deep: { model: gpt-6.3-astra, effort: high }
