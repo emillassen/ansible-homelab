@@ -1,5 +1,5 @@
 ---
-- name: Mount the books shares
+- name: Mount the audiobooks and podcasts shares
   ansible.builtin.include_role:
     name: nfs_automount
   vars:
