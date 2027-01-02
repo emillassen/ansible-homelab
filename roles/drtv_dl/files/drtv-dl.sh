@@ -75,6 +75,7 @@ Options:
            whole file over the network. Needs about three times the
            largest video free. A video whose move into the library was cut
            short is noticed and fetched again on the next run with -t.
+           One run at a time per library and DIR.
   -l       don't download; print the episode links instead, one per line
            (e.g. drtv-dl -l URL > links.txt)
   -n       don't download; list videos that are not on disk yet, one per
@@ -436,12 +437,30 @@ if [[ -n "$scratch" ]]; then
     echo "drtv-dl: could not create the work directory $work" >&2
     exit 1
   fi
+  # The name is predictable, and -t is often /tmp: whoever made it first owns
+  # it. One that is a symlink or someone else's is refused rather than written
+  # into (and emptied, below).
+  if [[ -L "$work" || ! -d "$work" || ! -O "$work" ]] || ! chmod 700 -- "$work"; then
+    echo "drtv-dl: $work is not a directory of your own; refusing to use it" >&2
+    exit 1
+  fi
   # The work directory is emptied only once every cut-short copy is gone: if
   # one could not be compared or removed (the share read-only, or gone for a
   # moment), its complete source here is the only good copy left, and the
   # truncated one in the library would pass for downloaded from then on. So
   # the run stops with both left as they are, and the next one tries again.
+  #
+  # Held for the whole run (fd 9 is inherited by yt-dlp, which is the part
+  # doing the moving): a second run on the same library with the same -t
+  # would otherwise empty this run's work directory under it, and could take
+  # a video it is still copying into the library for one cut short and delete
+  # it. Not under -n, which never touches the work directory.
   if [[ "$check_only" == 0 ]]; then
+    exec 9<"$work"
+    if ! flock -n 9; then
+      echo "drtv-dl: another drtv-dl is downloading into this library with -t $scratch" >&2
+      exit 1
+    fi
     recovery_failed=0
     while IFS= read -r -d '' f; do
       rel="${f#"$work"/}"
@@ -1344,21 +1363,38 @@ ensure_poster() {
   done
 }
 
-# DR fills the poster slot with a generic play-button placeholder (a fixed
-# ImageId) for every show without portrait artwork - most of the children's
-# series - and the playlist thumbnail download above then writes that
-# placeholder over poster.jpg on every run. The real artwork for those shows
-# lives in the square/tile/wallpaper slots, so when the metadata shows the
-# poster is the placeholder, overwrite the downloaded file with the best of
-# those instead.
-placeholder_image="ImageId='16099618'"
+# DR fills the poster slot with a generic play-button placeholder for every
+# show without portrait artwork - most of the children's series - and the
+# playlist thumbnail download above then writes that placeholder over
+# poster.jpg on every run. The real artwork for those shows lives in the
+# square/tile/wallpaper slots, so when the downloaded file is the placeholder,
+# overwrite it with the best of those instead. Its URL gives nothing away (each
+# show has its own ImageId for it), but the file is the same every time.
+placeholder_sha256="${DRTV_PLACEHOLDER_SHA256:-6144053a4ae3a19f8587c95b6ddc1df3809e099c0e9f4843d7895f20d0ed3dfd}"
+is_placeholder() {
+  local sum
+  [[ -f "$1" ]] && sum="$(sha256sum <"$1")" && [[ "${sum%% *}" == "$placeholder_sha256" ]]
+}
+
+# Every image URL comes out of an info.json, which sits in the library on a
+# share and is read back from there, so it is not taken on trust: anything but
+# https is refused, and so is a redirect to anything else. A file:// URL would
+# otherwise have curl copy a local file - the age key, say - into poster.jpg on
+# the share, and a URL starting with a dash would be read as an option.
+fetch_image() {
+  local url="$1" out="$2"
+  if [[ "$url" != https://* ]]; then
+    warn "ignored an image URL that is not https: ${url:0:80}"
+    return 1
+  fi
+  curl -fsSL -m 30 --proto =https --proto-redir =https -o "$out" "$url"
+}
+
 fix_placeholder_poster() {
   local json="$1" target="$2" url
-  jq -e --arg ph "$placeholder_image" \
-    '[.thumbnails[]? | select(.id == "poster") | .url // ""] | first // "" | contains($ph)' \
-    "$json" >/dev/null || return 0
-  url="$(jq -r --arg ph "$placeholder_image" '
-    [.thumbnails[]? | select((.url // "") | contains($ph) | not)] as $t
+  is_placeholder "$target" || return 0
+  url="$(jq -r '
+    [.thumbnails[]? | select((.url // "") != "")] as $t
     | [$t[] | select(.id == "square")] + [$t[] | select(.id == "tile")]
       + [$t[] | select(.id == "wallpaper")]
     | (first | .url) // empty' "$json")"
@@ -1370,7 +1406,7 @@ fix_placeholder_poster() {
   # Format=png without the apostrophes and never matches DR's URLs at all -
   # which left every replaced poster a PNG under a .jpg name.
   url="${url//"Format='png'"/"Format='jpg'"}"
-  if curl -fsSL -m 30 -o "$target.tmp" "$url"; then
+  if fetch_image "$url" "$target.tmp"; then
     mv -- "$target.tmp" "$target"
     echo "drtv-dl: replaced placeholder poster: $target"
   else
@@ -1421,12 +1457,13 @@ while IFS= read -r -d '' f; do
       fi
       # films get DR's portrait poster too; episodes carry no poster id
       # and film folders inherit nothing from a series playlist
-      poster_url="$(jq -r --arg ph "$placeholder_image" 'if .series then empty
-        else ([.thumbnails[]? | select(.id == "poster")
-          | .url // "" | select(contains($ph) | not)] | first) // empty
+      poster_url="$(jq -r 'if .series then empty
+        else ([.thumbnails[]? | select(.id == "poster") | .url // empty] | first) // empty
         end' "$f")"
       if [[ -n "$poster_url" && ! -e "$dir/poster.jpg" ]]; then
-        curl -fsSL -m 30 -o "$dir/poster.jpg" "$poster_url" || rm -f "$dir/poster.jpg"
+        if ! fetch_image "$poster_url" "$dir/poster.jpg" || is_placeholder "$dir/poster.jpg"; then
+          rm -f "$dir/poster.jpg"
+        fi
       fi
       ;;
   esac
