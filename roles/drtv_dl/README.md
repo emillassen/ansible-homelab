@@ -37,7 +37,7 @@ https://drtv.hjem.sh (LAN only, no login) lists the shows in each library, with 
 
 ## Two copies
 
-The laptop keeps its own drtv-dl in nix-conf (`pkgs/drtv-dl`), with the tests (`tests/cases/drtv-dl`). `files/drtv-dl.sh` and the three patches here are copies of nix-conf's at commit `f28f720`. Change the script in nix-conf, run its tests there, then copy the four files here unchanged. On the laptop Nix wraps the script in strict mode and its PATH; here the "Install drtv-dl" task does the same.
+The laptop keeps its own drtv-dl in nix-conf (`pkgs/drtv-dl`), with the tests (`tests/cases/drtv-dl`). `files/drtv-dl.sh` and the three patches here are copies of nix-conf's at commit `8a9a929`. Change the script in nix-conf, run its tests there, then copy the four files here unchanged. On the laptop Nix wraps the script in strict mode and its PATH; here the "Install drtv-dl" task does the same.
 
 ## yt-dlp
 
